@@ -1,0 +1,335 @@
+{
+  "version": 3,
+  "assets": [
+    {
+      "url": "assets/seasonal/christmas/refill-chest-1.svg?v=20261108-snow5",
+      "bytes": 8273,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/painted/workbench-painted-v1.webp",
+      "bytes": 477604,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/pedestal-3.svg?v=20261108-snow5",
+      "bytes": 14805,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/pedestal-4.svg?v=20261108-snow5",
+      "bytes": 14803,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/flowerbox-1.svg?v=20261108-snow5",
+      "bytes": 73732,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/flowerbox-2.svg?v=20261108-snow5",
+      "bytes": 73932,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/pedestal-1.svg?v=20261108-snow5",
+      "bytes": 14765,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/pedestal-2.svg?v=20261108-snow5",
+      "bytes": 14805,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/snowman-4.svg?v=20261108-snow5",
+      "bytes": 3916,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/painted/stall-painted-v1.webp",
+      "bytes": 462222,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/flowerbox-4.svg?v=20261108-snow5",
+      "bytes": 73922,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/refill-chest-2.svg?v=20261108-snow5",
+      "bytes": 8273,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/painted/cafe-painted-v1.webp",
+      "bytes": 395066,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/snowman-2.svg?v=20261108-snow5",
+      "bytes": 3916,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/flowerbox-3.svg?v=20261108-snow5",
+      "bytes": 73932,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/painted/gate-painted-v1.webp",
+      "bytes": 329602,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/sleigh-1.svg?v=20261108-snow5",
+      "bytes": 7335,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/hero-1.svg?v=20261108-snow5",
+      "bytes": 21793,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/snowglobe-1.svg?v=20261108-snow5",
+      "bytes": 18704,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/parcels-2.svg?v=20261108-snow5",
+      "bytes": 13132,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/painted/reindeer-painted-v1.webp",
+      "bytes": 328434,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/poinsettia-1.svg?v=20261108-snow5",
+      "bytes": 15346,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/parcels-1.svg?v=20261108-snow5",
+      "bytes": 13132,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/candle-1.svg?v=20261108-snow5",
+      "bytes": 7592,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/toytrain-1.svg?v=20261108-snow5",
+      "bytes": 8144,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/wreath-1.svg?v=20261108-snow5",
+      "bytes": 40663,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/parcels-3.svg?v=20261108-snow5",
+      "bytes": 13132,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/snowman-3.svg?v=20261108-snow5",
+      "bytes": 3916,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/refill-chest-4.svg?v=20261108-snow5",
+      "bytes": 8273,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/hero-2.svg?v=20261108-snow5",
+      "bytes": 21833,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/parcels-4.svg?v=20261108-snow5",
+      "bytes": 13132,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/firebasket-1.svg?v=20261108-snow5",
+      "bytes": 3263,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/entry-optimized/male-1-walk-v5-a364e634babc.webp",
+      "bytes": 151976,
+      "category": "character"
+    },
+    {
+      "url": "assets/entry-optimized/male-1-idle-v1-c308f5b516b7.webp",
+      "bytes": 40974,
+      "category": "character"
+    },
+    {
+      "url": "assets/characters/male-1-guard-v1.webp",
+      "bytes": 297496,
+      "category": "character"
+    },
+    {
+      "url": "assets/entry-optimized/male-2-walk-v5-d27e6f75e04c.webp",
+      "bytes": 161548,
+      "category": "character"
+    },
+    {
+      "url": "assets/entry-optimized/male-2-idle-v1-61772bccd5ad.webp",
+      "bytes": 42734,
+      "category": "character"
+    },
+    {
+      "url": "assets/characters/male-2-guard-v1.webp",
+      "bytes": 317160,
+      "category": "character"
+    },
+    {
+      "url": "assets/entry-optimized/female-1-walk-v5-05932e90cd00.webp",
+      "bytes": 152650,
+      "category": "character"
+    },
+    {
+      "url": "assets/entry-optimized/female-1-idle-v1-1369e1bd8c2e.webp",
+      "bytes": 43080,
+      "category": "character"
+    },
+    {
+      "url": "assets/characters/female-1-guard-v1.webp",
+      "bytes": 286848,
+      "category": "character"
+    },
+    {
+      "url": "assets/entry-optimized/female-2-walk-v5-9ad90c77fbd6.webp",
+      "bytes": 154980,
+      "category": "character"
+    },
+    {
+      "url": "assets/entry-optimized/female-2-idle-v1-c15728a66b3d.webp",
+      "bytes": 44484,
+      "category": "character"
+    },
+    {
+      "url": "assets/characters/female-2-guard-v1.webp",
+      "bytes": 359532,
+      "category": "character"
+    },
+    {
+      "url": "assets/entry-optimized/mint-combo-v2-d021c76d0428.webp",
+      "bytes": 751004,
+      "category": "character"
+    },
+    {
+      "url": "assets/entry-optimized/male-2-combo-v2-2800bf4c3a66.webp",
+      "bytes": 839246,
+      "category": "character"
+    },
+    {
+      "url": "assets/entry-optimized/female-1-combo-v2-d8ea6b8b9a36.webp",
+      "bytes": 876750,
+      "category": "character"
+    },
+    {
+      "url": "assets/entry-optimized/female-2-combo-v2-51ff5b48a587.webp",
+      "bytes": 872386,
+      "category": "character"
+    },
+    {
+      "url": "assets/entry-optimized/male-1-front-combo-v3-d949f7992677.webp",
+      "bytes": 857148,
+      "category": "character"
+    },
+    {
+      "url": "assets/entry-optimized/male-1-back-combo-v3-3b6dfd1f98b0.webp",
+      "bytes": 749528,
+      "category": "character"
+    },
+    {
+      "url": "assets/entry-optimized/male-2-front-combo-v3-4f1a98403b2f.webp",
+      "bytes": 843352,
+      "category": "character"
+    },
+    {
+      "url": "assets/entry-optimized/male-2-back-combo-v3-4c5e725310f1.webp",
+      "bytes": 702624,
+      "category": "character"
+    },
+    {
+      "url": "assets/entry-optimized/female-1-front-combo-v3-bae47f7cd62b.webp",
+      "bytes": 953586,
+      "category": "character"
+    },
+    {
+      "url": "assets/entry-optimized/female-1-back-combo-v3-9c218de03d02.webp",
+      "bytes": 868004,
+      "category": "character"
+    },
+    {
+      "url": "assets/entry-optimized/female-2-front-combo-v3-03173d74ffb6.webp",
+      "bytes": 907888,
+      "category": "character"
+    },
+    {
+      "url": "assets/entry-optimized/female-2-back-combo-v3-562a9a63acb2.webp",
+      "bytes": 812850,
+      "category": "character"
+    },
+    {
+      "url": "assets/seasonal/christmas/gifts-1.svg?v=20261108-snow5",
+      "bytes": 8273,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/entry/kkuwang-santa-v1.webp",
+      "bytes": 184240,
+      "category": "character"
+    },
+    {
+      "url": "assets/seasonal/christmas/painted/manager-suhyeon-santa-v1.webp",
+      "bytes": 147848,
+      "category": "character"
+    },
+    {
+      "url": "assets/seasonal/christmas/painted/manager-yebin-santa-v1.webp",
+      "bytes": 196826,
+      "category": "character"
+    },
+    {
+      "url": "assets/seasonal/christmas/painted/manager-songhee-santa-v1.webp",
+      "bytes": 158266,
+      "category": "character"
+    },
+    {
+      "url": "assets/seasonal/christmas/painted/manager-huiae-santa-v1.webp",
+      "bytes": 149518,
+      "category": "character"
+    },
+    {
+      "url": "assets/seasonal/christmas/painted/manager-jeonghun-santa-v1.webp",
+      "bytes": 140010,
+      "category": "character"
+    },
+    {
+      "url": "assets/seasonal/christmas/painted/manager-yeongseok-santa-v1.webp",
+      "bytes": 160370,
+      "category": "character"
+    },
+    {
+      "url": "assets/seasonal/christmas/painted/wall-garland-v1.webp",
+      "bytes": 278082,
+      "category": "decoration"
+    },
+    {
+      "url": "assets/seasonal/christmas/painted/information-desk-v1.webp",
+      "bytes": 312984,
+      "category": "decoration"
+    }
+  ]
+}

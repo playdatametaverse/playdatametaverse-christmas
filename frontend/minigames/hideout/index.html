@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>성탄 광장의 숨은 손님</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header class="match-header">
+      <div>
+        <p class="eyebrow">PLAYDATA CAMPUS · CHRISTMAS</p>
+        <h1>성탄 광장의 숨은 손님</h1>
+        <p class="intro">한 명은 술래, 네 명은 주민인 척. 눈 내리는 광장에서 서로의 움직임을 읽어 보세요.</p>
+      </div>
+    </header>
+    <section id="lobby" class="board lobby" aria-labelledby="lobby-title">
+      <div class="lobby-left">
+        <figure class="lobby-feature">
+          <img src="assets/winter/hideout-lobby-key-art-v4.webp" alt="공중 썰매의 술래가 주민들 사이에 숨은 민트색 후드 캐릭터를 발견하는 장면">
+        </figure>
+        <section class="team team-hide" aria-labelledby="hide-title">
+          <div class="team-heading">
+            <h3 id="hide-title">숨는 팀 <small>4명</small></h3>
+            <span id="party-count" aria-live="polite"></span>
+          </div>
+          <div id="hide-slots" class="slots"></div>
+        </section>
+      </div>
+      <div class="lobby-right">
+        <div class="hero-title">
+          <p class="eyebrow">PLAYDATA CAMPUS · CHRISTMAS</p>
+          <h2 id="lobby-title">성탄 광장의 숨은 손님</h2>
+          <p id="lan-status" class="intro" role="status" hidden></p>
+          <div id="seat-swap" hidden>
+            <p id="seat-swap-text" class="intro"></p>
+            <button id="seat-swap-accept" type="button">교환 수락</button>
+            <button id="seat-swap-decline" type="button">거절</button>
+          </div>
+        </div>
+        <section class="team team-seek" aria-labelledby="seek-title">
+          <h3 id="seek-title">술래</h3>
+          <div id="seek-slots" class="slots"></div>
+        </section>
+        <div class="lobby-bottom">
+          <button id="ready" type="button" aria-pressed="false">준비하기</button>
+          <button id="start" class="primary" type="button" disabled>라운드 시작</button>
+        </div>
+      </div>
+    </section>
+    <section id="game-board" class="board" hidden>
+      <div class="stage">
+        <div class="playfield">
+          <canvas id="map" width="1440" height="820" aria-label="크리스마스 광장" tabindex="-1"></canvas>
+          <div id="scope" class="scope" aria-hidden="true" hidden>
+            <canvas id="scope-image" width="160" height="160"></canvas>
+            <span class="scope-mark"></span>
+          </div>
+        </div>
+        <div id="seeker-countdown" class="seeker-countdown" hidden aria-live="assertive" aria-atomic="true">
+          <div class="countdown-orbit" aria-hidden="true"></div>
+          <div class="countdown-content"><p class="countdown-eyebrow">READY TO SEEK</p><h2>꼭꼭 숨어라!</h2><strong id="countdown-digit">3</strong><p>숨은 손님들이 주민들 사이에 섞이고 있어요</p><span>카운트다운이 끝나면 수색을 시작하세요</span></div>
+        </div>
+        <div id="headstart-hint" class="headstart-hint" hidden role="status"></div>
+        <div class="hud">
+          <div><span>남은 시간</span><strong id="time">01:30</strong></div>
+          <div><span>발견</span><strong id="found">0 / 4</strong></div>
+          <div><span>오판 기회</span><strong id="strikes">3</strong></div>
+          <div><span id="score-mode">연습 점수</span><strong id="my-score">0점</strong></div>
+        </div>
+        <div class="toast" id="toast" aria-live="polite"></div>
+        <div class="overlay" id="overlay">
+          <div>
+            <h2 id="round-title">숨은 손님을 찾아라</h2>
+            <p id="round-copy"></p><div id="round-scores"></div>
+            <button id="lobby-return" class="primary" type="button">대기실로 돌아가기</button>
+          </div>
+        </div>
+      </div>
+      <footer>
+        <span id="seek-help"><kbd>마우스</kbd> 스코프로 조준 · <kbd>클릭</kbd> 장식탄 발사</span>
+        <span id="hide-help" hidden><kbd>W A S D</kbd> / <kbd>방향키</kbd> 이동 · 술래의 조준점을 피해 주민처럼 움직이세요</span>
+        <button id="reset" type="button">대기실로</button>
+      </footer>
+    </section>
+  </main>
+  <script defer src="avatars.js"></script>
+  <script defer src="lan.js"></script>
+  <script defer src="rooms.js"></script>
+  <script defer src="rank-badges.js"></script>
+  <script defer src="game.js"></script>
+</body>
+</html>

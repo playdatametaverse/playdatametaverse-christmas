@@ -1,0 +1,47 @@
+html[data-campus-season="christmas"]{--winter-cocoa:#1f5147;--winter-cream:#fff7e5;--winter-rose:#ae3c4d;--christmas-pine:#245e50;--christmas-gold:#ddba74}
+html[data-campus-season="christmas"] .workspace,html[data-campus-season="christmas"] .map-shell,html[data-campus-season="christmas"] .viewport{background:#dcebea!important}
+html[data-campus-season="christmas"] .map-brand-mark,html[data-campus-season="christmas"] .campus-guide-next,html[data-campus-season="christmas"] .campus-guide-brand .guide-p-mark{background:#245e50!important;color:#fff5d9!important}
+html[data-campus-season="christmas"] .map-guide-toggle{background:#fffcf4f5!important;border-color:#c5d7ca!important;box-shadow:0 5px 24px #173f3820!important}
+html[data-campus-season="christmas"] .map-location strong{color:#23594d!important}
+html[data-campus-season="christmas"] .floor-badge,html[data-campus-season="christmas"] .map-current-room{color:#587c70!important}
+html[data-campus-season="christmas"] .map-shell>.map-footer,html[data-campus-season="christmas"] .map-shell .map-toolbar{border-color:#bfcec2;background:#fbfaf0f5!important;color:#315c51}
+html[data-campus-season="christmas"] .map-shell .map-footer .settings-button{border-color:#b9cdc0;background:#fffdf5;color:#28594e}
+html[data-campus-season="christmas"] .campus-guide{background:#fffdf5;border-color:#bccfbd;color:#284f43}
+html[data-campus-season="christmas"] .campus-guide-header{border-color:#d8e2d3}
+html[data-campus-season="christmas"] .campus-guide-footer{background:#edf3e8;border-color:#d8e2d3}
+html[data-campus-season="christmas"] .campus-guide-category{background:#e4ede0;color:#32614b}
+html[data-campus-season="christmas"] .campus-guide-items li::marker{color:#b43d4d}
+html[data-campus-season="christmas"] .campus-guide-keys span{background:#fff5de;border-color:#dfcca0;color:#526b4c}
+html[data-campus-season="christmas"] .campus-guide-dot[aria-current=step]::after{background:#b43d4d}
+html[data-campus-season="christmas"] .campus-guide-image-wrap{background:#e6efe7;border-color:#c5d7c7}
+html[data-campus-season="christmas"] .campus-guide::backdrop{background:#123c38a8}
+html[data-visual-theme="christmas"] body:has(#preview){background:#163743;color:#fff3d4}
+html[data-visual-theme="christmas"] .mark{background:#fff9e7;color:#285b4e;border-color:#d8be7f}
+html[data-visual-theme="christmas"] body:has(#preview) nav{background:#fffdf2f5;border-color:#c8d3bf}
+html[data-visual-theme="christmas"] body:has(#preview) nav button{color:#3c6355}
+html[data-visual-theme="christmas"] body:has(#preview) nav button[aria-pressed=true]{background:#285e4d;color:#fff1cb}
+html[data-visual-theme="christmas"] body:has(#preview) nav button:hover{background:#e4ecdc;color:#234c3e}
+
+
+html[data-campus-season="christmas"]{--winter-cocoa:#07552b;--winter-rose:#d41d38;--christmas-pine:#076431;--christmas-red:#d91c36}
+html[data-campus-season="christmas"] .workspace,html[data-campus-season="christmas"] .map-shell,html[data-campus-season="christmas"] .viewport{background:#0b2032!important}
+html[data-campus-season="christmas"] .map-brand-mark{background:#c51e35!important;box-shadow:0 0 18px #e62b3a33}
+html[data-campus-season="christmas"] .map-guide-toggle{border-color:#16733b!important;border-top:3px solid #ca1f37!important}
+html[data-campus-season="christmas"] .map-shell .map-toolbar{border-top:2px solid #d2253d;background:#f1f6ec!important}
+html[data-campus-season="christmas"] .campus-guide-next{background:#bf1731!important;border-color:#e13a48!important}
+html[data-visual-theme="christmas"] body:has(#preview){background:#081b2c;color:#fff7db}
+html[data-visual-theme="christmas"] .mark{background:#c91f35;color:#fff7df;border:2px solid #e8c77d;box-shadow:0 0 24px #f6474438}
+html[data-visual-theme="christmas"] body:has(#preview) nav{background:#073e25f5;border:1px solid #cfa759;border-top:3px solid #d3273e;box-shadow:0 10px 40px #0006}
+html[data-visual-theme="christmas"] body:has(#preview) nav button{color:#f8edd0}
+html[data-visual-theme="christmas"] body:has(#preview) nav button[aria-pressed=true]{background:#c61c35;color:#fff7e4;box-shadow:0 0 15px #e02e4238}
+html[data-visual-theme="christmas"] body:has(#preview) nav button:hover{background:#126b39;color:#fff8df}
+html[data-visual-theme="christmas"] header,html[data-visual-theme="christmas"] aside{filter:drop-shadow(0 2px 5px #06111c)}
+
+
+html[data-campus-season="christmas"] .campus-snb .snb-services{background:transparent;border:0;padding:10px 0;box-shadow:none}
+html[data-campus-season="christmas"] .campus-snb .snb-services button{background:#fffdf6;color:#174e3b;border:1px solid #c7d9cc;border-radius:11px;box-shadow:0 2px 7px #173d3210;min-height:54px;padding:12px 14px}
+html[data-campus-season="christmas"] .campus-snb .snb-services button:hover{background:#eaf2e7;border-color:#8aaf97}
+html[data-campus-season="christmas"] .campus-snb .snb-services button:focus-visible{outline:3px solid #a62b40;outline-offset:3px}
+html[data-campus-season="christmas"] .campus-snb .snb-service-copy>span{color:#174e3b;font-weight:700}
+html[data-campus-season="christmas"] .campus-snb .snb-service-copy small{color:#52695d}
+html[data-campus-season="christmas"] .campus-snb .snb-services .snb-service-mark{color:#226b4c}

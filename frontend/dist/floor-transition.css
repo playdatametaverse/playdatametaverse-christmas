@@ -1,0 +1,76 @@
+#floorTransitionDialog {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 20px;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  box-shadow: none;
+  box-sizing: border-box;
+  background: radial-gradient(ellipse at 50% 40%,#fffaf0 0%,#f2e9d9 62%,#e8dbc4 100%);
+  color: #5c503e;
+  overflow: auto;
+}
+#floorTransitionDialog:not([open]) { display: none; }
+#floorTransitionDialog[open] { display: grid; place-items: center; }
+#floorTransitionDialog::backdrop { background: #f2e9d9; }
+#floorTransitionContent { display: flex; flex-direction: column; align-items: center; width: min(100%,640px); margin: auto; text-align: center; }
+.floor-transition-eyebrow { margin: 0 0 18px; color: #9c8868; font: 700 10px/1.5 system-ui,sans-serif; letter-spacing: 3px; }
+.floor-transition-route { display: flex; align-items: center; gap: 16px; font: 700 13px/1.5 system-ui,sans-serif; }
+.floor-transition-route span { min-width: 54px; padding: 8px 15px; border-radius: 30px; background: #ffffffa8; border: 1px solid #d9c9ae; }
+.floor-transition-route span:last-child { background: #e3eee4; color: #426e61; border-color: #c7d7c6; }
+.floor-transition-route b { font-weight: 400; color: #a38c69; }
+#floorTransitionCanvas { display: block; width: 100%; height: auto; margin: 5px 0 3px; }
+.floor-transition-label { margin: 0; font: 700 clamp(18px,3vw,23px)/1.6 system-ui,"Malgun Gothic",sans-serif; letter-spacing: -.6px; }
+.floor-transition-subtitle { margin: 7px 0 21px; color: #99866b; font: 400 12px/1.7 system-ui,"Malgun Gothic",sans-serif; }
+.floor-transition-track { width: 120px; height: 4px; overflow: hidden; border-radius: 4px; background: #ded2bc; }
+#floorTransitionProgress { display: block; width: 100%; height: 100%; background: #769c85; transform: scaleX(0); transform-origin: left; border-radius: inherit; }
+@media(max-height:500px) { #floorTransitionContent { width: min(100%,420px); } .floor-transition-eyebrow { display: none; } #floorTransitionCanvas { max-height: 210px; object-fit: contain; } .floor-transition-subtitle { margin-bottom: 10px; } }
+
+
+#floorTransitionDialog:has(#floorTransitionAdSlot:not([hidden])) #floorTransitionContent {width:min(42vw,640px);}
+#floorTransitionAdSlot:not([hidden]) {position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;gap:clamp(160px,44vw,640px);align-items:center;padding:3vw;pointer-events:none;}
+.portal-ad {display:flex;align-items:center;justify-content:center;pointer-events:auto;min-width:0;}
+.portal-ad-0 {grid-column:1;grid-row:1;}
+.portal-ad-1 {grid-column:2;grid-row:1;}
+.portal-ad img {display:block;max-width:100%;max-height:70vh;width:auto;height:auto;}
+
+
+#floorTransitionDialog {
+  background: radial-gradient(ellipse at 50% 28%,#76505c 0%,#50313e 46%,#30212e 100%);
+  color: #fff1da;
+}
+#floorTransitionDialog::before {
+  content: '';
+  position: fixed;
+  inset: 18px;
+  border: 1px solid #d8b57c5c;
+  border-radius: 24px;
+  pointer-events: none;
+}
+#floorTransitionDialog::backdrop { background: #30212e; }
+
+.floor-transition-eyebrow { color: #f7d5ae; letter-spacing: .25em; }
+.floor-transition-eyebrow::after { content: '  ·  12.25 CHRISTMAS VILLAGE'; color: #f4b9c6; }
+.floor-transition-route span { background: #fff5e9ee; color: #68424c; border-color: #d7aa83; box-shadow: 0 5px 22px #20111b4a; }
+.floor-transition-route span:last-child { background: #f2cbd4; color: #633b49; border-color: #e6a9b9; }
+.floor-transition-route b { color: #f5c987; }
+.floor-transition-subtitle { color: #f0d1c6; }
+.floor-transition-track { background: #b08b9159; height: 5px; }
+#floorTransitionProgress { background: linear-gradient(90deg,#eaa2b5,#ffe0a1); box-shadow: 0 0 14px #ffca9a; }
+@media (max-width: 600px) { .floor-transition-eyebrow::after { display: block; } #floorTransitionDialog::before { inset: 8px; } }
+
+
+#floorTransitionDialog{background:linear-gradient(#0b2235e8,#102d2cee),url('assets/seasonal/christmas/entry/arrival-portal-v1.webp') center/cover;color:#fff2d6}
+#floorTransitionDialog::backdrop{background:#0b2235}
+#floorTransitionDialog::before{border-color:#dfbe7877;border-radius:22px}
+#floorTransitionContent{position:relative;padding:25px 20px 30px;border:1px solid #d7b97955;border-radius:22px;background:#0b2d29e8;box-shadow:0 18px 80px #020c2266}
+.floor-transition-eyebrow{color:#efd7a4}.floor-transition-eyebrow::after{content:' · CHRISTMAS VILLAGE';color:#e4bdb3}
+.floor-transition-route span{background:#fff4dc;color:#315943;border-color:#dfc17a}.floor-transition-route span:last-child{background:#a62c41;color:#fff5e4;border-color:#e2b677}
+.floor-transition-subtitle{color:#cadfd4}#floorTransitionProgress{background:linear-gradient(90deg,#b42b41,#ecc881);box-shadow:0 0 14px #f8cf8b}
+.floor-transition-track{background:#a9c7b333}

@@ -1,0 +1,4 @@
+const fs=require('node:fs'),path=require('node:path');const root=path.resolve(__dirname,'..');
+function build(){return JSON.parse(fs.readFileSync(path.join(root,'maps/christmas-worlds.json'),'utf8')).worlds;}
+function render(){return '/* Generated from maps/christmas-worlds.json. */\nwindow.CAMPUS_SEASON="christmas";\nwindow.CampusWorlds='+JSON.stringify(build())+';\nwindow.CampusData=window.CampusWorlds.campus;\nfor(const d of Object.values(window.CampusWorlds)){if(d.surfaces)d.elevationAt=(x,y)=>{const s=d.surfaces.find(s=>x>=s.x&&x<=s.x+s.w&&y>=s.y&&y<=s.y+s.h);return s?.z||0;};}\n';}
+if(require.main===module){fs.writeFileSync(path.join(root,'dist/christmas-map.js'),render());const exporter=require('./export-worlds.cjs');fs.writeFileSync(exporter.TARGET,exporter.render());console.log('Christmas map and colliders rebuilt');}module.exports={build,render};

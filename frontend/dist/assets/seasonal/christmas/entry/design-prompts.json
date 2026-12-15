@@ -1,0 +1,18 @@
+{
+  "tool": "Built-in image_gen; no CLI fallback",
+  "selected": "arrival-village-v1",
+  "variants": {
+    "arrival-gathering-v1": "산타 꾸왕이와 네 기존 아바타가 선물과 코코아를 나누는 크리스마스 파티. Korean chibi fantasy MMORPG illustration, crimson/pine/ivory/gold, polished painterly cel shading, no baked-in UI or text.",
+    "arrival-village-v1": "눈바닥 가까운 낮은 카메라에서 큰 리본 아치를 올려다보며 마을에 입장. 네 기존 아바타는 앞을 향해 걷고 산타 꾸왕이는 돌아보며 초대. 캐릭터의 기존 헤어와 민트·보라·라일락·초록 의상 색 유지.",
+    "arrival-portal-v1": "낮은 시점에서 상록·리본·별시계로 꾸민 빛나는 게이트를 향해 입장. 게이트 안은 황금빛 눈 덮인 판타지 캠퍼스. 산타 꾸왕이가 안에서 손짓하고 네 캐릭터가 들어가는 구도.",
+    "kkuwang-santa-v1": "기존 꾸왕이의 황갈색 털·큰 둥근 귀·크림색 주둥이·갈색 눈·분홍 볼·긴 꼬리·손짓을 유지. 빨간 털장식 산타복과 모자, 초록 니트 목도리, 방울, 선물. 투명 배경."
+  },
+  "reference_files": [
+    "assets/guide-kkuwang-refined-v3.png",
+    "assets/characters/male-1-preview.png",
+    "assets/characters/male-2-preview.png",
+    "assets/characters/female-1-preview.png",
+    "assets/characters/female-2-preview.png"
+  ],
+  "purpose": "Post-login asset-loading screen; keep originals and use compressed WebP on the web."
+}
