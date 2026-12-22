@@ -7,7 +7,7 @@ from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
 from christmas.models import EventDefinition, Inventory, InventoryLedger, MarketOrder
-from points.service import grant_points, spend_points, wallet_balance
+from points.service import grant_points, lock_wallet, spend_points, wallet_balance
 
 from . import service
 
@@ -139,3 +139,38 @@ class ConcurrentInventoryTests(TransactionTestCase):
             thread.join()
         self.assertEqual((results.count('fired'), results.count('insufficient_inventory')), (5, 7))
         self.assertEqual((Inventory.objects.get().big_snowball_count, InventoryLedger.objects.count()), (0, 5))
+
+    def test_first_inventory_row_does_not_deadlock_with_learning(self):
+        user = get_user_model().objects.create_user(username='inventory_deadlock')
+        EventDefinition.objects.create(event_uuid=EVENT, event_type='CAMPAIGN', event_name='시즌')
+        wallet_locked, account_locked, errors = threading.Event(), threading.Event(), []
+
+        def purchase():
+            with transaction.atomic():
+                lock_wallet(user)
+                wallet_locked.set()
+                account_locked.wait(1)
+                service.lock_inventory(user)
+
+        def learning():
+            wallet_locked.wait(5)
+            with transaction.atomic():
+                get_user_model().objects.select_for_update().get(pk=user.pk)
+                account_locked.set()
+                grant_points(user, 10, reason_code='LEARNING_REWARD', request_uuid=uuid.uuid4())
+
+        def run(work):
+            try:
+                work()
+            except Exception as error:
+                errors.append(repr(error))
+            finally:
+                connection.close()
+
+        threads = [threading.Thread(target=run, args=(work,)) for work in (purchase, learning)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertEqual(errors, [])
+        self.assertEqual((wallet_balance(user), Inventory.objects.count()), (10, 1))
