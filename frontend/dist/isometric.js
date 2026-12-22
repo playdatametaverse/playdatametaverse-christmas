@@ -1129,7 +1129,7 @@
     let seasonRepaintPending=false;
     window.addEventListener?.('campus-seasonal-assets-ready',event=>{
       if(!winterSeason)return;
-      const affected=sprites.filter(s=>(s.o.seasonalArt||s.o.christmasArt||s.o.type==='winter-manager'||s.o.type==='winter-info-desk'||s.o.type==='winter-monument'||s.o.type==='winter-cart'||s.o.type==='winter-gift-art')&&(event.detail?.keys?event.detail.keys.includes(s.o.christmasArt||`${s.o.seasonalArt}-1`):(!event.detail?.key||s.o.seasonalArt===event.detail.key||!s.o.seasonalArt)));
+      const affected=sprites.filter(s=>(s.o.seasonalArt||s.o.christmasArt||['winter-photo','winter-arcade','winter-manager','winter-info-desk'].includes(s.o.type)||s.o.type==='winter-monument'||s.o.type==='winter-cart'||s.o.type==='winter-gift-art')&&(event.detail?.keys?event.detail.keys.includes(s.o.christmasArt||`${s.o.seasonalArt}-1`):(!event.detail?.key||s.o.seasonalArt===event.detail.key||!s.o.seasonalArt)));
       if(!affected.length)return;
       for(const sprite of affected){
         const depth=sprite.depth;Object.assign(sprite,cacheSprite(sprite.o,()=>furniture(sprite.o,groundHeight(sprite.o.x+sprite.o.w/2,sprite.o.y+sprite.o.h/2))));sprite.depth=depth;
@@ -1177,8 +1177,26 @@
       ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';
       ctx.fillText(text,0,0);ctx.restore();
     }
+    const photoBoard = D.objects.find(o=>o.type==='winter-photo');
+    const photoOrigin = photoBoard && projectGround(photoBoard.x+photoBoard.w/2,photoBoard.y+photoBoard.h/2);
     function drawName(ctx,actor,zoom,labelText,self,t=performance.now()) {
-      const q=projectActor(actor),scale=1/Math.max(zoom,.55);ctx.save();ctx.translate(q.x,q.y-(window.CampusJump?.height(actor,t)||0)-(window.CampusAvatars?.size||40)-12*scale);ctx.scale(scale,scale);ctx.font=`600 11px ${font}`;const w=Math.min(155,ctx.measureText(labelText).width+16);ctx.fillStyle='#ffffffec';ctx.beginPath();ctx.roundRect(-w/2,-9,w,18,5);ctx.fill();ctx.fillStyle=self?'#256b59':'#3e5764';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(labelText,0,0,w-8);ctx.restore();
+      const q=projectActor(actor),scale=1/Math.max(zoom,.55);
+      ctx.save();
+      ctx.font=`600 11px ${font}`;
+      const w=Math.min(155,ctx.measureText(labelText).width+16);
+      let x=q.x, y=q.y-(window.CampusJump?.height(actor,t)||0)-(window.CampusAvatars?.size||40)-12*scale;
+      // Each real avatar stays in place; only lift its label above its own cutout.
+      if(photoOrigin && actor.x<photoBoard.x && actor.x>=photoBoard.x-16){
+        const dx=q.x-photoOrigin.x, slot=dx<0?-19:19;
+        if(Math.abs(dx-slot)<10){
+          x=photoOrigin.x+Math.sign(slot)*Math.max(19,(w/2+3)*scale);
+          y=Math.min(y,photoOrigin.y-slot*P.tilt-62-12*scale);
+        }
+      }
+      ctx.translate(x,y);ctx.scale(scale,scale);
+      ctx.fillStyle='#ffffffec';ctx.beginPath();ctx.roundRect(-w/2,-9,w,18,5);ctx.fill();
+      ctx.fillStyle=self?'#256b59':'#3e5764';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(labelText,0,0,w-8);ctx.restore();
     }
     // Sorting actors into the sprite list with a pairwise rule is not transitive, so a long prop could end up in
     // front of someone standing behind it. Instead slot each actor right after the last sprite on screen with it
@@ -1189,6 +1207,10 @@
         const q=projectActor(actor),area={x:q.x-14,y:q.y-50,w:28,h:54},depth=p(actor.x,actor.y).y;let at=0,inFrontAt=visible.length;
         visible.forEach((s,i)=>{
           if(!overlaps(s.b,area))return;
+          if(s.o.type==='winter-photo'){
+            if(actor.x<s.o.x)inFrontAt=Math.min(inFrontAt,i);else at=i+1;
+            return;
+          }
           if(s.groundOutline){
             const foot=p(actor.x,actor.y),front=artFrontDepth(s.groundOutline,foot.x);
             if(depth>=front)at=i+1;else inFrontAt=Math.min(inFrontAt,i);
