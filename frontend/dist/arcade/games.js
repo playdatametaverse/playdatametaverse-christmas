@@ -133,6 +133,10 @@ function paintTiles(hit=new Set()){
  })
 }
 function exchange(i,j){
+ if(g.first){
+  if(!g.first.includes(i)||!g.first.includes(j)||i===j)return
+  g.first=null;g.begin=now();g.end=g.begin+30000
+ }
  g.lock=true;g.sel=null;g.pair=[i,j]
  swapCells(g.board,i,j);paintTiles()
  const hit=matches(g.board)
@@ -204,6 +208,7 @@ function setupSort(){
   const idx=place(e),last=el.style.transform;resetParcel()
   if(idx<0){rebound(el,last);note('상자 안에 절반 이상 넣어 주세요.');return}
   const good=idx===g.color
+  if(good)g.correct=true
   binFeedback(idx,good)
   g.score=Math.max(0,g.score+(good?1:-1));g.moves++;updateScore()
   note(good?'정답!　+1점':'다른 상자예요.　−1점 · 최저 0점')

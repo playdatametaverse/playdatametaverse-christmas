@@ -42,19 +42,15 @@
   <main class="workspace">
     <section class="map-shell" aria-label="메타버스 캠퍼스">
       <div class="map-toolbar">
-        <button id="campusNavToggle" class="map-guide-toggle" type="button" aria-expanded="false" aria-controls="campusSpaceGuide" title="빠른 이동 열기">
-          <span class="map-title"><span class="map-brand-mark" aria-hidden="true"><img src="assets/logo.png" alt=""></span><span class="map-location"><strong>빠른 이동</strong><span id="currentFloor" class="floor-badge">18F 캠퍼스</span></span></span>
+        <div class="map-guide-toggle" style="pointer-events:none" aria-label="현재 위치">
+          <span class="map-title"><span class="map-brand-mark" aria-hidden="true"><img src="assets/logo.png" alt=""></span><span class="map-location"><strong>현재 위치</strong><span id="currentFloor" class="floor-badge">18F 캠퍼스</span></span></span>
           <span id="currentRoom" class="map-current-room">라운지 1</span>
-          <svg class="map-guide-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
+        </div>
         <strong id="mapHeading" class="sr-only">2.5D 캠퍼스</strong>
         <span id="cameraStatus" class="sr-only">내 위치 고정</span><span id="cameraHint" class="sr-only">내 위치 화면</span>
         <button id="followBtn" class="toolbtn" type="button" aria-pressed="true" hidden>화면 고정: 켬</button>
       </div>
-      <aside id="campusSpaceGuide" class="campus-space-guide" aria-labelledby="spaceGuideTitle" hidden>
-        <div class="space-guide-heading"><span class="eyebrow">QUICK TRAVEL</span><h2 id="spaceGuideTitle">빠른 이동</h2><p>원하는 장소를 선택하면 바로 이동합니다. 왼쪽 위 빠른 이동 버튼으로 열고 닫을 수 있어요.</p></div>
-        <nav id="roomNav" aria-label="빠른 이동 목적지"></nav>
-      </aside>
+
       <div id="viewport" class="viewport">
         <canvas id="mapCanvas" tabindex="0" role="img" aria-label="PLAYDATA 캠퍼스 지도. 복도 오른쪽은 라운지 1, 왼쪽은 라운지 2입니다. 방향키 또는 WASD로 이동하고 가까운 시설에서 E로 상호작용합니다.">방향키로 움직이는 PLAYDATA 캠퍼스 지도</canvas>
         <div class="map-status-tools">
@@ -366,9 +362,10 @@
   <script src="floor-transition.js"></script>
   <script src="lunch-wheel.js"></script>
   <script src="point-wallet.js"></script>
+  <script src="winter-progress.js"></script>
   <!-- learning-assets -->
   <script src="campus-guide.js?v=20261105-event-guide"></script>
-  <script src="campus-space-guide.js"></script>
+
   {% if ads_enabled %}
   <script src="ad-visibility.js"></script>
   <script src="campus-ads.js"></script>

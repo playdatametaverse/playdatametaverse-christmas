@@ -1154,7 +1154,7 @@
         ctx.translate(0,-1.5-Math.abs(phase)*1.2);
         if(actor.dir==='left')ctx.rotate(-.07);else if(actor.dir==='right')ctx.rotate(.07);
       }
-      if(actor.seated){ctx.beginPath();ctx.rect(-22,-45,44,34);ctx.clip();}
+      if(actor.seated||actor.studyDesk){ctx.beginPath();ctx.rect(-22,-45,44,34);ctx.clip();}
       if(!D.drawActor?.(ctx,body,t)&&!window.CampusAvatars?.draw(ctx,body,t)){
         ctx.fillStyle=actor.color||'#4e9b91';ctx.fillRect(-5,-21,10,18);
         ctx.fillStyle='#e9bc98';ctx.fillRect(-5,-30,10,9);
@@ -1172,7 +1172,7 @@
       ctx.translate(q.x,q.y-(window.CampusJump?.height(actor,t)||0)-(window.CampusAvatars?.size||40)-(hasName?34:12)*scale);
       ctx.scale(scale,scale);
       ctx.font=`700 11px ${font}`;
-      const text='🎮 게임 이용 중', w=Math.ceil(ctx.measureText(text).width)+18;
+      const text=actor.studyDesk?'📖 학습중':'🎮 게임 이용 중', w=Math.ceil(ctx.measureText(text).width)+18;
       ctx.fillStyle='#13394ef5';ctx.strokeStyle='#a6efe1';ctx.lineWidth=1;
       ctx.beginPath();ctx.roundRect(-w/2,-10,w,20,10);ctx.fill();ctx.stroke();
       ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';
@@ -1241,7 +1241,7 @@
       for(const actor of drawnActors){
         const self=actor===actors[0], hasName=self||actor.managerNpc||(showNicknames&&actor.nickname);
         if(hasName)drawName(ctx,actor,camera.zoom,actor.nickname||(self?'나':''),self,t);
-        if(actor.inArcade)drawArcadeStatus(ctx,actor,camera.zoom,t,hasName);
+        if(actor.inArcade||actor.studyDesk)drawArcadeStatus(ctx,actor,camera.zoom,t,hasName);
       }
     }
     // 확대·카메라 이동 전 광고 이미지의 실제 사각형을 투영한다. 테두리는 포함하지 않는다.

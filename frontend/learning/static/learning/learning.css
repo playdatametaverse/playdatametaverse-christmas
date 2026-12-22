@@ -110,3 +110,16 @@
 #learningDialog .study-options svg{width:66px;height:66px;stroke:currentColor;stroke-width:3;stroke-linejoin:round;stroke-linecap:round;fill:none;margin-bottom:6px}
 #learningDialog .study-options strong{font-size:20px}
 #learningDialog .study-options small{font-size:clamp(11px,2.7vw,13px);color:#495960;word-break:keep-all}
+
+#learningDialog:has(#rank-screen:not([hidden])) #learning-wallet{display:none}
+#learningDialog:has(#rank-screen:not([hidden])) .learning-popup-header{background:#154b44;color:#fff4ce}
+#learningDialog #study-tabs{display:flex;gap:6px;margin-bottom:12px}
+#learningDialog #study-tabs button{flex:1;padding:11px;border-radius:10px;background:#ecf4f2;color:#365850;border:0;font-weight:700;cursor:pointer}
+#learningDialog #study-tabs [aria-pressed=true]{background:#195b50;color:white}
+#learningDialog :is(#study-table,#result-rank):not(:empty){border:1px solid #ccddd5;border-radius:12px;overflow:hidden;margin:10px auto;background:white;text-align:left}
+#learningDialog :is(#study-table,#result-rank)>strong{display:block;background:#fff0cc;color:#704817;padding:12px;text-align:center;font-size:14px}
+#learningDialog .study-row{display:grid;grid-template-columns:55px 1fr auto;padding:8px 15px;border-top:1px solid #e8efef;color:#294940;font-size:14px}
+#learningDialog .study-row.is-me{background:#daf5e7;font-weight:bold}
+#learningDialog .study-row:nth-child(-n+4) span:first-child{color:#ae572c;font-weight:bold}
+#learningDialog #feedback-points:not([hidden]){animation:shard-pop .45s ease-out}
+@keyframes shard-pop{from{opacity:.1;transform:translateY(7px)}}

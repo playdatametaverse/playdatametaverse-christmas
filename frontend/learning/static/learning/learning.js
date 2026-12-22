@@ -129,7 +129,7 @@
 
   function showScreen(screen, focusId) {
     state.screen = screen;
-    for (const name of ['home', 'difficulty', 'question', 'result']) $(name + '-screen').hidden = name !== screen;
+    for (const name of ['home', 'difficulty', 'question', 'result', 'rank']) $(name + '-screen').hidden = name !== screen;
     $('learning-app').dataset.theme = state.questionType || '';
     panel.dataset.contentType=state.questionType || '';
     $('popup-title').textContent=screen==='result'?'학습 결과':labels[state.questionType] || 'Python 학습교실';
@@ -137,6 +137,7 @@
   }
 
   function showHome() {
+    if(state.sessionId && state.difficulty)window.WinterProgress?.settle(state.subject,state.difficulty);
     clearError();
     Object.assign(state, {sessionId: null, questionType: null, difficulty: null, currentOrder: 1,
       totalQuestions: 0, question: null, selectedAnswer: null, selectedChoiceUuid: null, questionFinalized: false, attemptCount: 0, feedback: null});
@@ -277,6 +278,12 @@
     $('feedback-points').hidden = !points;
     $('feedback-points').textContent = points?.status === 'granted' ? `+${points.granted_points}P 적립 완료` : points?.status === 'not_connected' ? '이전 학습 기록 · 포인트 지급 내역 없음' : '이번 답안 적립 0P';
     showBalance(points?.balance_after);
+    if(window.WinterProgress && data.is_correct && panel.open){
+      const {points:amount,total}=WinterProgress.answer(state.subject,state.difficulty,state.question.question_uuid);
+      $('feedback-points').hidden=false;
+      $('feedback-points').textContent+=' · 시연 +'+amount+'조각';
+      $('learning-wallet').textContent='시연 지급 예정 '+total+'조각';
+    }
     $('feedback').hidden = false;
     $('retry-answer-button').hidden = data.is_finalized;
     $('next-button').hidden = !data.is_finalized;
@@ -359,6 +366,12 @@
     $('result-points').textContent=points?`이번 학습 ${points.granted_total}P 적립${points.unpaid_legacy_count?' · 이전 미지급 기록 포함':''}`:'포인트 내역을 확인할 수 없습니다.';
     showBalance(points?.wallet_balance);
     $('score-ring').style.setProperty('--score-angle', `${Math.max(0, Math.min(100, data.final_accuracy)) * 3.6}deg`);
+    if(window.WinterProgress && panel.open){
+      const record=WinterProgress.settle(state.subject,state.difficulty);
+      $('result-points').textContent+=' · 시연 +'+record.points+'조각';
+      $('learning-wallet').textContent='시연 잔액 '+record.balance+'조각';
+      drawStudyRanks($('result-rank'),record);
+    }
     showScreen('result', 'result-title');
     window.dispatchEvent(new CustomEvent('campus:learning-result',{detail:{sessionId:data.session_id,passed:data.passed}}));
   }
@@ -409,7 +422,37 @@
     const button=event.target.closest('[data-study-type]');
     if(button)window.CampusLearning.open(button.dataset.studyType,state.subject);
   });
+  function drawStudyRanks(target,record){
+    const heading=document.createElement('strong');
+    heading.textContent='시연 순위 · 내 기록 '+record.mine.value+'문제 · '+(record.mine.rank==='—'?'순위 —':record.mine.rank+'위');
+    target.replaceChildren(heading);
+    for(const entry of record.top){
+      const row=document.createElement('div');
+      row.className='study-row'+(entry.mine?' is-me':'');
+      for(const value of [entry.rank+'위',entry.name,entry.value+'문제']){
+        const cell=document.createElement('span');cell.textContent=value;row.append(cell);
+      }
+      target.append(row);
+    }
+  }
+  function switchLevel(level){
+    for(const button of $('study-tabs').children)button.setAttribute('aria-pressed',String(button.dataset.level===level));
+    drawStudyRanks($('study-table'),WinterProgress.study(state.subject,level));
+  }
+  $('study-tabs').addEventListener('click',e=>{if(e.target.dataset.level)switchLevel(e.target.dataset.level);});
   window.CampusLearning = {
+    stop(){
+      if(!panel.open)return;
+      $('leave-dialog').close();showHome();
+    },
+    rank(subject){
+      if(panel.open||state.busy||!Object.hasOwn(subjects,subject))return;
+      state.subject=subject;
+      clearError();showScreen('rank');
+      $('popup-title').textContent=subjects[subject]+' · 학습 순위';
+      panel.setAttribute('aria-label',$('popup-title').textContent);
+      switchLevel('beginner');panel.showModal();
+    },
     choose(subject) {
       if(state.busy || panel.open || !Object.hasOwn(subjects,subject))return;
       state.subject=subject;
