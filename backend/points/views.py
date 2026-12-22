@@ -81,9 +81,9 @@ def history(request):
 @endpoint('POST')
 def spends(request):
     data = body(request)
-    ledger = service.spend_points(request.user, data.get('amount'), reason_code=data.get('reason_code'),
-                                  request_uuid=data.get('request_uuid'), description=data.get('description', ''))
-    return JsonResponse(spend_data(ledger), status=201)
+    ledger, created = service.spend_points(request.user, data.get('amount'), reason_code=data.get('reason_code'),
+                                           request_uuid=data.get('request_uuid'), description=data.get('description', ''))
+    return JsonResponse(spend_data(ledger), status=201 if created else 200)
 
 
 @endpoint('GET')

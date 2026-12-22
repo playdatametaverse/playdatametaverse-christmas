@@ -84,6 +84,9 @@ class Command(BaseCommand):
                                     except ValueError:
                                         Group = apps.get_model('eventing', 'ClassGroup')
                                         raw = Group.objects.get(code=raw or 'unassigned').pk
+                                if table == 'learning_pointledger' and column in ('request_uuid', 'created_at'):
+                                    old_column = {'request_uuid': 'attempt_uuid', 'created_at': 'granted_at'}[column]
+                                    raw = row.get(column, row.get(old_column, models.NOT_PROVIDED))
                                 if raw is models.NOT_PROVIDED:
                                     continue
                                 if Model is User and field.primary_key:

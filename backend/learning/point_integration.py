@@ -24,8 +24,8 @@ def grant_answer_points(answer):
     if delta == 0:
         return {**points, 'balance_after': wallet_balance(answer.user)}, None
     # The attempt is the request: one answer can never be paid twice.
-    ledger = grant_points(answer.user, delta, reason_code=REASON_CODE, request_uuid=answer.attempt_uuid,
-                          description=answer_description(answer))
+    ledger, _ = grant_points(answer.user, delta, reason_code=REASON_CODE, request_uuid=answer.attempt_uuid,
+                             description=answer_description(answer))
     points.update(status='granted', granted_points=ledger.delta, quoted_points=ledger.delta,
                   ledger_uuid=str(ledger.ledger_uuid), balance_after=ledger.balance_after)
     return points, ledger

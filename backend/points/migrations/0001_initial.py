@@ -18,12 +18,12 @@ class Migration(migrations.Migration):
             models.CheckConstraint(condition=models.Q(balance__gte=0), name='learning_wallet_nonnegative')]}),
         migrations.CreateModel('PointLedger', fields=[
             ('ledger_uuid', models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
-            ('request_uuid', models.UUIDField(db_column='attempt_uuid', editable=False)),
+            ('request_uuid', models.UUIDField(editable=False)),
             ('reason_code', models.CharField(max_length=32)),
             ('description', models.CharField(blank=True, max_length=120)),
             ('delta', models.BigIntegerField()),
             ('balance_after', models.PositiveBigIntegerField()),
-            ('created_at', models.DateTimeField(auto_now_add=True, db_column='granted_at')),
+            ('created_at', models.DateTimeField(auto_now_add=True)),
             ('profile', models.ForeignKey(db_column='user_uuid', on_delete=django.db.models.deletion.PROTECT,
                 related_name='point_ledger', to='accounts.profile')),
         ], options={'db_table': 'learning_pointledger', 'ordering': ['created_at', 'ledger_uuid'], 'constraints': [

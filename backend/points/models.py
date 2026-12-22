@@ -23,13 +23,12 @@ class PointLedger(models.Model):
     ledger_uuid = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     profile = models.ForeignKey('accounts.Profile', db_column='user_uuid',
                                 on_delete=models.PROTECT, related_name='point_ledger')
-    # Physical names predate this app; account import and DB readers still use them.
-    request_uuid = models.UUIDField(db_column='attempt_uuid', editable=False)
+    request_uuid = models.UUIDField(editable=False)
     reason_code = models.CharField(max_length=32)
     description = models.CharField(max_length=120, blank=True)
     delta = models.BigIntegerField()
     balance_after = models.PositiveBigIntegerField()
-    created_at = models.DateTimeField(db_column='granted_at', auto_now_add=True)
+    created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         db_table = 'learning_pointledger'

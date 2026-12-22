@@ -43,11 +43,12 @@ def wallet_balance(user):
 
 
 def grant_points(user, amount, *, reason_code, request_uuid, description=''):
-    """Server code only. Never expose this over HTTP."""
+    """Return (ledger, created). Server code only; never expose this over HTTP."""
     return _record(user, validate_amount(amount), reason_code, request_uuid, description)
 
 
 def spend_points(user, amount, *, reason_code, request_uuid, description=''):
+    """Return (ledger, created). Deliver goods only when created is true."""
     return _record(user, -validate_amount(amount), reason_code, request_uuid, description)
 
 
@@ -65,7 +66,7 @@ def _record(user, delta, reason_code, request_uuid, description):
         if previous:
             if (previous.delta, previous.reason_code) != (delta, reason_code):
                 raise PointError('이미 다른 내용으로 처리한 요청 번호입니다.', 'request_conflict', 409)
-            return previous
+            return previous, False
         balance = wallet.balance + delta
         if balance < 0:
             raise PointError(f'포인트가 {-balance:,}P 부족합니다.', 'insufficient_points', 409)
@@ -73,4 +74,4 @@ def _record(user, delta, reason_code, request_uuid, description):
             raise OverflowError('Point balance exceeds signed 64-bit range')
         PointWallet.objects.filter(pk=wallet.pk).update(balance=balance, updated_at=timezone.now())
         return PointLedger.objects.create(profile_id=wallet.pk, request_uuid=request_uuid, reason_code=reason_code,
-                                          description=description, delta=delta, balance_after=balance)
+                                          description=description, delta=delta, balance_after=balance), True

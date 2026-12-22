@@ -1,4 +1,4 @@
-"""Let the ledger hold any grant or spend; keep every existing row and physical column name."""
+"""Let the ledger hold any grant or spend and rename its columns to match; keep every existing row."""
 from django.db import migrations, models
 
 SUBJECTS = {'python': 'Python', 'sql': 'SQL', 'cs': 'CS'}
@@ -26,7 +26,7 @@ class Migration(migrations.Migration):
         migrations.AlterModelOptions('pointledger', options={}),
         migrations.AlterField('pointledger', 'answer', models.UUIDField(db_column='attempt_uuid', editable=False)),
         migrations.RenameField('pointledger', 'answer', 'request_uuid'),
-        migrations.AlterField('pointledger', 'granted_at', models.DateTimeField(auto_now_add=True, db_column='granted_at')),
+        migrations.AlterField('pointledger', 'request_uuid', models.UUIDField(editable=False)),
         migrations.RenameField('pointledger', 'granted_at', 'created_at'),
         migrations.AlterField('pointledger', 'delta', models.BigIntegerField()),
         migrations.AddField('pointledger', 'reason_code', models.CharField(max_length=32, default=''), preserve_default=False),

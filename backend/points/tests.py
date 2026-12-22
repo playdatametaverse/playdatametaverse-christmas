@@ -27,7 +27,7 @@ class PointTests(TestCase):
         self.assertEqual(caught.exception.code, code)
 
     def test_spend_records_balance(self):
-        self.assertEqual(self.spend(30).balance_after, 70)
+        self.assertEqual(self.spend(30)[0].balance_after, 70)
         self.assertEqual(service.wallet_balance(self.user), 70)
 
     def test_insufficient_changes_nothing(self):
@@ -37,7 +37,9 @@ class PointTests(TestCase):
 
     def test_replay_spends_once_and_conflict_is_rejected(self):
         key = uuid.uuid4()
-        self.assertEqual(self.spend(30, key).pk, self.spend(30, key).pk)
+        first, created = self.spend(30, key)
+        self.assertTrue(created)
+        self.assertEqual(self.spend(30, key), (first, False))
         self.assertCode('request_conflict', self.spend, 40, key)
         self.assertCode('request_conflict', self.spend, 30, key, 'OTHER_SHOP')
         self.assertEqual(service.wallet_balance(self.user), 70)
@@ -58,6 +60,8 @@ class PointTests(TestCase):
         body = {'amount': 30, 'reason_code': 'TEST_SHOP', 'request_uuid': key, 'description': '테스트 상품'}
         spent = self.client.post('/api/points/spends/', json.dumps(body), content_type='application/json')
         self.assertEqual((spent.status_code, spent.json()['balance_after']), (201, 70))
+        repeated = self.client.post('/api/points/spends/', json.dumps(body), content_type='application/json')
+        self.assertEqual((repeated.status_code, repeated.json()), (200, spent.json()))
         self.assertEqual(self.client.get(f'/api/points/spends/{key}/').json(), spent.json())
         self.assertEqual(self.client.get('/api/points/').json(), {'balance': 70})
         self.assertEqual(self.client.get('/api/points/check/?amount=71').json(),
