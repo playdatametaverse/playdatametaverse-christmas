@@ -47,6 +47,7 @@ test('a lost answer stays locked until the same order is found',async()=>{
   });await settle();
   view.cards()[0].button.onclick();await settle();
   assert.ok(view.cards().every(card=>card.button.disabled));assert.equal(Object.keys(view.stored).length,1);
+  view.ids.marketDialog.close();await view.window.CampusMarket.open();assert.equal(view.ids.marketStatus.textContent,'구매 결과 확인 중이에요…');
   const id=Object.values(view.stored)[0];found=true;await settle();
   assert.equal(view.held.NOTE.textContent,'1장');assert.deepEqual(view.stored,{});
   assert.ok(view.calls.filter(call=>call.path.startsWith('orders/')&&call.method==='GET').every(call=>call.path===`orders/${id}/`));

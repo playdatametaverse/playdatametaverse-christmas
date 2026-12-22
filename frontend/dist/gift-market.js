@@ -89,8 +89,10 @@
     if(answer&&(answer.data.order||answer.code<500))finish(answer.data);else await check();
   }
   async function check(){
-    if(!pending||checking)return;
-    checking=true;render();say('구매 결과 확인 중이에요…');
+    if(!pending)return;
+    say('구매 결과 확인 중이에요…');
+    if(checking)return;
+    checking=true;render();
     for(let missing=0;pending&&!window.CampusSession?.ending;){
       try{
         const {code,data}=await call(`orders/${pending}/`);
