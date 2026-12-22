@@ -15,7 +15,7 @@ Ubuntu 24.04 앱 서버 네 대에 `deploy/release.sha`의 앱 커밋을 설치�
 프로젝트가 Windows의 `C:\metaverse`에 있다면 Ubuntu WSL에서 다음을 실행한다.
 
 ```bash
-cd /mnt/c/metaverse/ansible
+cd /mnt/c/metaverse/infra/ansible
 cp -n inventory.example.yml inventory.local.yml
 nano inventory.local.yml
 ansible-vault create vault.local.yml
