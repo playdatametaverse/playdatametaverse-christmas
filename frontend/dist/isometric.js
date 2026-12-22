@@ -1146,8 +1146,7 @@
       if(actor.guideNpc){window.CampusGuideSprite?.draw(ctx);ctx.restore();return;}
       ctx.translate(0,-jumpHeight);ctx.scale(1/jumpScale,jumpScale);
       ctx.translate(0,-(actor.stairMotion?.lift||0));ctx.rotate(actor.stairMotion?.lean||0);
-      window.CampusPoke?.react(ctx,actor,t,P);window.CampusPoke?.draw(ctx,actor,t,P,true);
-      const poked=window.CampusPoke?.pose(actor,t)||actor,body=window.CampusJump?.pose(poked,t)||poked;
+      const body=window.CampusJump?.pose(actor,t)||actor;
       ctx.save();
       if(actor.running&&actor.moving&&!Number.isInteger(actor.stairFrame)){
         const phase=Math.sin((actor.walkTime||0)*Math.PI*8);
@@ -1159,9 +1158,9 @@
         ctx.fillStyle=actor.color||'#4e9b91';ctx.fillRect(-5,-21,10,18);
         ctx.fillStyle='#e9bc98';ctx.fillRect(-5,-30,10,9);
       }
-      window.CampusPoke?.guard(ctx,actor,t);
+      window.CampusSnow?.guard(ctx,actor,t);
       ctx.restore();
-      window.CampusPoke?.draw(ctx,actor,t,P,false);window.CampusPoke?.contact(ctx,actor,t,P);
+      window.CampusSnow?.actor(ctx,actor,t);
       ctx.restore();
       if(labelText)drawName(ctx,actor,zoom,labelText,self,t);
     }
@@ -1229,7 +1228,7 @@
     }
     function actorInView(actor,camera,width,height){
       const q=projectActor(actor),x=q.x*camera.zoom+camera.x,y=q.y*camera.zoom+camera.y;
-      // Keep partial bodies, 52px jumps, 72px pokes and capped 155px names at the viewport edge.
+      // Keep partial bodies, 52px jumps, snowballs and capped 155px names at the viewport edge.
       const side=100*camera.zoom+80,top=160*camera.zoom+24,bottom=100*camera.zoom+24;
       return x+side>=0&&x-side<=width&&y+bottom>=0&&y-top<=height;
     }
@@ -1248,8 +1247,7 @@
         if(e.actor){drawActor(ctx,e.actor,t,camera.zoom);continue;}
         else drawSprite(ctx,e);
         if(e.o.type==='guard-sandbag'){
-          const target=window.CampusPoke?.targets(D.id).find(a=>a.id===e.o.id);
-          if(target){const q=projectGround(target.x,target.y);ctx.save();ctx.translate(q.x,q.y-12);window.CampusPoke.guard(ctx,target,t);ctx.restore();}
+          const q=projectGround(e.o.x+e.o.w/2,e.o.y+e.o.h/2);ctx.save();ctx.translate(q.x,q.y-12);window.CampusSnow?.guard(ctx,{guarding:true},t);ctx.restore();
         }
         if(e.o.type==='fountain')fountainWater(e.o,t);
         if(e.o.type==='floor-portal'){g=ctx;if(e.o.portalStyle==='compact')compactPortalEnergy(e.o,portalMotion?.matches?0:t);else portalEnergy(e.o,groundHeight(e.o.x+e.o.w/2,e.o.y+e.o.h/2),portalMotion?.matches?0:t);}

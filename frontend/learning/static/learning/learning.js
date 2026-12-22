@@ -61,6 +61,7 @@
   const fetchQuestion = (order) => request(`sessions/${state.sessionId}/questions/${order}/`);
   const submitAnswer = (answer) => post(`sessions/${state.sessionId}/questions/${state.currentOrder}/answers/`, {answer, submission_request_uuid:state.pendingSubmission.uuid, choice_uuid:state.pendingSubmission.choiceUuid ?? null});
   async function completeSession() {
+    sessionStorage.setItem('learning:finishing:'+state.subject,String(state.sessionId));
     const result = await post('sessions/' + state.sessionId + '/complete/');
     if (Array.isArray(result.achievements)) window.dispatchEvent(new CustomEvent('campus:achievements', {detail: result.achievements}));
     if (Array.isArray(result.newly_completed) && result.newly_completed.length) window.dispatchEvent(new CustomEvent('campus:achievement-earned', {detail: result}));
@@ -90,8 +91,11 @@
       state.csrfToken = null;
     } else if (error.status === 404) {
       message = '세션 또는 문제를 찾을 수 없습니다.';
-    } else if (['empty_question_pool','insufficient_question_pool'].includes(error.code)) {
-      message = '선택한 과목·유형·난이도에 활성 문제 10개 이상이 필요합니다.';
+    } else if (error.code==='learning_closed' || error.code==='exhausted') {
+      retryAction=chooseType;
+    }
+    if(state.screen==='question' && state.sessionId && (!error.status || error.status>=500 || error.code==='request_conflict')){
+      message+=' · 처리 여부를 확인하려면 운영진에게 학습 번호 '+state.sessionId+'를 알려 주세요.';
     }
     $('error-text').textContent = message;
     $('error-message').hidden = false;
@@ -111,6 +115,7 @@
     } else {
       state.disabledControls.forEach(([el, disabled]) => { el.disabled = disabled; });
       state.disabledControls = [];
+      if(state.availability && panel.open && ['home','difficulty','result'].includes(state.screen)) applyAvailability(state.availability);
     }
   }
 
@@ -124,6 +129,8 @@
 
   function showScreen(screen, focusId) {
     state.screen = screen;
+    $('learning-pending').hidden = screen!=='question';
+    if(screen==='question') $('learning-pending').textContent='지급 예정 '+(state.pendingPoints||0)+'P';
     for (const name of ['home', 'difficulty', 'question', 'result', 'rank']) $(name + '-screen').hidden = name !== screen;
     $('learning-app').dataset.theme = state.questionType || '';
     panel.dataset.contentType=state.questionType || '';
@@ -132,6 +139,7 @@
   }
 
   function showHome() {
+    clearTimeout(state.closeTimer);
     state.pendingPoints=0;
     clearError();
     Object.assign(state, {sessionId: null, questionType: null, difficulty: null, currentOrder: 1,
@@ -216,40 +224,128 @@
     return () => run('문제를 불러오는 중...', () => loadQuestion(order), retryQuestionLoad(order));
   }
 
-  async function resumeSelectedDifficulty(difficulty) {
-        const saved=sessionStorage.getItem(`learning:${state.subject}:${state.questionType}`);
-        if(!saved)return false;
-        let session;
-        try{session=await request(`sessions/${saved}/`);}catch(error){if(error.status===404){sessionStorage.removeItem(`learning:${state.subject}:${state.questionType}`);return false;}throw error;}
-        if(session.completed_at){sessionStorage.removeItem(`learning:${state.subject}:${state.questionType}`);return false;}
-        if(session.difficulty!==difficulty)return false;
-        state.sessionId=session.session_id;state.difficulty=session.difficulty;
-        state.pendingPoints=session.points_summary.pending_total||0;
-        const next=session.questions.find(q=>!q.is_finalized);
-        await loadQuestion(next?next.question_order:session.total_questions);
-        return true;
+  function applyAvailability(info) {
+    state.availability = info;
+    const count = (kind,level) => info.resume[kind]?.[level] || info.remaining[kind][level];
+    let total = 0;
+    for (const btn of panel.querySelectorAll('[data-study-type]')) {
+      const kind = btn.dataset.studyType;
+      const n = Object.keys(levels).reduce((sum,level)=>sum+count(kind,level),0);
+      total += n;
+      btn.disabled = info.closed || !n;
+      btn.querySelector('small').textContent = info.closed ? '운영 마감' :
+        info.resume[kind] ? '진행 중인 세트가 있어요' : n ? '남은 문제 '+n+'개' : '오늘 학습 완료';
+    }
+    const message = info.closed ? '학습 운영이 마감됐어요.' : !total ?
+      '오늘 이 과목을 모두 마쳤어요. 내일 다시 만나요!' :
+      info.reward_enabled ? '한 세트 최대 10문제 · 완료하면 포인트가 지급돼요.' : '테스트 계정 · 포인트 지급 제외';
+    $('study-availability').textContent = message;
+    if (!state.questionType) return;
+    const kind = state.questionType;
+    for (const btn of panel.querySelectorAll('[data-difficulty]')) {
+      const level = btn.dataset.difficulty;
+      const n = count(kind,level);
+      btn.disabled = info.closed || !n;
+      const status = info.resume[kind]?.[level] ? '이어서 풀기' : '이번 세트 '+Math.min(10,n)+'문제';
+      const reward = info.reward_enabled ? '정답당 '+state.rates?.[level]+'P' : '보상 제외';
+      btn.querySelector('small').textContent = info.closed ? '운영 마감' : !n ? '오늘 학습 완료' : status+' · '+reward;
+    }
+    const more = Object.keys(levels).some(level=>count(kind,level));
+    $('difficulty-screen').querySelector('.panel-description').textContent =
+      !total || info.closed ? message : more ? '나에게 맞는 난이도를 선택하세요.' : '오늘 이 유형을 모두 풀었어요. 다른 유형을 선택하세요.';
+    const restart = $('restart-button');
+    const again = !info.closed && state.difficulty && count(kind,state.difficulty);
+    restart.hidden = info.closed || !total;
+    restart.textContent = again ? '다음 세트 풀기' : '다른 문제 선택';
+    restart.dataset.choose = again ? 'no' : 'yes';
+    if(state.screen==='result' && !again) $('result-context').textContent =
+      labels[kind]+' · '+levels[state.difficulty]+' · '+(!total || info.closed ? message : '오늘 이 난이도 완료');
+  }
+
+  function chooseType() {
+    labels.multiple_choice=subjects[state.subject]+' 객관식';
+    labels.fill_blank=subjects[state.subject]+' 주관식';
+    state.questionType = null;
+    state.sessionId = null;
+    state.pendingPoints = 0;
+    showScreen('home','home-title');
+    $('popup-title').textContent=subjects[state.subject]+' 학습교실';
+    const refresh = () => run('남은 문제를 확인하고 있어요.', async()=>{
+      const key='learning:finishing:'+state.subject;
+      const saved=sessionStorage.getItem(key);
+      if(saved){
+        try {
+          const result=await request('sessions/'+saved+'/');
+          if(result.completed_at && panel.open){
+            state.questionType=result.question_type;
+            state.difficulty=result.difficulty;
+            state.sessionId=result.session_id;
+            showResult(result);
+            return;
+          }
+        } catch(error) { if(error.status!==404) throw error; }
+        sessionStorage.removeItem(key);
+      }
+      state.availability = await request('availability/?subject='+state.subject);
+    },refresh);
+    refresh();
+  }
+
+  function watchDeadline(session) {
+    clearTimeout(state.closeTimer);
+    const delay = Date.parse(session.closes_at)-Date.parse(session.server_time);
+    if(!Number.isFinite(delay)) return;
+    function closeExpired() {
+      if(!panel.open || state.sessionId!==session.session_id || state.screen!=='question')return;
+      if(state.busy){
+        state.closeTimer=setTimeout(closeExpired,250);
+        return;
+      }
+      $('leave-dialog').close();
+      if(state.questionFinalized && state.currentOrder===state.totalQuestions){
+        nextQuestion();
+        return;
+      }
+      const check = () => run('마감 전 답안을 확인하고 있어요.', async()=>{
+        const result=await request('sessions/'+session.session_id+'/');
+        if(result.completed_at) return showResult(result);
+        if(!result.pending_count) return showResult(await completeSession());
+        $('answer-form').hidden=true;
+        $('feedback').hidden=true;
+        $('retry-answer-button').hidden=true;
+        $('next-button').hidden=true;
+        $('learning-pending').textContent='미완료 · 지급 없음';
+        $('question-title').textContent='학습 시간이 끝났어요. 완료하지 않은 세트는 지급되지 않아요.';
+        $('code-area').hidden=true;
+        state.sessionId=null;
+      },check);
+      check();
+    }
+    state.closeTimer=setTimeout(closeExpired,Math.max(0,delay));
   }
 
   function beginSession(difficulty) {
     if (state.busy) return;
     state.difficulty = difficulty;
     run('학습을 준비하는 중...', async () => {
-      if (state.screen === 'difficulty' && await resumeSelectedDifficulty(difficulty)) return;
+
       const session = await createSession();
-      state.pendingPoints=0;
+      state.pendingPoints=session.points_summary.pending_total;
+      const order=session.questions.find(q=>!q.is_finalized)?.question_order || session.total_questions;
       showBalance(session.points_summary?.wallet_balance);
-      state.sessionId = session.session_id;sessionStorage.setItem(`learning:${state.subject}:${state.questionType}`,String(session.session_id));
+      state.sessionId = session.session_id;
+      watchDeadline(session);
       state.totalQuestions = session.total_questions;
-      state.currentOrder = 1;
+      state.currentOrder = order;
       state.question = null;
       $('question-context').textContent = `${labels[state.questionType]} · ${levels[state.difficulty]}`;
-      $('question-count').textContent = `1 / ${session.total_questions}`;
-      $('question-title').textContent = '첫 문제를 준비하고 있어요.';
+      $('question-count').textContent = `${order} / ${session.total_questions}`;
+      $('question-title').textContent = '문제를 준비하고 있어요.';
       $('answer-form').hidden = true; $('feedback').hidden = true;
       $('code-area').hidden = true; $('retry-answer-button').hidden = true; $('next-button').hidden = true;
       state.questionFinalized = false; state.attemptCount = 0; updateProgress(); showScreen('question');
-      try { await loadQuestion(1); }
-      catch (error) { showError(error, retryQuestionLoad(1)); }
+      try { await loadQuestion(order); }
+      catch (error) { showError(error, retryQuestionLoad(order)); }
     });
   }
 
@@ -275,7 +371,9 @@
       state.pendingPoints=(state.pendingPoints||0)+data.points.quoted_points;
     }
     $('feedback-points').hidden=false;
-    $('feedback-points').textContent='10문제 완료 시 지급 예정 · '+(state.pendingPoints||0).toLocaleString('ko-KR')+'P';
+    const gain=data.points?.status==='pending_set' ? '+'+data.points.quoted_points+'P · ' : '';
+    $('learning-pending').textContent='지급 예정 '+state.pendingPoints+'P';
+    $('feedback-points').textContent=gain+'세트 완료 시 지급 예정 '+state.pendingPoints+'P';
     $('feedback').hidden = false;
     $('retry-answer-button').hidden = data.is_finalized;
     $('next-button').hidden = !data.is_finalized;
@@ -341,11 +439,13 @@
   }
 
   function showResult(data) {
+    clearTimeout(state.closeTimer);
+    state.availability = data.availability;
     renderReview(data.wrong_questions || []);
     $('result-title').textContent=data.passed===null?'학습 완료!':data.passed?'학습 완료 · 통과':'학습 완료 · 미통과';
     const resultNote=panel.querySelector('.result-note');
     resultNote.lastChild.textContent=data.completed_at?`완료: ${new Date(data.completed_at).toLocaleString('ko-KR')}`:'세 번의 도전, 오늘의 배움을 기록했어요.';
-    sessionStorage.removeItem(`learning:${state.subject}:${state.questionType}`);
+    sessionStorage.removeItem('learning:finishing:'+state.subject);
     $('result-context').textContent = `${labels[data.question_type]} · ${levels[data.difficulty]}`;
     $('result-score').textContent = `${data.correct_count} / ${data.total_questions}`;
     $('result-accuracy').textContent = `${data.final_accuracy}%`;
@@ -396,7 +496,8 @@
     if (!$('wrong-review').hidden) $('review-title').focus();
   });
   $('result-home-button').addEventListener('click', showHome);
-  $('restart-button').addEventListener('click', () => beginSession(state.difficulty));
+  $('change-type').addEventListener('click',chooseType);
+  $('restart-button').addEventListener('click', () => $('restart-button').dataset.choose==='yes' ? chooseType() : beginSession(state.difficulty));
   $('error-retry').addEventListener('click', () => state.retryAction?.());
   $('leave-cancel').addEventListener('click', () => $('leave-dialog').close());
   $('leave-confirm').addEventListener('click', () => { $('leave-dialog').close(); showHome(); });
@@ -449,18 +550,16 @@
       const title=subjects[subject]+' 학습교실';
       panel.setAttribute('aria-label',title);
       panel.showModal();
-      showScreen('home','home-title');
-      $('popup-title').textContent=title;
+      state.availability=null;
+      chooseType();
     },
     get blocking() { return panel.open; },
     open(type, subject='python') {
       if (!Object.hasOwn(labels, type) || !['python','sql','cs'].includes(subject) || state.busy || (panel.open && state.screen!=='home')) return;
+      state.availability=null;
       state.subject=subject;
       const display=subjects[subject];
       labels.multiple_choice=`${display} 객관식`;labels.fill_blank=display+' 주관식';
-      const descriptions=$('difficulty-screen').querySelectorAll('.difficulty-option small');
-      const texts={python:['Python 기본 문법','자료구조와 함수','심화 Python'],sql:['SQL 기본 문법','조회와 집계','심화 SQL'],cs:['컴퓨터 기초 개념','시스템 동작 원리','설계와 성능 분석']}[subject];
-      descriptions.forEach((node,index)=>{node.textContent=texts[index];});
       if(!window.CampusClassroomMap)document.title=`${display} Learning Room`;
       panel.setAttribute('aria-label',`${display} 학습 패널`);
       if(!panel.open)panel.showModal();
@@ -469,8 +568,8 @@
         await fetchCsrf();
         const content = await post('content-open/', {subject, question_type:type});
         showBalance(content.wallet_balance);
-        descriptions.forEach((node,index)=>{const level=['beginner','intermediate','advanced'][index];node.textContent=`${texts[index]} · 10문제 완료 시 정답당 ${content.points_by_difficulty[level]}P`;});
-
+        state.rates = content.points_by_difficulty;
+        state.availability = content.availability;
       }, prepare);
       prepare();
     },

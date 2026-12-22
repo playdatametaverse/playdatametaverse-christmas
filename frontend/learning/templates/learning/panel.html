@@ -1,7 +1,7 @@
 <dialog id="learningDialog" class="learning-host" aria-label="Python 학습 패널">
 
   <div id="learning-app" class="app-shell">
-    <header class="learning-popup-header"><strong id="popup-title">Python 학습교실</strong><span id="learning-wallet" role="status">보유 0P</span><button id="home-button" type="button" aria-label="학습 팝업 닫기">×</button></header>
+    <header class="learning-popup-header"><strong id="popup-title">Python 학습교실</strong><small id="learning-pending" hidden></small><span id="learning-wallet" role="status">보유 0P</span><button id="home-button" type="button" aria-label="학습 팝업 닫기">×</button></header>
 
     <main id="main-content">
 
@@ -22,6 +22,7 @@
       </section>
       <section id="home-screen" hidden aria-labelledby="home-title">
         <h2 id="home-title" tabindex="-1">어떤 문제를 풀어볼까요?</h2>
+        <p id="study-availability" role="status"></p>
         <div class="study-options">
           <button type="button" data-study-type="multiple_choice">
             <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="11" y="9" width="42" height="50" rx="7" fill="#fffaf0"/><rect x="22" y="5" width="20" height="9" rx="4" fill="#ffd483"/><path d="m18 25 3 3 6-7m-9 16 3 3 6-7m6-8h11m-11 12h11M19 49h25"/></svg>
@@ -36,6 +37,7 @@
 
       <section id="difficulty-screen" class="screen panel" aria-labelledby="difficulty-title" hidden>
         <p class="eyebrow">YOUR NEXT STEP</p><h2 id="difficulty-title" tabindex="-1"></h2><p class="panel-description">나에게 맞는 난이도를 선택하세요.</p>
+        <button type="button" class="button small ghost" id="change-type">← 문제 유형 변경</button>
         <div class="difficulty-list">
           <button type="button" class="difficulty-option" data-difficulty="beginner"><span class="level-icon">01</span><span><strong>초급</strong><small>Python 기본 문법</small></span><span class="arrow" aria-hidden="true">→</span></button>
           <button type="button" class="difficulty-option" data-difficulty="intermediate"><span class="level-icon">02</span><span><strong>중급</strong><small>자료구조와 함수</small></span><span class="arrow" aria-hidden="true">→</span></button>
@@ -74,5 +76,5 @@
 
   </div>
 
-  <dialog id="leave-dialog" aria-labelledby="leave-title"><h2 id="leave-title">교실 화면으로 돌아갈까요?</h2><p>10문제를 모두 마치고 학습 완료를 눌러야 포인트가 지급돼요.<br>같은 과목·유형·난이도로 다시 열면 진행 중 세션을 이어서 학습할 수 있어요.</p><div class="dialog-actions"><button class="button outline" id="leave-cancel" type="button">계속 학습하기</button><button class="button primary" id="leave-confirm" type="button">교실로 돌아가기</button></div></dialog>
+  <dialog id="leave-dialog" aria-labelledby="leave-title"><h2 id="leave-title">교실 화면으로 돌아갈까요?</h2><p>이번 세트를 모두 풀고 학습 완료를 눌러야 포인트가 지급돼요.<br>오늘 안에 같은 과목·유형·난이도를 선택하면 이어서 풀 수 있어요.</p><div class="dialog-actions"><button class="button outline" id="leave-cancel" type="button">계속 학습하기</button><button class="button primary" id="leave-confirm" type="button">교실로 돌아가기</button></div></dialog>
 </dialog>
