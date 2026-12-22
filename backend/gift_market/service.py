@@ -5,7 +5,7 @@ from django.utils import timezone
 
 from campus.snow_arena import is_open
 from christmas.models import Inventory, MarketOrder
-from event_inventory.service import ITEMS, change_inventory, ensure_inventory, lock_inventory
+from event_inventory.service import ITEMS, change_inventory, lock_inventory
 from points.service import PointError, lock_wallet, parse_uuid4, spend_points, wallet_balance
 
 PRODUCTS = {
@@ -36,8 +36,6 @@ def purchase(user, product_code, request_uuid, received_at):
     if product is None:
         raise PointError('판매하지 않는 상품입니다.', 'invalid_product')
     request_uuid = parse_uuid4(request_uuid)
-    # Learning locks the account before the wallet; a first inventory row created below would need it after the wallet.
-    ensure_inventory(user)
     with transaction.atomic():
         wallet = lock_wallet(user)
         inventory = lock_inventory(user)
