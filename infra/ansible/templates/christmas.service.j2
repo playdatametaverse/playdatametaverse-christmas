@@ -1,16 +1,18 @@
 [Unit]
 Description=Christmas {{ item.name }}
-Wants=network-online.target{{ ' christmas-frontend.service' if item.name == 'service' else '' }}
-After=network-online.target{{ ' christmas-service.service' if item.name == 'frontend' else '' }}
+Wants=network-online.target{{ ' christmas-frontend.service' if item.name == 'service' else (' christmas-game.service' if item.name == 'movement' and christmas_has_game else '') }}
+After=network-online.target{{ ' christmas-service.service' if item.name == 'frontend' else (' christmas-movement.service' if item.name == 'game' else '') }}
 {% if item.name == 'frontend' %}
 PartOf=christmas-service.service
+{% elif item.name == 'game' %}
+PartOf=christmas-movement.service
 {% endif %}
 
 [Service]
 Type=simple
 User={{ ansible_user }}
 WorkingDirectory={{ christmas_app_dir }}/{{ item.directory }}
-EnvironmentFile={{ christmas_env_file }}
+EnvironmentFile={{ christmas_game_env_file if item.name == 'game' else christmas_env_file }}
 {% if item.name == 'frontend' %}
 ExecStartPre={{ christmas_venv }}/bin/python manage.py collectstatic --noinput
 {% endif %}

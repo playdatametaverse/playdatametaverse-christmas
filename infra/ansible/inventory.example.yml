@@ -17,6 +17,4 @@ all:
               ansible_user: movement02-user
         game:
           hosts:
-            game01:
-              ansible_host: 192.0.2.82
-              ansible_user: game-user
+            movement02:

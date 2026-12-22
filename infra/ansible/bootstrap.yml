@@ -9,7 +9,9 @@
     christmas_venv: /srv/christmas-runtime/venv
     christmas_data_dir: /var/lib/christmas
     christmas_env_file: /etc/christmas/app.env
-    christmas_role: "{{ group_names | intersect(['service', 'movement', 'game']) | first }}"
+    christmas_game_env_file: /etc/christmas/game.env
+    christmas_role: "{{ 'service' if 'service' in group_names else 'movement' }}"
+    christmas_has_game: "{{ 'game' in group_names }}"
     christmas_edge_host: "{{ hostvars[groups['service'][0]].ansible_host }}"
     christmas_public_origin: "http://{{ christmas_edge_host }}:14029"
     christmas_allowed_hosts: "{{ (['localhost', '127.0.0.1', christmas_edge_host, ansible_host] | unique) | join(',') }}"
@@ -26,11 +28,11 @@
         - name: movement
           directory: backend
           command: "{{ christmas_venv }}/bin/daphne -b {{ ansible_host }} -p 14030 config.movement_asgi:application"
-      game:
-        - name: game
-          directory: frontend/minigames/hideout
-          command: /usr/bin/node lan-server.cjs
-    christmas_units: "{{ christmas_units_by_role[christmas_role] }}"
+    christmas_game_unit:
+      name: game
+      directory: frontend/minigames/hideout
+      command: /usr/bin/node lan-server.cjs
+    christmas_units: "{{ christmas_units_by_role[christmas_role] + ([christmas_game_unit] if christmas_has_game else []) }}"
     christmas_main_unit: "christmas-{{ christmas_role }}.service"
     christmas_requirements: "{{ ['backend/requirements.txt', 'frontend/requirements.txt'] if christmas_role == 'service' else ['backend/requirements.txt'] }}"
     christmas_unit_environment:
@@ -50,7 +52,8 @@
           - groups['service'] | default([]) | length == 1
           - groups['movement'] | default([]) | length == 2
           - groups['game'] | default([]) | length == 1
-          - group_names | intersect(['service', 'movement', 'game']) | length == 1
+          - groups['game'][0] in groups['movement']
+          - group_names | intersect(['service', 'movement']) | length == 1
           - ansible_facts['distribution'] == 'Ubuntu'
           - ansible_facts['distribution_version'] == '24.04'
 
@@ -100,7 +103,7 @@
   tasks:
     - name: Install role-specific packages
       ansible.builtin.apt:
-        name: "{{ ['git'] + (['nodejs'] if christmas_role == 'game' else ['python3-venv']) + (['nginx'] if christmas_role == 'service' else []) }}"
+        name: "{{ ['git', 'python3-venv'] + (['nodejs'] if christmas_has_game else []) + (['nginx'] if christmas_role == 'service' else []) }}"
         state: present
         update_cache: true
         cache_valid_time: 3600
@@ -144,7 +147,6 @@
         virtualenv_command: /usr/bin/python3 -m venv
       become: false
       loop: "{{ christmas_requirements }}"
-      when: christmas_role != 'game'
       notify: Restart application
 
     - name: Create the environment file directory
@@ -166,12 +168,23 @@
       diff: false
       notify: Restart application
 
+    - name: Write the game environment file on its movement host
+      ansible.builtin.template:
+        src: templates/christmas.game.env.j2
+        dest: "{{ christmas_game_env_file }}"
+        owner: root
+        group: root
+        mode: "0600"
+      when: christmas_has_game
+      no_log: true
+      diff: false
+      notify: Restart application
+
     - name: Verify the shared Redis connection before starting Django
       ansible.builtin.command:
         argv: >-
           {{ christmas_unit_environment + ['-c',
           'import os, redis; redis.Redis.from_url(os.environ["CAMPUS_REDIS_URL"], socket_connect_timeout=5, socket_timeout=5).ping()'] }}
-      when: christmas_role != 'game'
       changed_when: false
       no_log: true
 
@@ -245,12 +258,19 @@
         state: started
       when: christmas_role == 'service'
 
-    - name: Wait for movement and game processes to listen
+    - name: Wait for the movement endpoint
       ansible.builtin.wait_for:
         host: "{{ ansible_host }}"
-        port: "{{ 14046 if christmas_role == 'game' else 14030 }}"
+        port: 14030
         timeout: 30
-      when: christmas_role != 'service'
+      when: christmas_role == 'movement'
+
+    - name: Wait for the game endpoint on its movement host
+      ansible.builtin.wait_for:
+        host: "{{ ansible_host }}"
+        port: 14046
+        timeout: 30
+      when: christmas_has_game
 
     - name: Check frontend health through the LAN proxy
       ansible.builtin.uri:
