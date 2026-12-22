@@ -35,12 +35,6 @@ def near_gate(pose):
             and GATE_TOP < pose["y"] < GATE_BOTTOM)
 
 
-def is_open(now):
-    return bool(settings.SNOW_ARENA_EVENT_UUID) and any(
-        start <= now < end for start, end in settings.SNOW_ARENA_WINDOWS
-    )
-
-
 def participant(user_id, entered_at=None):
     """The event team owns the table and creates the row. Never create or replace it here."""
     event_id = settings.SNOW_ARENA_EVENT_UUID
@@ -85,7 +79,7 @@ class Arena:
 
     async def check(self, *, crossing=False):
         now = timezone.now()
-        if not is_open(now):
+        if not settings.SNOW_ARENA_EVENT_UUID:
             return "closed"
         try:
             if crossing and await socket_db.run(self.session_user) is None:
@@ -110,7 +104,7 @@ class Arena:
         status = await self.check()
         if status not in ("ack_required", "returning"):
             raise ControlError({
-                "closed": "눈싸움장 운영 시간이 아닙니다.",
+                "closed": "눈싸움장 설정을 확인해 주세요.",
                 "tutorial_required": "튜토리얼을 완료한 뒤 입장해 주세요.",
                 "unavailable": "입장 정보를 확인하지 못했어요. 다시 시도해 주세요.",
             }[status])
@@ -139,13 +133,10 @@ class Arena:
         """Validate the proposed pose before it can be published or checkpointed."""
         pose = controller.pose
         if self.visit:
-            closed = not is_open(timezone.now())
-            if closed:
-                stop(controller, EXIT)
             if zone(pose) == "outside":
                 self.visit = None
                 self.notice = None
-                return {"type": "arena_exit", "status": "closed" if closed else "left"}
+                return {"type": "arena_exit", "status": "left"}
             return None
 
         if zone(pose) == "outside":

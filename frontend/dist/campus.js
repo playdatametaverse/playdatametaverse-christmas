@@ -113,14 +113,10 @@
         return;
       }
       const messages={
-        closed:'지금은 눈싸움장 운영 시간이 아니에요.',
+        closed:'눈싸움장 설정을 확인해 주세요.',
         ack_required:'입구에서 한 걸음 물러났다가 다시 다가와 주세요.'
       };
       toast(messages[event.status]||'입장 정보를 확인할 수 없어요. 잠시 후 다시 시도해 주세요.');
-      return;
-    }
-    if(event.type==='arena_exit'&&event.status==='closed'){
-      toast('눈싸움장 운영이 종료됐어요.');
       return;
     }
     if(event.type==='transfer_offer'){

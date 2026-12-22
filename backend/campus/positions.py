@@ -44,9 +44,15 @@ def safe_position(data):
 
 
 def get_position(user):
+    return position_snapshot(user)[0]
+
+
+def position_snapshot(user):
     from accounts.models import Position
     record = Position.objects.filter(profile__user=user).first()
-    return safe_position(record.last_position if record else None) or DEFAULT_POSITION.copy()
+    if not record:
+        return DEFAULT_POSITION.copy(), None
+    return safe_position(record.last_position) or DEFAULT_POSITION.copy(), record.last_position_at
 
 
 def save_position(user, data, observed_at=None, *, session_uuid=None):

@@ -25,7 +25,7 @@ from .snow_session import SnowSession
 from campus_control.service import async_state as freeze_state
 from .interest import InterestView, SpatialIndex
 from .motion import CLASSROOM_TRANSITION_DELAY, MotionController, ControlError, World, geometry, world
-from .positions import DIRECTIONS, FLOOR_BOUNDS, get_position, save_position, validate_position
+from .positions import DIRECTIONS, FLOOR_BOUNDS, position_snapshot, save_position, validate_position
 from .chat_tokens import issue_actor_token
 from .socket_lifecycle import CleanupWebsocketConsumer
 
@@ -272,11 +272,11 @@ class CampusConsumer(CleanupWebsocketConsumer):
         self.last_checkpoint = self.last_seen
         self.position_changed_at = None
         identity = await socket_db.run(get_identity, self.user)
-        position = await socket_db.run(get_position, self.user)
+        position, saved_at = await socket_db.run(position_snapshot, self.user)
         live = await socket_db.run(cluster.stored_position, self.session_key, self.user.pk) if cluster.enabled() else None
-        if live and validate_position(live[0]):
-            # 같은 세션이 다른 프로세스에서 막 끊겼다(그 프로세스가 죽은 경우 등): DB 체크포인트(5초)보다 새 위치로 이어 붙는다(계획 M3)
-            position = validate_position(live[0])
+        if live and (saved_at is None or live[1] > saved_at) and (recent := validate_position(live[0])):
+            position = recent
+            self.position_dirty, self.position_changed_at = True, live[1]
         self.state = {
             "id": self.player_id, **identity, **position, "color": "#dfa34d", "moving": False, "running": False, "guarding": False,
         }
@@ -284,12 +284,9 @@ class CampusConsumer(CleanupWebsocketConsumer):
             self.controller = MotionController(position)
             await self.arena.restore(self.controller)
             corrected = self.controller.pose
-            self.position_dirty = any(corrected[key] != position[key] for key in ("x", "y", "floor", "dir"))
-            if self.position_dirty:
-                self.position_changed_at = timezone.now()
+            if any(corrected[key] != position[key] for key in ("x", "y", "floor", "dir")):
+                self.position_dirty, self.position_changed_at = True, timezone.now()
             self.state.update(corrected, color=geometry()["avatarColors"].get(identity.get("avatar"), "#dfa34d"))
-        if live:
-            self.position_dirty, self.position_changed_at = True, live[1]
         await room.cluster.start(room, lambda payloads, campus=room: send_to_sockets(campus, payloads))
         async with room.lock:
             for group in (room.group, self.session_group):
@@ -628,7 +625,8 @@ class CampusConsumer(CleanupWebsocketConsumer):
                     previous_pose = self.controller.pose.copy()
                     await self.snow.refresh()
                     events = [] if pause['paused'] or self.snow.blocked else self.controller.tick(seconds, now)
-                    transition = await self.arena.advance(self.controller, previous_pose, walking=True)
+                    transition = None if pause['paused'] else await self.arena.advance(
+                        self.controller, previous_pose, walking=True)
                     if transition:
                         events.append(transition)
                     await self.sync_arena_visit()

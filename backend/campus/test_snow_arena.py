@@ -1,9 +1,7 @@
-from datetime import timedelta
 from unittest.mock import AsyncMock, Mock, patch
 from uuid import uuid4
 
 from django.test import SimpleTestCase, override_settings
-from django.utils import timezone
 
 from . import snow_arena as arena
 from .motion import ControlError, MotionController, world
@@ -37,14 +35,9 @@ class ArenaMapTests(SimpleTestCase):
             self.assertFalse(c.route)
             self.assertEqual((c.pose["x"], c.pose["y"]), (target["x"], target["y"]))
 
-    def test_window_start_inclusive_end_exclusive(self):
-        now = timezone.now()
-        end = now + timedelta(hours=1)
-        with override_settings(SNOW_ARENA_EVENT_UUID=uuid4(), SNOW_ARENA_WINDOWS=((now, end),)):
-            self.assertTrue(arena.is_open(now))
-            self.assertFalse(arena.is_open(end))
-            with override_settings(SNOW_ARENA_EVENT_UUID=None):
-                self.assertFalse(arena.is_open(now))
+    @override_settings(SNOW_ARENA_EVENT_UUID=None)
+    async def test_no_season_cannot_enter(self):
+        self.assertEqual(await arena.Arena(uuid4(), Mock()).check(), "closed")
 
 
 class AdmissionTests(SimpleTestCase):
@@ -132,25 +125,22 @@ class AdmissionTests(SimpleTestCase):
         self.assertEqual(arena.zone(self.c.pose), "outside")
         self.assertIsNone(self.gate.visit)
 
-    async def test_reentry_gets_new_visit_and_close_ejects(self):
+    async def test_only_leaving_the_zone_ends_visit(self):
         self.gate.check.return_value = "returning"
         self.assertFalse((await self.cross())["first"])
         old = self.gate.visit
-        with patch.object(arena, "is_open", return_value=True):
-            self.c.pose.update(x=794)
-            self.assertEqual((await self.gate.advance(self.c, position(790), walking=True))["type"], "arena_exit")
+        self.assertIsNone(await self.gate.advance(self.c, self.c.pose, walking=True))
+        self.assertEqual(self.gate.visit, old)
+        self.c.pose.update(x=794)
+        self.assertEqual((await self.gate.advance(self.c, position(790), walking=True))["type"], "arena_exit")
         self.assertIsNone(self.gate.visit)
         await self.cross()
         self.assertNotEqual(old, self.gate.visit)
-        with patch.object(arena, "is_open", return_value=False):
-            await self.gate.advance(self.c, self.c.pose, walking=True)
-        self.assertEqual(arena.zone(self.c.pose), "outside")
-        self.assertIsNone(self.gate.visit)
 
     @override_settings(SNOW_ARENA_EVENT_UUID=uuid4())
     async def test_expired_session_cannot_write_first_entry(self):
         gate = arena.Arena(uuid4(), lambda: None)
         gate.acknowledged = True
-        with patch.object(arena, "is_open", return_value=True), patch.object(arena, "participant") as query:
+        with patch.object(arena, "participant") as query:
             self.assertEqual(await gate.check(crossing=True), "unavailable")
             query.assert_not_called()
