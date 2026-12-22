@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from functools import wraps
 
 from django.conf import settings
@@ -29,12 +30,18 @@ def endpoint(methods="GET", ops=False):
             try:
                 require(request.user.is_authenticated, "LOGIN_REQUIRED")
                 require(request.user.is_active, "NOT_ELIGIBLE")
+                # 05-1. 운영 권한은 매 요청의 로그인 계정에서만 판정한다.
+                staff = request.user.is_staff
+                if ops:
+                    require(staff, "OPERATOR_REQUIRED")
                 provider = getattr(settings, "WISH_TREE_GATEWAY", None)
                 require(provider, "TEMPORARY_FAILURE")
                 gateway = import_string(provider)()
                 ctx = gateway.context(request, received)
                 require(ctx.user == request.user.pk, "NOT_ELIGIBLE")
-                require(ctx.operator if ops else ctx.eligible, "OPERATOR_REQUIRED" if ops else "NOT_ELIGIBLE")
+                ctx = replace(ctx, operator=staff)
+                if not ops:
+                    require(ctx.eligible or (staff and request.method == "GET"), "NOT_ELIGIBLE")
                 data = {}
                 if request.method in ("POST", "PUT"):
                     require(request.content_type == "application/json" and len(request.body) <= 32768)

@@ -6,6 +6,8 @@ const writer = $('writer'), modal = $('modal'), field = $('text'), nick = $('nic
 const segment = new Intl.Segmenter('ko', {granularity:'grapheme'});
 const size = value => [...segment.segment(value)].length;
 const seen = new Map();
+const deleteDialog = $('deleteDialog');
+const reportComplete = $('reportComplete');
 const recovery = $('recovery');
 let localRequest, syncCounts=false, reconnect=false;
 let selected, inFlightSince, snapshot;
@@ -48,7 +50,12 @@ function leave() {
 window.closeWish = function() {
   if (Date.now() >= deadline) return exitAtDeadline();
   if (busy) return;
-  if (recovery.open) recovery.close();
+  if (deleteDialog.open) deleteDialog.close();
+  else if (reportComplete.open) {
+    reportComplete.close();
+    $('dismiss').focus({preventScroll:true});
+  }
+  else if (recovery.open) recovery.close();
   else if (writer.open) writer.close();
   else if (modal.open) run(closeNote);
   else if ($('locked').open) $('locked').close();
@@ -60,7 +67,7 @@ document.addEventListener('keydown', event => {
     window.closeWish();
   }
 });
-for (const d of [writer,modal,recovery,$('locked'),$('complete'),settlement]) {
+for (const d of [writer,modal,deleteDialog,reportComplete,recovery,$('locked'),$('complete'),settlement]) {
   d.oncancel = e => e.preventDefault();
   d.onclick = e => { if (e.target === d) window.closeWish(); };
 }
@@ -164,7 +171,7 @@ function render() {
     : !state.can_read ? '첫 쪽지는 크리스마스 소원이에요. 등록하면 모든 주제가 열려요.' :
     page.items.length ? '' : '이 페이지에 첫 쪽지를 걸어 보세요.';
 }
-async function load(next=topic, number=seen.get(next)) {
+async function load(next=topic, number=seen.get(next), refreshTotal=false) {
   if (!layout) await loadArt();
   const tree = await api();
   deadline = Date.now()+Date.parse(tree.closes_at)-Date.parse(tree.server_time);
@@ -177,6 +184,7 @@ async function load(next=topic, number=seen.get(next)) {
     list = await api('notes/?topic_code='+next);
   }
   if (!snapshot || syncCounts) snapshot=new Map(tree.topics.map(t=>[t.topic_code,t.public_count]));
+  else if (refreshTotal) snapshot.set(next, tree.topics.find(t=>t.topic_code===next).public_count);
   syncCounts=false;
   listRetry(false);
   state=tree; topic=next; page=list;
@@ -449,6 +457,7 @@ $('send').onclick = () => run(async()=>{
 });
 $('write').onclick = () => run(()=>pending ? recover() : !page ? reconnectTree() : write());
 function tools() {
+  $('deleteNote').hidden=detail.can_delete!==true;
   $('total').textContent=detail.heart_count;
   $('heart').setAttribute('aria-pressed',String(detail.is_on));
   $('siren').setAttribute('aria-label',detail.reported_by_me?'신고 완료':'신고하기');
@@ -456,6 +465,7 @@ function tools() {
   $('siren').title=detail.reported_by_me?'신고 접수 완료':'신고';
 }
 function reportBox(open) {
+  $('reply').textContent='';
   $('reportBox').hidden=!open;
   $('siren').setAttribute('aria-expanded',String(open));
   $('reason').value=''; $('reason').oninput();
@@ -505,6 +515,45 @@ async function closeNote() {
     button.focus({preventScroll:true});
   }
 }
+$('deleteNote').onclick = () => {
+  if (!busy && modal.open && detail.can_delete===true) deleteDialog.showModal();
+};
+$('cancelDelete').onclick = window.closeWish;
+$('confirmDelete').onclick = () => run(async()=>{
+  if (!deleteDialog.open || !modal.open || detail.can_delete!==true) return;
+  const {note_uuid,version}=detail;
+  $('confirmDelete').disabled=$('cancelDelete').disabled=true;
+  let error;
+  try {
+    await api('ops/notes/'+note_uuid+'/actions/','POST',{action:'DELETE',expected_version:version});
+  } catch (e) {
+    // 응답 유실·동시 변경 시 삭제를 반복하지 않고 최신 공개 상태를 조회한다.
+    error=e;
+  } finally {
+    deleteDialog.close();
+    $('confirmDelete').disabled=$('cancelDelete').disabled=false;
+  }
+  if (closed) return;
+  modal.close();
+  reportBox(false);
+  selected.button.style.visibility='';
+  selected=detail=null;
+  if (!error) {
+    page.items=page.items.filter(n=>n.note_uuid!==note_uuid);
+    if (page.page_no===page.latest_page) page.has_next=false;
+    snapshot.set(topic,Math.max(0,snapshot.get(topic)-1));
+    render();
+  }
+  try { await load(topic, page.page_no, true); }
+  catch {
+    if (closed) return;
+    return alertUser(error ? '처리 결과를 확인할 수 없어요. 트리를 다시 열어 주세요.' :
+      '쪽지가 삭제되었습니다. 최신 목록은 트리를 다시 열어 확인해 주세요.');
+  }
+  $('tabs').querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+  alertUser(!error ? '쪽지가 삭제되었습니다.' :
+    error.code ? error.message : '삭제 응답을 받지 못했어요. 최신 목록을 확인해 주세요.');
+});
 $('heart').onclick = () => run(async()=>{
   const h=await api('notes/'+detail.note_uuid+'/heart/','PUT',{is_on:!detail.is_on,action_seq:detail.action_seq+1});
   if (h.action_seq<detail.action_seq) return;
@@ -512,11 +561,18 @@ $('heart').onclick = () => run(async()=>{
   syncHeart(page.items.find(n=>n.note_uuid===detail.note_uuid),selected.button);
 });
 $('siren').onclick=()=>{if(!busy) reportBox($('reportBox').hidden);};
-$('back').onclick=()=>{if(!busy) reportBox(false);};
+$('back').onclick=()=>{
+  if (busy) return;
+  reportBox(false);
+  $('siren').focus();
+};
+$('reportOK').onclick=window.closeWish;
 $('reason').oninput=()=>{
   const s=$('reason').value.trim(), count=size(s);
   $('limit').textContent=count+' / 100';
-  $('sendReport').disabled=!count||count>100||[...s].length>400;
+  const tooLong=count>100||[...s].length>400;
+  $('reason').setAttribute('aria-invalid',String(tooLong));
+  $('sendReport').disabled=!count||tooLong;
 };
 $('reportBox').onsubmit=e=>{
   e.preventDefault();
@@ -526,7 +582,11 @@ $('reportBox').onsubmit=e=>{
     $('sendReport').disabled=true;
     try {
       await api('notes/'+detail.note_uuid+'/reports/','POST',{reason_text:$('reason').value.trim()});
-      detail.reported_by_me=true; tools(); reportBox(false); alertUser('신고가 접수되었어요.');
+      if (closed || !modal.open) return;
+      detail.reported_by_me=true;
+      tools();
+      reportBox(false);
+      reportComplete.showModal();
     } finally {
       $('reason').readOnly=false;
       $('reason').oninput();

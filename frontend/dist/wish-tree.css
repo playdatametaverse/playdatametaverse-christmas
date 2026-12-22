@@ -70,13 +70,7 @@ dialog::backdrop{background:rgba(8,14,22,.45);backdrop-filter:blur(5px)}
 #recovery,#settlement{width:min(92vw,490px);word-break:keep-all}
 #preview{overflow-wrap:anywhere;white-space:pre-wrap;max-height:25dvh;overflow:auto;margin:12px 0;color:#ffebaa}
 main>.reloadList{position:absolute;left:50%;transform:translateX(-50%);top:16%;z-index:5;white-space:nowrap}
-#complete button,#locked button,#recovery button,#exitTree,.reloadList,#sendReport{background:#ffe298;color:#332211;border-radius:7px;padding:10px 16px;margin:8px 5px 0}
-#reportBox{text-align:left;border-radius:12px;margin:12px 0;padding:15px 22px;font:15px/1.5 system-ui}
-#back,#sendReport{padding:7px 15px;border:1px solid #d6c4a4;border-radius:24px;font-weight:600;margin:0 0 0 6px}
-#back{background:#fffbef}
-#reason{display:block;width:100%;padding:8px;background:#fff9;border-radius:6px;margin-top:6px}
-#sendReport{background:#9b2335;border-color:transparent;color:white}
-#sendReport:disabled{opacity:.5}
+#complete button,#locked button,#recovery button,#exitTree,.reloadList{background:#ffe298;color:#332211;border-radius:7px;padding:10px 16px;margin:8px 5px 0}
 #tools button{display:inline-flex;align-items:center;justify-content:center;min-width:36px;height:36px;gap:5px}
 #heart:before,#siren:before{content:"";height:21px;width:21px;mask:center/contain no-repeat;background:currentColor}
 #heart:before{mask-image:url(wish-assets/heart.svg)}
@@ -107,7 +101,6 @@ main>.reloadList{position:absolute;left:50%;transform:translateX(-50%);top:16%;z
 #notice,#reply{color:#ffcc94}
 .reading #heading:empty{display:none}
 .reading #heading{font-size:21px;text-align:center}
-.reading #reportBox{background:#f8efcf;color:#3e3528}
 .reading #tools{justify-content:flex-end;gap:6px;margin:0;width:100%;min-height:36px}
 .reading #tools button{color:#493929}
 .reading #tools button:hover:enabled{color:#8a4914}
@@ -117,7 +110,6 @@ main>.reloadList{position:absolute;left:50%;transform:translateX(-50%);top:16%;z
 #text{max-height:46dvh;overflow-y:auto}
 #compose,#card{overscroll-behavior:contain}
 #card #msg{overflow-wrap:anywhere}
-#reportBox #reason:focus{outline:2px solid #4262a4}
 #locked,#complete,#recovery,#settlement{max-height:92dvh;overflow:auto}
 #tabs{max-width:98vw}
 @media(max-height:700px){
@@ -147,8 +139,6 @@ main>.reloadList{position:absolute;left:50%;transform:translateX(-50%);top:16%;z
  #subject{margin-top:.7dvh}
  .heartCount{font-size:min(2.5vw,13px)}
  #locked,#complete,#recovery,#settlement{padding:20px 14px}
- #reportBox{padding:12px}
- #reportBox #reason{font-size:16px}
 }
 @media(max-height:510px){
  main{--controls:93%}
@@ -164,15 +154,70 @@ main>.reloadList{position:absolute;left:50%;transform:translateX(-50%);top:16%;z
  #tabs{gap:1.5vw}
  #tabs button{letter-spacing:0}
 }
-@media(min-width:600px) and (max-height:510px){
-  .reading#modal:has(#reportBox:not([hidden])){width:min(96vw,880px)}
-  .reading #card:has(#reportBox:not([hidden])){
-    display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:5px 12px
-  }
-  .reading #readTitle,.reading #heading{grid-column:1/-1}
-  .reading #card:has(#reportBox:not([hidden])) .sheet{margin:0;padding:14px 7%;gap:4px}
+.reading #card{padding-inline:0}
+.reading #tools #siren[aria-expanded=true]{color:#b21337}
+.reading #tools #deleteNote{
+  width:78px;height:38px;margin-left:8px;padding:0 0 2px;
+  border-image:url(wish-assets/moderation/note-delete-bg.svg) 10 fill / 10px;
+  font:700 14px/1 system-ui;color:white
+}
+#deleteNote::before,.reportTitle label::before{content:"";display:inline-block;width:16px;height:16px;background:currentColor}
+#deleteNote::before{mask:url(wish-assets/moderation/trash.svg) center/contain no-repeat}
+#reportBox{
+  margin:12px auto 0;padding:18px 22px;text-align:left;color:#493929;font:14px/20px system-ui;
+  border-image:url(wish-assets/moderation/report-form-bg.svg) 14 fill / 14px
+}
+.reportTitle,.reportTitle label{display:flex;align-items:center;gap:8px}
+.reportTitle{justify-content:space-between;margin-bottom:12px}
+.reportTitle label{font-weight:700}
+.reportTitle label::before{background:#b21337;mask:url(wish-assets/report.svg) center/contain no-repeat}
+#limit,#reportHelp{color:#725640}
+#reason{
+  display:block;width:100%;height:94px;padding:12px 13px;color:#392c21;font:15px/1.5 system-ui;
+  border-image:url(wish-assets/moderation/report-input.svg) 10 fill / 10px
+}
+#reason::placeholder{color:#846e53}
+#reason:focus{border-radius:8px;outline:1px solid #a67230;outline-offset:-1px;box-shadow:0 0 0 3px #bd8a3830}
+#reason[aria-invalid=true]{outline:2px solid #b21337;outline-offset:-2px}
+#reportBox:has([aria-invalid=true]) #limit{color:#b21337;font-weight:700}
+.reportButtons{display:grid;grid-template-columns:1fr 76px 98px;align-items:center;gap:9px;margin-top:14px}
+#reportHelp{font-size:12px;word-break:keep-all}
+.reportButtons button,.paperDialog button{height:42px;padding-bottom:2px;font-weight:700;border-image:var(--face) 10 fill / 10px}
+#back{--face:url(wish-assets/moderation/report-cancel-bg.svg)}
+#sendReport{--face:url(wish-assets/moderation/report-send-bg.svg);color:white}
+#sendReport:disabled{--face:url(wish-assets/moderation/report-send-disabled-bg.svg)}
+.paperDialog{
+  width:min(95vw,480px);max-height:96dvh;overflow:auto;word-break:keep-all;text-align:center;
+  padding:37px 26px 42px;color:#493929;font:14px/1.45 system-ui;
+  border-image:url(wish-assets/moderation/popup-bg.svg) 30 fill / 30px;
+  filter:drop-shadow(0 12px 15px #170d0455)
+}
+.paperDialog::before{content:"";display:block;width:152px;height:36px;margin:0 auto 14px;background:url(wish-assets/moderation/sprig.svg) center/contain no-repeat}
+.paperDialog h2{margin:0;font:normal clamp(26px,7.6vw,36px)/1.2 Letter,sans-serif}
+.paperDialog p{margin:9px 0 24px;color:#725640}
+.paperDialog>div{display:flex;gap:12px;justify-content:center}
+.paperDialog button{width:134px;max-width:100%;height:48px;font-size:16px}
+#cancelDelete{--face:url(wish-assets/moderation/cancel-bg.svg)}
+#confirmDelete{--face:url(wish-assets/moderation/confirm-delete-bg.svg);color:white}
+#reportComplete{border-image-source:url(wish-assets/moderation/report-complete-bg.svg)}
+#reportComplete::before{margin-bottom:6px}
+#reportComplete img{display:block;margin:0 auto 10px}
+#reportOK{--face:url(wish-assets/moderation/report-ok-bg.svg);color:white}
+#deleteDialog button:disabled{opacity:.65;cursor:wait}
+.paperDialog button:hover:enabled,.reportButtons button:hover:enabled,#deleteNote:hover:enabled{filter:brightness(1.08)}
+.paperDialog button:focus-visible,.reportButtons button:focus-visible,.reading #tools button:focus-visible{outline-color:#8a1532}
+@media(max-width:520px){
+  #reportBox{padding:16px}
+  .reportButtons{grid-template-columns:1fr 1fr;margin-top:8px;row-gap:10px}
+  #reportHelp{grid-column:1/-1}
+  #reason{height:100px;font-size:16px}
+  .paperDialog{padding:31px 25px 38px;font-size:13px}
+  .reading .sheet{min-height:204px;padding-block:18px}
+}
+@media(max-height:510px){
+  .reading #card:has(#reportBox:not([hidden])) .sheet{margin-top:6px;padding-block:10px;gap:4px}
   .reading #card #msg{font-size:24px}
-  #reportBox{margin:0;padding:10px 14px}
-  #reason{height:82px}
+  #reportBox{padding-block:12px}
+  #reason{height:80px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

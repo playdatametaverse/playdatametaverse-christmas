@@ -34,7 +34,7 @@ class Tree:
     def state(self):
         first, step = self.gateway.participant(self.ctx)
         wallet = self.gateway.wallet(self.ctx)
-        return dict(can_read=first, tutorial_completed=step == "COMPLETED",
+        return dict(can_read=first or self.ctx.operator, tutorial_completed=step == "COMPLETED",
                     wallet={k: wallet[k] for k in ("shard_balance", "note_count", "snowball_count",
                                                   "snowball_reserve", "updated_at")})
 
@@ -56,7 +56,7 @@ class Tree:
 
     def page(self, topic, page):
         topic_code(topic)
-        require(topic == "WISH" or self.gateway.participant(self.ctx)[0], "FIRST_TOPIC_ONLY")
+        require(topic == "WISH" or self.ctx.operator or self.gateway.participant(self.ctx)[0], "FIRST_TOPIC_ONLY")
         qs, number, latest, more = self.positions(topic, page)
         items = qs.values("note_uuid", "slot_no").annotate(
             heart_count=Count("hearts", filter=Q(hearts__is_on=True))).order_by("slot_no")
@@ -172,8 +172,11 @@ class Tree:
         return note
 
     def find(self, uid, *, lock=False):
-        require(self.gateway.participant(self.ctx)[0], "FIRST_NOTE_REQUIRED")
+        require(self.ctx.operator or self.gateway.participant(self.ctx)[0], "FIRST_NOTE_REQUIRED")
         qs = self.public.select_for_update() if lock else self.public
+        if self.ctx.operator and not lock:
+            # 열람 시점의 처리 이력으로 기존 운영 API의 동시 변경 검사를 유지한다.
+            qs = qs.annotate(action_count=Count("history"))
         note = qs.filter(pk=uid).first()
         require(note, "NOTE_NOT_FOUND")
         return note
@@ -185,9 +188,12 @@ class Tree:
 
     def detail(self, uid):
         note = self.find(uid)
-        return dict(note_uuid=uid, body=note.body, nickname=note.nickname,
-                    is_mine=note.author_id == self.ctx.user,
-                    reported_by_me=note.reports.filter(user_id=self.ctx.user).exists(), **self.hearts(note))
+        result = dict(note_uuid=uid, body=note.body, nickname=note.nickname,
+                      is_mine=note.author_id == self.ctx.user,
+                      reported_by_me=note.reports.filter(user_id=self.ctx.user).exists(), **self.hearts(note))
+        if self.ctx.operator:
+            result.update(can_delete=True, version=str(note.action_count))
+        return result
 
     @transaction.atomic
     def heart(self, uid, is_on, action_seq):

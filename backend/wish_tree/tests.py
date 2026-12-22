@@ -25,19 +25,28 @@ from .test_schema import create_test_tables
 from .services import Tree
 
 
+def create_season(name):
+    event_id = uuid5(NAMESPACE_URL, name)
+    if apps.is_installed("christmas"):
+        apps.get_model("christmas", "EventDefinition").objects.create(
+            pk=event_id, event_type="CAMPAIGN", event_name="소원트리 검증")
+    else:
+        EventDefinition.objects.create(pk=event_id)
+    return event_id
+
+
 class TreeTestCase(TestCase):
     @classmethod
     def setUpClass(cls):
         # DBA 마이그레이션이 있는 환경에서는 실제 테이블로 검증한다.
-        if "event_wish_tree" not in connection.introspection.table_names():
+        if not apps.is_installed("christmas") and "event_wish_tree" not in connection.introspection.table_names():
             with connection.schema_editor() as editor:
                 create_test_tables(editor)
         super().setUpClass()
 
     @classmethod
     def setUpTestData(cls):
-        cls.event = uuid5(NAMESPACE_URL, "test:wish-tree")
-        EventDefinition.objects.create(pk=cls.event)
+        cls.event = create_season("test:wish-tree")
         floor, _ = MapFloor.objects.get_or_create(code="campus", defaults={"name": "18층"})
         zone, _ = MapZone.objects.get_or_create(floor=floor, code="class3-4",
                                                 defaults={"zone_type": "CLASSROOM", "name": "시그니처 홀"})
@@ -189,7 +198,7 @@ class ModerationTests(TreeTestCase):
         uid = self.note.pk
         self.author.report(uid, "검토")
         request = RequestFactory().get(f"/ops/notes/{uid}/body/")
-        request.user = SimpleNamespace(pk=self.ops.ctx.user, is_authenticated=False, is_active=True)
+        request.user = SimpleNamespace(pk=self.ops.ctx.user, is_authenticated=False, is_active=True, is_staff=True)
         self.assertEqual(urls.reported_body(request, uid=uid).status_code, 401)
         request.user.is_authenticated = True
         request.user.is_active = False
@@ -204,7 +213,8 @@ class ModerationTests(TreeTestCase):
             self.assertEqual(json.loads(response.content), {"note_uuid": str(uid), "body": self.note.body})
             gateway.context.return_value = self.ops.ctx
             self.assertEqual(urls.reported_body(request, uid=uid).status_code, 403)
-            gateway.context.return_value = replace(self.ops.ctx, operator=False, can_read_reported_body=True)
+            request.user.is_staff = False
+            gateway.context.return_value = replace(self.ops.ctx, can_read_reported_body=True)
             self.assertEqual(urls.reported_body(request, uid=uid).status_code, 403)
 
     def test_stale_review_does_not_overwrite_newer_decision(self):
@@ -259,11 +269,82 @@ class ModerationTests(TreeTestCase):
         metrics = self.ops.metrics([self.user])
         self.assertEqual((metrics["registrations"], metrics["public"]), (1, 0))
 
-    def test_operator_role_alone_does_not_grant_participant_read_access(self):
+    def test_staff_reads_all_public_topics_before_first_registration(self):
         ops = self.service(self.new_user(), operator=True, can_read=False)
-        with self.assertRaisesRegex(Problem, "FIRST_NOTE_REQUIRED"):
-            ops.detail(self.note.pk)
+        ops.gateway.wallet.return_value = dict(note_count=0, shard_balance=0, snowball_count=0,
+                                               snowball_reserve=0, updated_at=now())
+        overview = ops.overview()
+        self.assertTrue(overview["can_read"])
+        self.assertEqual(len(overview["topics"]), 5)
+        for topic in overview["topics"]:
+            self.assertTrue(topic["enabled"])
+            code = topic["topic_code"]
+            if code != "WISH":
+                Note.objects.create(tree_id=self.tree, author_id=self.user, received_at=now(), request_uuid=uuid4(),
+                                    topic_code=code, page_no=1, slot_no=1, body="공개 쪽지")
+            uid = ops.page(code, None)["items"][0]["note_uuid"]
+            detail = ops.detail(uid)
+            self.assertTrue(detail["can_delete"])
+            self.assertEqual(detail["version"], "0")
+            self.assertNotIn("author_id", detail)
         self.assertNotIn("body", ops.review(self.note.pk))
+        self.assertFalse(ops.overview()["tutorial_completed"])
+        ops.gateway.complete_first_note.assert_not_called()
+        ops.gateway.grant_reward.assert_not_called()
+        ops.change(self.note.pk, "HIDE", "0")
+        with self.assertRaisesRegex(Problem, "NOTE_NOT_FOUND"):
+            ops.detail(self.note.pk)
+
+    def test_direct_deletion_requires_current_active_staff_even_for_author(self):
+        uid = self.note.pk
+        request = RequestFactory().post("/", {"action": "DELETE", "expected_version": "0"},
+                                        content_type="application/json")
+        request.user = SimpleNamespace(pk=self.user, is_authenticated=True, is_active=True, is_staff=False)
+        read = RequestFactory().get("/")
+        read.user = request.user
+        with self.settings(WISH_TREE_GATEWAY="test.Provider"), patch.object(urls, "import_string") as provider:
+            gateway = provider.return_value.return_value
+            gateway.context.return_value = replace(self.author.ctx, operator=True)
+            gateway.participant.return_value = (True, "COMPLETED")
+            item = json.loads(urls.note(read, uid=uid).content)
+            self.assertNotIn("can_delete", item)
+            self.assertNotIn("version", item)
+            self.assertEqual(urls.moderate(request, uid=uid).status_code, 403)
+            gateway.context.return_value = self.author.ctx
+            request.user.is_staff = True
+            item = json.loads(urls.note(read, uid=uid).content)
+            self.assertTrue(item["is_mine"] and item["can_delete"])
+            request.user.is_staff = False
+            self.assertEqual(urls.moderate(request, uid=uid).status_code, 403)
+            request.user.is_staff = True
+            request.user.is_active = False
+            self.assertEqual(urls.moderate(request, uid=uid).status_code, 403)
+            request.user.is_active = True
+            request.user.is_authenticated = False
+            self.assertEqual(urls.moderate(request, uid=uid).status_code, 401)
+            request.user.is_authenticated = True
+            self.assertEqual(urls.moderate(request, uid=uid).status_code, 200)
+            self.assertEqual(urls.moderate(request, uid=uid).status_code, 409)
+        self.note.refresh_from_db()
+        self.assertEqual(self.note.visibility, "DELETED")
+        self.assertEqual(self.note.body, "따뜻한 겨울 보내세요.")
+        self.assertFalse(self.note.reports.exists())
+        self.assertEqual(self.note.history.count(), 1)
+
+    def test_staff_deletes_unreported_other_note_with_version_from_detail(self):
+        uid = self.note.pk
+        other = self.service(self.new_user(), operator=True, can_read=False)
+        detail = other.detail(uid)
+        self.assertFalse(detail["is_mine"])
+        self.assertNotIn("can_delete", self.author.detail(uid))
+        self.ops.change(uid, "HIDE", "0")
+        self.ops.change(uid, "REPUBLISH", "1")
+        with self.assertRaisesRegex(Problem, "VERSION_CONFLICT"):
+            other.change(uid, "DELETE", detail["version"])
+        other.change(uid, "DELETE", other.detail(uid)["version"])
+        self.assertFalse(other.page("WISH", None)["items"])
+        with self.assertRaisesRegex(Problem, "NOTE_NOT_FOUND"):
+            other.detail(uid)
 
     def test_cutoff_blocks_new_participant_actions_but_preserves_moderation(self):
         after = Tree(self.author.ctx, self.author.gateway, self.author.ctx.closes_at)
@@ -323,7 +404,7 @@ class RegistrationTests(TreeTestCase):
     def call_api(self, view, method="get", body=None, **kwargs):
         factory = RequestFactory()
         request = factory.get("/") if method == "get" else factory.post("/", body, content_type="application/json")
-        request.user = SimpleNamespace(pk=self.ctx.user, is_authenticated=True, is_active=True)
+        request.user = SimpleNamespace(pk=self.ctx.user, is_authenticated=True, is_active=True, is_staff=False)
         self.gateway.context.return_value = self.ctx
         with self.settings(WISH_TREE_GATEWAY="test.Provider"), patch.object(urls, "import_string") as provider:
             provider.return_value.return_value = self.gateway
@@ -361,7 +442,8 @@ class RegistrationTests(TreeTestCase):
     def test_unnotified_and_ack_are_scoped_to_account_season_and_request_kind(self):
         base = dict(event_uuid=self.event, user_uuid=self.ctx.user, request_kind="NOTE_REGISTER",
                     wait_started_at=now(), resolved_at=now(), result_code="NO_PAPER", status="DONE")
-        for other in (dict(user_uuid=self.new_user()), dict(event_uuid=uuid4()), dict(request_kind="PURCHASE")):
+        other_event = create_season("test:wish-tree:other")
+        for other in (dict(user_uuid=self.new_user()), dict(event_uuid=other_event), dict(request_kind="PURCHASE")):
             row = Receipt.objects.create(request_uuid=uuid4(), **{**base, **other})
             self.assertEqual(self.call_api(urls.acknowledge, "post", {}, rid=row.request_uuid).status_code, 404)
         self.assertEqual(self.service.unnotified()["items"], [])
@@ -510,12 +592,13 @@ class ParticipationTests(TreeTestCase):
     def test_participation_api_requires_operator_and_server_inputs(self):
         self.record(self.student, 1, self.start)
         request = RequestFactory().get("/", {"phase": "MAIN"})
-        request.user = SimpleNamespace(pk=self.ctx.user, is_authenticated=True, is_active=True)
+        request.user = SimpleNamespace(pk=self.ctx.user, is_authenticated=True, is_active=True, is_staff=False)
         with self.settings(WISH_TREE_GATEWAY="test.Provider"), patch.object(urls, "import_string") as factory:
             gateway = factory.return_value.return_value
             gateway.context.return_value = replace(self.ctx, operator=False)
             self.assertEqual(urls.participation(request).status_code, 403)
             gateway.participation_inputs.assert_not_called()
+            request.user.is_staff = True
             gateway.context.return_value = self.ctx
             gateway.participation_inputs.return_value = None
             self.assertEqual(urls.participation(request).status_code, 503)

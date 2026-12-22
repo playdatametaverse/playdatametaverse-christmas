@@ -27,13 +27,28 @@
 <div id="notice" role="status"></div>
 </form></dialog>
 <dialog id="modal" aria-labelledby="readTitle" class="reading"><section id="card"><h2 id="readTitle"></h2><button id="dismiss" aria-label="닫기" class="close">×</button><h2 id="heading"></h2><div class="sheet"><p id="msg"></p><div id="signature"></div><div id="tools"><button id="heart" aria-pressed="false" title="좋아요"><span id="total"></span></button>
-<button id="siren" aria-controls="reportBox" aria-expanded="false"></button></div>
+<button id="siren" aria-controls="reportBox" aria-expanded="false"></button>
+<button id="deleteNote" type="button" aria-haspopup="dialog" hidden>삭제</button></div>
 </div><div id="actions"><form id="reportBox" hidden>
-<label for="reason">신고 내용</label><span id="limit" style="float:right"></span>
-<textarea id="reason" aria-describedby="limit" rows="3" placeholder="신고 사유를 입력해 주세요." required></textarea>
-
-<div style="text-align:right;margin-top:8px"><button type="button" id="back">취소</button><button id="sendReport" disabled>발송하기</button></div>
+<div class="reportTitle"><label for="reason">신고 내용</label><span id="limit">0 / 100</span></div>
+<textarea id="reason" aria-describedby="limit reportHelp" rows="3" placeholder="신고 사유를 입력해 주세요." required></textarea>
+<div class="reportButtons">
+  <span id="reportHelp">신고 내용은 운영진만 확인할 수 있어요.</span>
+  <button type="button" id="back">취소</button><button type="submit" id="sendReport" disabled>발송하기</button>
+</div>
 </form><div id="reply" role="status"></div></div></section></dialog>
+<dialog id="reportComplete" class="paperDialog" aria-labelledby="reportTitle" aria-describedby="reportInfo">
+  <img src="wish-assets/moderation/report-success.svg" width="52" height="52" alt="">
+  <h2 id="reportTitle">신고가 접수되었습니다.</h2>
+  <p id="reportInfo">운영진이 신고 내용을 검토합니다.</p>
+  <button type="button" id="reportOK" autofocus>확인</button>
+</dialog>
+<dialog id="deleteDialog" class="paperDialog" aria-labelledby="deleteTitle" aria-describedby="deleteWarning">
+  <h2 id="deleteTitle">쪽지를 삭제하시겠습니까?</h2>
+  <p id="deleteWarning">삭제한 쪽지는 복구할 수 없습니다.</p>
+  <div><button id="cancelDelete" type="button" autofocus>취소</button>
+    <button id="confirmDelete" type="button">삭제</button></div>
+</dialog>
 <dialog id="complete" aria-labelledby="successTitle"><h2 id="successTitle">튜토리얼 완료!</h2><p>첫 소원을 걸었어요.</p><strong>100조각 · 눈덩이 50개</strong><p id="reward"></p><button class="reloadList" hidden>등록 완료 · 목록 다시 불러오기</button><button id="startFree">자유 플레이 시작</button></dialog>
 <dialog id="recovery" aria-labelledby="recoveryTitle">
 <h2 id="recoveryTitle">등록 결과 확인</h2>

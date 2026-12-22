@@ -14,10 +14,10 @@ class Context:
     user: UUID
     tree: UUID
     eligible: bool
-    operator: bool
+    operator: bool  # API 진입 시 request.user.is_staff로 확정한다.
     opens_at: datetime
     closes_at: datetime
-    # DB-07 §4.7. 별도 승인 전에는 운영자도 신고 대상 원문을 볼 수 없다.
+    # DB-07 §4.7. 신고 관리 화면의 원문 조회는 트리 공개 쪽지 열람과 별도 승인한다.
     can_read_reported_body: bool = False
 
 
