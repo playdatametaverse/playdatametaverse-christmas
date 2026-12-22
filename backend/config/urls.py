@@ -10,6 +10,7 @@ urlpatterns = [
     path("api/ads/", include("ad_bridge.game.urls")),
     path("api/accounts/", include("accounts.urls", namespace="accounts-api")),
     path("api/points/", include("points.urls")),
+    path("api/christmas/market/", include("gift_market.urls")),
     path("api/learning/", include("learning.urls")),
     path("learning/", learning_page, name="learning-home"),
     path("accounts/", include("accounts.urls")),

@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="avatars.css">
   <link rel="stylesheet" href="social.css">
   <link rel="stylesheet" href="point-wallet.css">
+  <link rel="stylesheet" href="gift-market.css">
   <link rel="stylesheet" href="snowfight.css">
   <link rel="stylesheet" href="board-shortcut.css">
   <link rel="stylesheet" href="community.css">
@@ -66,6 +67,7 @@
                 <svg class="map-wallet-toggle" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <span id="mapWalletGain" class="map-wallet-gain" hidden aria-hidden="true"></span>
               </button>
+              <div id="mapInventory" class="map-inventory" role="group" aria-label="보유 아이템"><span>📝 소원 쪽지 <strong data-held="NOTE">—</strong></span><span>❄️ 큰 눈덩이 <strong data-held="BIG_SNOWBALL">—</strong></span></div>
               <section id="mapWalletHistory" class="map-wallet-history" aria-labelledby="mapWalletHistoryTitle" hidden>
                 <div class="map-wallet-history-heading"><strong id="mapWalletHistoryTitle">포인트 내역</strong></div>
                 <p id="mapWalletHistoryStatus" class="map-wallet-history-status" role="status" aria-live="polite">내역을 불러오는 중…</p>
@@ -298,6 +300,19 @@
     </div>
   </dialog>
 
+  <dialog id="marketDialog" aria-labelledby="marketTitle">
+    <div class="dialog-top">
+      <div><span class="eyebrow">CHRISTMAS VILLAGE</span><h2 id="marketTitle">기프트 마켓</h2></div>
+      <button id="marketClose" type="button" class="close-button" aria-label="닫기">×</button>
+    </div>
+    <div class="dialog-content">
+      <p>구매를 누르면 바로 결제돼요. 되팔 수는 없어요.</p>
+      <p class="market-balance">보유 조각(포인트) <strong id="marketBalance">—</strong></p>
+      <ul id="marketProducts"></ul>
+      <p id="marketStatus" role="status"></p>
+    </div>
+  </dialog>
+
   <dialog id="transferDialog" class="exit-dialog" aria-labelledby="transferTitle" aria-describedby="transferDescription">
     <div class="dialog-top"><div><span class="eyebrow">층간 이동</span><h2 id="transferTitle">이동하시겠습니까?</h2></div></div>
     <div class="dialog-content"><p id="transferDescription"></p><div class="dialog-actions"><button id="transferNo" type="button" class="btn quiet">아니오</button><button id="transferYes" type="button" class="btn solid" autofocus>예</button></div></div>
@@ -389,7 +404,7 @@
   </dialog>
   <!-- learning-panels -->
   <script src="booth-panel.js"></script>
-  <script src="christmas-map.js?v=20261108-santa7-songhee"></script>
+  <script src="christmas-map.js?v=20261222-gift-market"></script>
   <script src="stair-motion.js"></script>
   <script src="avatars.js"></script>
   <script src="session-policy.js"></script>
@@ -427,7 +442,8 @@
   <script src="messages.js"></script>
   <script src="campus-world-actions.js"></script>
   <script src="arcade.js"></script>
-  <script src="campus.js?v=20261222-snow-arena-entry"></script>
+  <script src="gift-market.js"></script>
+  <script src="campus.js?v=20261222-gift-market"></script>
   <script src="campus-snb.js?v=20261104-snb-click-v1"></script>
   <script src="notice-notifications.js?v=20261105-notices-v1" defer></script>
   <button type="button" id="noticeNotificationsOpen" class="notice-launcher" aria-label="공지사항 알림" title="공지사항 알림" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12a8 8 0 0 1 16 0c0 9 3 9 3 11H5c0-2 3-2 3-11Z"/><path d="M12 27a4 4 0 0 0 8 0M16 2v2"/></svg><span id="noticeUnreadBadge" class="notice-unread-badge" hidden></span></button>
