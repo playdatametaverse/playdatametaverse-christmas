@@ -85,7 +85,7 @@ class SignUpView(PresentationMixin, FormView):
     def form_valid(self, form):
         with transaction.atomic():
             user = form.save()
-            from learning.point_integration import ensure_wallet
+            from points.service import ensure_wallet
             ensure_wallet(user)
         login(self.request, user)
         start_login(self.request.session, user)

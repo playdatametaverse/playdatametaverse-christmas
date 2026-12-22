@@ -64,16 +64,16 @@
             <button id="privateMessagesOpen" type="button" aria-haspopup="dialog" aria-controls="privateMessagesDialog" hidden>쪽지함 <span id="dmBadge" hidden>0</span></button>
             <div class="map-controls" hidden><button id="zoomIn" aria-label="지도 확대" disabled>+</button><span id="zoomLabel">150%</span><button id="zoomOut" aria-label="지도 축소" disabled>−</button></div>
             <div class="map-wallet-anchor">
-              <button id="mapWallet" type="button" class="map-wallet" data-state="loading" aria-expanded="false" aria-controls="mapWalletHistory" aria-label="보유 포인트를 불러오는 중, 적립 내역">
+              <button id="mapWallet" type="button" class="map-wallet" data-state="loading" aria-expanded="false" aria-controls="mapWalletHistory" aria-label="보유 포인트를 불러오는 중, 포인트 내역">
                 <img class="map-wallet-coin" src="assets/point-coin.svg" width="40" height="40" alt="" aria-hidden="true" draggable="false">
                 <span class="map-wallet-copy" role="status" aria-live="polite" aria-atomic="true"><span class="map-wallet-label">보유 포인트</span><span class="map-wallet-value"><strong id="mapWalletBalance">—</strong><span class="map-wallet-unit">P</span></span></span>
                 <svg class="map-wallet-toggle" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <span id="mapWalletGain" class="map-wallet-gain" hidden aria-hidden="true"></span>
               </button>
               <section id="mapWalletHistory" class="map-wallet-history" aria-labelledby="mapWalletHistoryTitle" hidden>
-                <div class="map-wallet-history-heading"><strong id="mapWalletHistoryTitle">포인트 적립 내역</strong></div>
+                <div class="map-wallet-history-heading"><strong id="mapWalletHistoryTitle">포인트 내역</strong></div>
                 <p id="mapWalletHistoryStatus" class="map-wallet-history-status" role="status" aria-live="polite">내역을 불러오는 중…</p>
-                <ol id="mapWalletHistoryList" class="map-wallet-history-list" aria-label="최근 포인트 적립 내역" tabindex="0" hidden></ol>
+                <ol id="mapWalletHistoryList" class="map-wallet-history-list" aria-label="최근 포인트 내역" tabindex="0" hidden></ol>
                 <div class="map-wallet-history-actions"><button id="mapWalletHistoryMore" type="button" hidden>더 보기</button><button id="mapWalletHistoryRetry" type="button" hidden>다시 불러오기</button></div>
               </section>
             </div>
