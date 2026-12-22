@@ -1,7 +1,12 @@
 // Canvas artwork adapted from the supplied Christmas map prototype.
 (()=>{
 'use strict';
-const cabSize={width:62,depth:56,height:36},cabinetArt=[];
+const cabinetArt=Array.from({length:5},(_,i)=>{
+ const image=new Image();
+ image.onload=()=>window.dispatchEvent(new CustomEvent('campus-seasonal-assets-ready',{detail:{}}));
+ image.src='arcade/cabinets/0'+(i+1)+'.png';
+ return image;
+});
 const boardArt=new Image();
 boardArt.onload=()=>window.dispatchEvent(new CustomEvent('campus-seasonal-assets-ready',{detail:{}}));
 boardArt.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="432" viewBox="0 0 80 54">
@@ -23,72 +28,8 @@ boardArt.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns=
 <path fill="#ffdb76" stroke="none" d="M40 33L42 39L47 40L42 42L40 47L38 42L33 40L38 39Z"/>
 </g></svg>`);
 function cabinet(ctx,index){
- const {width,depth,height}=cabSize
- if(!cabinetArt[index]){
- const art=document.createElement('canvas');art.width=440;art.height=440
- const c=art.getContext('2d')
- c.scale(4,4);c.translate(71,82)
- const [main,light,dark,icon]=[['#c62743','#ff7781','#721931','🔔'],['#008575','#59ecc1','#064942','🎁'],['#225ac0','#78bfff','#173878','🦌'],['#0289ac','#89f5ff','#07536a','❄'],['#8740b3','#e1a0fb','#4a256d','🎨']][index]
- const ink='#162235',shell='#fff8e4',k=Math.SQRT1_2,t=.58*k,a=width/2
- function P(u,d,h){return [(u+d-depth)*k,(d-depth-u)*t-h]}
- function shape(fill,v,edge=ink,line=.65){c.beginPath();for(let p of v)c.lineTo(...P(...p));c.closePath();c.fillStyle=fill;c.fill();if(edge){c.strokeStyle=edge;c.lineWidth=line;c.stroke()}}
- function face(color,u,w,d,h,D,H,edge=ink){shape(color,[[u,d,h],[u+w,d,h],[u+w,D,H],[u,D,H]],edge)}
- function plane(d,h,drop,fn){c.save();c.transform(k,-t,k,t+drop,...P(0,d,h));fn();c.restore()}
- function circle(x,y,r,color){c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill()}
- function box(x,y,w,h,r,col){c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=col;c.fill()}
- function grad(x,y,X,Y,...colors){let g=c.createLinearGradient(x,y,X,Y);colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g}
- c.lineJoin='round'
- face('#13263240',-a-1,width+3,1,0,depth+3,0,null)
- // Short solid pedestal, curved shoulders and a slanted screen.
- shape(dark,[[-a,0,0],[-a,0,height-2],[-a,3,height],[-a,12,height],[-a,34,15],[-a,54,14],[-a,56,10],[-a,48,8],[-a,48,0]])
- shape(main,[[-a,2,3],[-a,2,33],[-a,10,34],[-a,32,14],[-a,45,11],[-a,45,3]],null)
- shape(light,[[-a,4,31],[-a,10,31],[-a,28,14],[-a,16,17]],null)
- face(dark,-a,width,48,10,48,0)
- face(main,-a+2,width-4,48,9,48,2,null)
- face(ink,-6,12,48,9,48,2,null)
- face('#ffcf63',-3,6,48,7,48,5,null)
- face(light,-a,width,0,height,10,height)
- face(main,-a,width,10,height,13,height-1)
- face(shell,-a,width,13,height-1,34,15)
- plane(13,height-1,(height-16)/21,()=>{
- box(-30,0,60,21,2,main);box(-26.7,.7,53.4,19.4,2,shell)
- box(-24,1,48,19,2,ink);box(-22,2,44,16.8,1.5,grad(0,2,0,19,'#091830',dark))
- for(let u of [-28.4,28.4])for(let i=0;i<4;i++)box(u-.65,7+2*i,1.3,1,.5,ink)
- if(index===4){
-  box(-22,2,44,16.8,1.5,grad(0,2,0,19,'#161c26','#030609'))
-  c.save();c.translate(0,10.6);c.scale(1,.51);c.rotate(.085)
-  box(-16, -9,34,21,.6,'#000b')
-  box(-17,-10.5,34,21,.5,grad(0,-10,0,11,'#fffef4','#ffefce'))
-  for(const side of [-1,1]){
-   c.save();c.translate(side*15,-9);c.rotate(side*.58)
-   box(-5,-2.1,10,4.2,.25,'#edcc8de6');c.restore()
-  }
-  c.fillStyle=c.strokeStyle='#b61620';c.textAlign='center';c.textBaseline='middle'
-  c.font='900 10px "Apple SD Gothic Neo","Malgun Gothic",sans-serif'
-  c.lineWidth=.45;c.strokeText('수리중',0,1,31);c.fillText('수리중',0,1,31)
-  c.restore();return
- }
- for(let i=1;i<14;i++)circle(i*13%40-20,i*7%15+3,.34,'#fffbd0')
- c.fillStyle='#ffffff20';c.beginPath();c.moveTo(-21,3);c.lineTo(4,3);c.lineTo(-21,10);c.fill()
- })
- if(index!==4){
- c.save();c.translate(...P(0,23,25));c.transform(1,-.44,0,1,0,0);c.textAlign='center';c.textBaseline='middle'
- c.font='900 11px Arial';c.fillStyle='white';c.fillText('0'+(index+1),-6,0)
- c.font='10px system-ui';c.fillText(icon,8,0);c.restore()
- }
- // Full width control deck with raised stick and buttons.
- face(dark,-a,width,56,14,56,10)
- face(light,-a,width,56,14,56,12,null)
- plane(34,15,1/22,()=>{
- box(-a,0,width,22,2.5,ink);box(-a+.8,.6,width-1.6,20.6,2,main)
- box(-a+2,1.6,width-4,18.5,2,shell);box(-26,3,52,14.8,2,'#deded5')
- circle(-14,10,5,ink);circle(-14,10,3.7,main)
- for(let i=0;i<3;i++){let x=5+i*7,y=11-Math.sin(i*1.4)*2;circle(x,y,3.3,ink);circle(x,y-.6,2.65,[main,'#ffc147',main][i]);circle(x-.6,y-1.4,.85,'#fff7cf')}
- })
- let [x,y]=P(-14,44,14.5);c.fillStyle=ink;c.fillRect(x-1.2,y-6,2.4,6);circle(x,y-7,3.3,ink);circle(x,y-7.4,2.7,'#ee3855');circle(x-.7,y-8.5,.9,'#ffe3ba')
- cabinetArt[index]=art
- }
- ctx.drawImage(cabinetArt[index],-71,-82,110,110)
+ const img=cabinetArt[index];
+ if(img?.naturalWidth)ctx.drawImage(img,-71,-82,110,110);
 }
 function school(c,project,o){
 

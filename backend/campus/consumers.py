@@ -431,6 +431,12 @@ class CampusConsumer(CleanupWebsocketConsumer):
                     raise ControlError("찌르기 입력을 확인해 주세요.")
                 async with self.control_lock:
                     self.controller.input(data.get("keys"))
+                    # Transient presence only. Never reserve a cabinet or persist a session.
+                    if data.get("inArcade") is True and not self.controller.interior and not self.controller.keys:
+                        self.state["inArcade"] = True
+                        self.controller.route = []
+                    else:
+                        self.state.pop("inArcade", None)
                     self.last_seen = time.monotonic()
                     if requested and "pokeContext" in data:
                         self.poke_input_scope = data["pokeContext"]
@@ -525,7 +531,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
         """서버 판정 프레임을 다른 사람에게 보낼지(계획 1a): 다른 사람이 보는 상태가 바뀔 때만 보낸다.
         정지·방향 전환·이름·아바타 등은 바로, 이동 중 위치만 0.1초 간격이다. 그래서 마지막 정지 위치(`moving=false`)는 반드시 간다."""
         seen = getattr(self, "seen_by_peers", None)
-        if seen is None or any(seen.get(key) != value for key, value in self.state.items() if key not in ("x", "y")):
+        if seen is None or ("inArcade" in seen) != ("inArcade" in self.state) or any(seen.get(key) != value for key, value in self.state.items() if key not in ("x", "y")):
             return True
         return (seen["x"], seen["y"]) != (self.state["x"], self.state["y"]) and now - self.last_move >= 0.1
 
@@ -573,6 +579,8 @@ class CampusConsumer(CleanupWebsocketConsumer):
         signature = (state['revision'], state['paused'], state.get('unavailable', False))
         if getattr(self, 'freeze_signature', None) != signature:
             self.freeze_signature = signature
+            if state['paused']:
+                self.state.pop("inArcade", None)
             c = self.controller
             if c:
                 c.keys.clear(); c.route = []; c.last_input = -math.inf
