@@ -2,6 +2,7 @@
 import re
 import uuid
 
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
 
@@ -38,6 +39,15 @@ def ensure_wallet(user):
     return PointWallet.objects.get_or_create(profile=get_profile(user), defaults={'balance': 0})[0]
 
 
+def lock_wallet(user):
+    """Call inside a transaction. Lock order is always account, wallet, then event inventory (DB-07 3.1)."""
+    # Learning holds the account while it waits for the wallet. A new row that points at the account
+    # needs it too, so take it first; otherwise the two can wait for each other.
+    get_user_model().objects.select_for_update(no_key=True).get(pk=user.pk)
+    ensure_wallet(user)
+    return PointWallet.objects.select_for_update().get(profile__user=user)
+
+
 def wallet_balance(user):
     return PointWallet.objects.filter(profile__user=user).values_list('balance', flat=True).first() or 0
 
@@ -58,10 +68,9 @@ def _record(user, delta, reason_code, request_uuid, description):
     if not isinstance(description, str) or len(description) > 120:
         raise PointError('설명은 120자까지 입력할 수 있습니다.', 'invalid_description')
     request_uuid = parse_uuid4(request_uuid)
-    ensure_wallet(user)
     # Joins the caller's transaction, so a failed delivery also undoes the spend.
     with transaction.atomic():
-        wallet = PointWallet.objects.select_for_update().get(profile__user=user)
+        wallet = lock_wallet(user)
         previous = PointLedger.objects.filter(profile_id=wallet.pk, request_uuid=request_uuid).first()
         if previous:
             if (previous.delta, previous.reason_code) != (delta, reason_code):
