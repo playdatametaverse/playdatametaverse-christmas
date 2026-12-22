@@ -27,7 +27,6 @@
     }finally{clearTimeout(timer);}
   }
   function blocked(product){
-    if(!state.is_open)return '지금은 구매할 수 없는 시간이에요';
     if(state.balance<product.price)return `조각 ${count(product.price-state.balance)}개 부족`;
     const room=product.limit-product.held;
     if(room<=0)return '보유 한도 도달';
@@ -123,8 +122,6 @@
       await check();
     }
   };
-  // The shop may open or close while the window is on screen.
-  setInterval(()=>{if(dialog.open&&state&&!state.is_open&&!pending)refresh();},10000);
   refresh();
   window.addEventListener('campus:ready',()=>check(),{once:true}); // The result is shown as a map notice.
 })();

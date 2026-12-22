@@ -1,6 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const source=fs.readFileSync(path.join(__dirname,'../dist/gift-market.js'),'utf8');
-const market=(balance,note,big)=>({is_open:true,balance,products:[
+const market=(balance,note,big)=>({balance,products:[
   {product_code:'NOTE',name:'쪽지',unit:'장',unit_qty:1,price:100,limit:100,held:note},
   {product_code:'BIG_SNOWBALL',name:'큰 눈덩이',unit:'개',unit_qty:5,price:50,limit:25,held:big}]});
 const sale=(id,state)=>({order:{request_uuid:id,product_code:'NOTE',unit_qty:1,status:'SUCCEEDED'},...state});
@@ -11,20 +11,19 @@ function page(answer,stored={}){
     showModal(){this.open=true;},close(){this.open=false;}});
   const ids={marketDialog:node(),marketProducts:node(),marketStatus:node(),marketClose:node(),marketBalance:node(),mapInventory:node()},held={NOTE:node(),BIG_SNOWBALL:node()};
   ids.mapInventory.querySelector=selector=>held[selector.match(/=(\w+)/)[1]];
-  const calls=[],handlers={},ticks=[],window={addEventListener(type,run){handlers[type]=run;},dispatchEvent(){}};
-  vm.runInNewContext(source,{window,crypto,AbortController,CustomEvent:class{},clearTimeout,setInterval:run=>ticks.push(run),setTimeout:(run,ms)=>setTimeout(run,ms===2000?0:ms).unref(),
+  const calls=[],handlers={},window={addEventListener(type,run){handlers[type]=run;},dispatchEvent(){}};
+  vm.runInNewContext(source,{window,crypto,AbortController,CustomEvent:class{},clearTimeout,setTimeout:(run,ms)=>setTimeout(run,ms===2000?0:ms).unref(),
     document:{cookie:'campus_csrftoken=t',getElementById:id=>ids[id],createElement:node},
     sessionStorage:{getItem:key=>stored[key]??null,setItem:(key,value)=>{stored[key]=value;},removeItem:key=>{delete stored[key];}},
     fetch:async(url,options)=>{const call={path:url.replace('/api/christmas/market/',''),method:options.method,headers:options.headers,body:options.body&&JSON.parse(options.body)};
       calls.push(call);const [status,data]=await answer(call,calls);return {status,json:async()=>data};}});
   const cards=()=>ids.marketProducts.children.map(({children})=>({button:children[4],reason:children[5].textContent}));
   handlers['campus:ready']();
-  return {calls,cards,held,ids,stored,window,handlers,tick:()=>ticks.forEach(run=>run())};
+  return {calls,cards,held,ids,stored,window,handlers};
 }
 
 test('cards explain why a product cannot be bought',async()=>{
-  for(const [state,reasons] of [[market(97,0,20),['조각 3개 부족','']],[market(500,100,21),['보유 한도 도달','큰 눈덩이 4개 더 보유 가능']],
-    [{...market(500,0,0),is_open:false},['지금은 구매할 수 없는 시간이에요','지금은 구매할 수 없는 시간이에요']]]){
+  for(const [state,reasons] of [[market(97,0,20),['조각 3개 부족','']],[market(500,100,21),['보유 한도 도달','큰 눈덩이 4개 더 보유 가능']]]){
     const view=page(async()=>[200,state]);await settle();
     assert.deepEqual(view.cards().map(card=>card.reason),reasons);
     assert.deepEqual(view.cards().map(card=>card.button.disabled),reasons.map(Boolean));
@@ -89,10 +88,7 @@ test('trying again after an unanswered purchase reuses its number, a new purchas
   lost=false;button.onclick();await settle();button.onclick();await settle();
   assert.equal(sent[1],sent[0]);assert.notEqual(sent[2],sent[0]);
 });
-test('an open window notices the opening time and a lifted freeze loads the counts',async()=>{
-  let state={...market(200,0,0),is_open:false};
-  const view=page(async()=>[200,state]);await settle();await view.window.CampusMarket.open();
-  assert.ok(view.cards()[0].button.disabled);state=market(200,0,0);view.tick();await settle();assert.ok(!view.cards()[0].button.disabled);
+test('a lifted freeze loads the counts',async()=>{
   let frozen=true;const paused=page(async()=>frozen?[423,{error:'강의 중'}]:[200,market(200,3,0)]);await settle();
   frozen=false;paused.handlers['campus:freeze']({detail:{blocking:false}});await settle();assert.equal(paused.held.NOTE.textContent,'3장');
 });

@@ -1,11 +1,9 @@
 import json
 import uuid
-from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
-from django.utils import timezone
 
 from christmas.models import EventDefinition, Inventory, InventoryLedger, MarketOrder, Participant
 from event_inventory.service import InventoryError, ensure_inventory
@@ -16,12 +14,10 @@ from points.service import grant_points, wallet_balance
 from . import service
 
 EVENT = uuid.uuid4()
-NOW = timezone.now()
-WINDOW = (NOW - timedelta(hours=1), NOW + timedelta(hours=1))
 URL = '/api/christmas/market/'
 
 
-@override_settings(SNOW_ARENA_EVENT_UUID=EVENT, SNOW_ARENA_WINDOWS=(WINDOW,))
+@override_settings(SNOW_ARENA_EVENT_UUID=EVENT)
 class MarketTests(TestCase):
     def setUp(self):
         EventDefinition.objects.create(event_uuid=EVENT, event_type='CAMPAIGN', event_name='시즌')
@@ -77,16 +73,12 @@ class MarketTests(TestCase):
         self.assertEqual(self.client.get(f'{URL}orders/{key}/').json()['order']['status'], 'REJECTED')
         self.assertEqual(self.state(), (100, 0, 0))
 
-    def test_closing_time_uses_the_arrival_time(self):
-        self.fund(1000)
-        start, end = WINDOW
-        for received_at, status in ((start - timedelta(microseconds=1), 'REJECTED'), (start, 'SUCCEEDED'),
-                                    (end - timedelta(microseconds=1), 'SUCCEEDED'), (end, 'REJECTED')):
-            order, _ = service.purchase(self.user, 'NOTE', uuid.uuid4(), received_at)
-            self.assertEqual(order.status, status)
-        with override_settings(SNOW_ARENA_WINDOWS=()):
-            self.assertEqual(self.buy().json()['error'], 'market_closed')
-            self.assertFalse(self.client.get(URL).json()['is_open'])
+    def test_campus_pause_stops_sales(self):
+        self.fund(100)
+        with patch('campus_control.middleware.read_state', return_value={'paused': True, 'message': '강의 중입니다.'}):
+            self.assertEqual((self.client.get(URL).status_code, self.buy().status_code), (423, 423))
+        self.assertEqual(self.state(), (100, 0, 0))
+        self.assertEqual(self.buy().status_code, 201)
 
     def test_bad_requests(self):
         self.fund(1000)

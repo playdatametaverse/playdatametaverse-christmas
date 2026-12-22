@@ -3,7 +3,6 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from campus.snow_arena import is_open
 from christmas.models import Inventory, MarketOrder, Participant
 from event_inventory.service import ITEMS, change_inventory, lock_inventory
 from points.service import PointError, lock_wallet, parse_uuid4, spend_points, wallet_balance
@@ -22,7 +21,7 @@ def market_state(user):
         products.append({'product_code': code, 'name': product['name'], 'unit': product['unit'],
                          'unit_qty': product['unit_qty'], 'price': product['price'],
                          'limit': limit, 'held': getattr(inventory, field)})
-    return {'is_open': is_open(timezone.now()), 'balance': wallet_balance(user), 'products': products}
+    return {'balance': wallet_balance(user), 'products': products}
 
 
 def find_order(user, request_uuid):
@@ -30,8 +29,9 @@ def find_order(user, request_uuid):
                                       request_uuid=request_uuid).first()
 
 
-def purchase(user, product_code, request_uuid, received_at):
+def purchase(user, product_code, request_uuid):
     """Return (order, created). A refusal is an order too, so a repeated request gets the same answer."""
+    received_at = timezone.now()
     product = PRODUCTS.get(product_code) if isinstance(product_code, str) else None
     if product is None:
         raise PointError('판매하지 않는 상품입니다.', 'invalid_product')
@@ -46,9 +46,7 @@ def purchase(user, product_code, request_uuid, received_at):
             return order, False
         field, _, limit = ITEMS[product['item']]
         reject_reason = None
-        if not is_open(received_at):
-            reject_reason = MarketOrder.RejectReason.CLOSED
-        elif wallet.balance < product['price']:
+        if wallet.balance < product['price']:
             reject_reason = MarketOrder.RejectReason.INSUFFICIENT_SHARD
         elif getattr(inventory, field) + product['unit_qty'] > limit:
             reject_reason = MarketOrder.RejectReason.LIMIT_EXCEEDED
