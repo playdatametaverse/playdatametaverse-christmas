@@ -425,7 +425,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
                 await self.session_expired({"reason": self.policy_status.get("reason", "signed_out")})
                 return
         if data.get("type") == "input" and self.server_control:
-            if self.state.get("studyDesk"):
+            if self.state.get("studying"):
                 return
             try:
                 requested = data.get("poking", False)
@@ -583,7 +583,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
             self.freeze_signature = signature
             if state['paused']:
                 self.state.pop("inArcade", None)
-                self.state.pop("studyDesk", None)
+                self.state.pop("studying", None)
             c = self.controller
             if c:
                 c.keys.clear(); c.route = []; c.last_input = -math.inf
@@ -635,39 +635,23 @@ class CampusConsumer(CleanupWebsocketConsumer):
             logging.getLogger(__name__).exception("Campus movement calculation failed")
             await self.close(code=1011)
 
-    async def study_seat(self, action, arguments):
-        # room.players is the live single-movement-server roster. Disconnect removes the seat.
-        async with room.lock:
-            if self.player_id not in room.players:
-                raise ControlError("재접속 후 다시 시도해 주세요.")
-            if action == "study_leave":
-                self.state.pop("studyDesk", None)
-            else:
-                c = self.controller
-                desk_id = arguments.get("desk")
-                desks = [o for o in c.world.data["objects"] if o.get("action") == "study_desk"]
-                desk = next((o for o in desks if o["id"] == desk_id), None)
-                if (not desk or c.interior or c.pending_transfer or self.state.get("studyDesk")
-                        or c.hints()["nearbyId"] != desk_id):
-                    raise ControlError("빈 학습 책상 가까이에서 다시 시도해 주세요.")
-                taken = {p.get("studyDesk") for p in room.players.values()}
-                if desk_id in taken:
-                    free = [str(i) for i, d in enumerate(
-                        (d for d in desks if d["id"].split("-")[0] == desk_id.split("-")[0]), 1)
-                        if d["id"] not in taken]
-                    raise ControlError("이미 학습 중인 자리예요. " + (
-                        "빈 책상 " + ", ".join(free) + "번" if free else "이 교실은 만석이에요."))
-                r = desk["footprint"]
-                seat = c.world.closest(r["x"] + 61, r["y"] + 30, maximum=12)
-                if not seat:
-                    raise ControlError("의자 위치를 확인할 수 없어요.")
-                c.keys.clear()
-                c.route = []
-                c.pose.update(**seat, dir="left", moving=False, running=False, guarding=False)
-                self.poke_requested = False
-                self.state["studyDesk"] = desk_id
-            room.players[self.player_id] = self.state.copy()
-        return {"desk": self.state.get("studyDesk")}
+    def set_study_status(self, action, arguments):
+        # Desks are shared triggers. Only the current player's activity changes.
+        if action == "study_leave":
+            self.state.pop("studying", None)
+            return {"studying": False}
+        c = self.controller
+        desk_id = arguments.get("desk")
+        if (c.interior or c.pending_transfer or c.hints()["nearbyId"] != desk_id
+                or not any(o.get("action") == "study_desk" and o["id"] == desk_id
+                           for o in c.world.data["objects"])):
+            raise ControlError("학습 책상 가까이에서 다시 시도해 주세요.")
+        c.keys.clear()
+        c.route = []
+        c.pose.update(moving=False, running=False, guarding=False)
+        self.poke_requested = False
+        self.state["studying"] = True
+        return {"studying": True, "desk": desk_id}
 
     async def receive_control(self, data):
         request_id = data.get("requestId")
@@ -690,12 +674,12 @@ class CampusConsumer(CleanupWebsocketConsumer):
             self.last_seen = time.monotonic()
             async with self.control_lock:
                 if action in ("study_enter", "study_leave"):
-                    result = await self.study_seat(action, arguments)
+                    result = self.set_study_status(action, arguments)
                     await self.receive_movement({**self.controller.pose, "color": self.state["color"]}, authoritative=True)
                     await self.send_control_state()
                     await self.send_packet({"type":"control_result", "requestId":request_id, "result":result})
                     return
-                if self.state.get("studyDesk") and action != "prepare_logout":
+                if self.state.get("studying") and action != "prepare_logout":
                     raise ControlError("학습을 먼저 종료해 주세요.")
                 if action == "prepare_logout":
                     result = await self.prepare_logout()

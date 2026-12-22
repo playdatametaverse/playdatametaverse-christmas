@@ -151,7 +151,7 @@
       const desk=nearby.action==='study_desk';
       prompt.querySelector('span').textContent=desk?nearby.name+' '+(Number(nearby.id.slice(-1))+1)+'번':nearby.name;
       const button=prompt.querySelector('button');
-      button.textContent=desk?'앉아서 학습하기':nearby.type==='winter-arcade'?'안내·랭킹 보기':nearby.type==='sliding-door'?'열기 / 닫기':'보기';
+      button.textContent=desk?'학습하기':nearby.type==='winter-arcade'?'안내·랭킹 보기':nearby.type==='sliding-door'?'열기 / 닫기':'보기';
       button.setAttribute('aria-label',button.textContent);
     }
     render(t);requestAnimationFrame(update);
@@ -242,8 +242,8 @@
     logoutForm.requestSubmit();
   }
   function leaveStudy(){
-    if(!player.studyDesk)return;
-    player.studyDesk=null;
+    if(!player.studying)return;
+    player.studying=false;
     presence.command('study_leave').catch(error=>toast(error.message));
     canvas.focus({preventScroll:true});
   }
@@ -251,7 +251,7 @@
     studyPending=true;
     try{
       const result=await presence.command('study_enter',{desk:item.id});
-      player.studyDesk=result.desk;
+      player.studying=result.studying;
       if(window.CampusFreeze?.blocking)return;
       window.CampusLearning.choose(item.subject);
     }catch(error){
@@ -266,7 +266,7 @@
   for(const event of ['campus:freeze','campus:study-disconnect']){
     window.addEventListener(event,e=>{
       if(e.detail?.blocking===false)return;
-      player.studyDesk=null;
+      player.studying=false;
       window.CampusLearning?.stop?.();
     });
   }
