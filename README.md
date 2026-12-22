@@ -68,7 +68,7 @@ docker compose up -d db
 
 ```sh
 node --test frontend/tests/christmas-public.test.cjs frontend/minigames/hideout/tests/integration.test.cjs
-.venv\Scripts\python backend/manage.py test campus.test_christmas_public points event_inventory --noinput
+.venv\Scripts\python backend/manage.py test campus.test_christmas_public points event_inventory gift_market --noinput
 ```
 
 게임 검사는 임시 포트와 임시 파일만 사용하며 실제 참가자 DB를 읽거나 수정하지 않습니다. 공개본 최초 설치·로그인·이동·안내·게임 포탈·계정 연결·다중 플레이는 별도 검증 환경에서 확인했습니다.

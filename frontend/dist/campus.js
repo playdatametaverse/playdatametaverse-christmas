@@ -27,7 +27,7 @@
   let directMessages=null;
   let managerGreetingPending=false;
   let studyPending=false;
-  const isDialogOpen=(includeClassroom=true,includeTyping=true)=>studyPending||window.CampusArcade.blocking||window.CampusEntry?.blocking||window.CampusFreeze?.blocking||window.CampusNotices?.blocking||logoutPending||managerGreetingPending||directMessages?.blocking||(includeClassroom&&classroom.blocking)||window.CampusLearning?.blocking||window.CampusGuide?.blocking||window.CampusSession?.ending||floorTransition.blocking||$('lunchDialog').open||arenaDialog.open||dialog.open||boardDialog.open||exitDialog.open||transferDialog.open||$('settingsDialog').open||(includeTyping&&social.isTyping)||boothUI.blocking;
+  const isDialogOpen=(includeClassroom=true,includeTyping=true)=>studyPending||window.CampusArcade.blocking||window.CampusEntry?.blocking||window.CampusFreeze?.blocking||window.CampusNotices?.blocking||logoutPending||managerGreetingPending||directMessages?.blocking||(includeClassroom&&classroom.blocking)||window.CampusLearning?.blocking||window.CampusGuide?.blocking||window.CampusSession?.ending||floorTransition.blocking||$('lunchDialog').open||arenaDialog.open||$('marketDialog').open||dialog.open||boardDialog.open||exitDialog.open||transferDialog.open||$('settingsDialog').open||(includeTyping&&social.isTyping)||boothUI.blocking;
   const renderers=new Map();
   const displayRefresh=new Map();
   let renderer=window.CampusIsometric.create({data:D}), P=renderer.projection, scene=renderer.scene;
@@ -81,6 +81,7 @@
   let arenaWarningTimer;
   $('arenaClose').onclick=()=>arenaDialog.close();
   arenaDialog.addEventListener('close',()=>canvas.focus({preventScroll:true}));
+  $('marketDialog').addEventListener('close',()=>canvas.focus({preventScroll:true}));
   $('arenaEnter').onclick=async()=>{
     $('arenaEnter').disabled=true;
     try{
@@ -192,7 +193,7 @@
       const desk=nearby.action==='study_desk';
       prompt.querySelector('span').textContent=desk?nearby.name+' '+(Number(nearby.id.slice(-1))+1)+'번':nearby.name;
       const button=prompt.querySelector('button');
-      button.textContent=desk?'학습하기':nearby.type==='winter-arcade'?'안내·랭킹 보기':nearby.type==='sliding-door'?'열기 / 닫기':'보기';
+      button.textContent=desk?'학습하기':nearby.type==='winter-arcade'?'안내·랭킹 보기':nearby.type==='sliding-door'?'열기 / 닫기':nearby.action==='gift_market'?'열기':'보기';
       button.setAttribute('aria-label',button.textContent);
     }
     render(t);requestAnimationFrame(update);
@@ -345,6 +346,12 @@
       if(!window.CampusLearning?.choose){toast('로그인 후 학습할 수 있어요.');return;}
       keys.clear();player.moving=false;presence.setInput([]);poke.stop(true);
       enterStudy(item);
+      return;
+    }
+    if(item.action==='gift_market'){
+      if(nearby!==item||isDialogOpen())return;
+      keys.clear();player.moving=false;presence.setInput([]);poke.stop(true);
+      window.CampusMarket.open();
       return;
     }
     if(item.type==='winter-arcade'){

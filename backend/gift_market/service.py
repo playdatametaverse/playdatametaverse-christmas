@@ -1,0 +1,67 @@
+"""Sell event items for points. One transaction holds the order, the payment and the delivery (DB-07 5)."""
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
+
+from campus.snow_arena import is_open
+from christmas.models import Inventory, MarketOrder
+from event_inventory.service import ITEMS, change_inventory, ensure_inventory, lock_inventory
+from points.service import PointError, lock_wallet, parse_uuid4, spend_points, wallet_balance
+
+PRODUCTS = {
+    'NOTE': {'item': 'note', 'name': '쪽지', 'unit': '장', 'unit_qty': 1, 'price': 100},
+    'BIG_SNOWBALL': {'item': 'big_snowball', 'name': '큰 눈덩이', 'unit': '개', 'unit_qty': 5, 'price': 50},
+}
+
+
+def market_state(user):
+    inventory = Inventory.objects.filter(event_id=settings.SNOW_ARENA_EVENT_UUID, user=user).first() or Inventory()
+    products = []
+    for code, product in PRODUCTS.items():
+        field, _, limit = ITEMS[product['item']]
+        products.append({'product_code': code, 'name': product['name'], 'unit': product['unit'],
+                         'unit_qty': product['unit_qty'], 'price': product['price'],
+                         'limit': limit, 'held': getattr(inventory, field)})
+    return {'is_open': is_open(timezone.now()), 'balance': wallet_balance(user), 'products': products}
+
+
+def find_order(user, request_uuid):
+    return MarketOrder.objects.filter(inventory__event_id=settings.SNOW_ARENA_EVENT_UUID, inventory__user=user,
+                                      request_uuid=request_uuid).first()
+
+
+def purchase(user, product_code, request_uuid, received_at):
+    """Return (order, created). A refusal is an order too, so a repeated request gets the same answer."""
+    product = PRODUCTS.get(product_code) if isinstance(product_code, str) else None
+    if product is None:
+        raise PointError('판매하지 않는 상품입니다.', 'invalid_product')
+    request_uuid = parse_uuid4(request_uuid)
+    # Learning locks the account before the wallet; a first inventory row created below would need it after the wallet.
+    ensure_inventory(user)
+    with transaction.atomic():
+        wallet = lock_wallet(user)
+        inventory = lock_inventory(user)
+        order = MarketOrder.objects.filter(inventory=inventory, request_uuid=request_uuid).first()
+        if order:
+            if order.product_code != product_code:
+                raise PointError('이미 다른 상품을 구매한 요청 번호입니다.', 'request_conflict', 409)
+            return order, False
+        field, _, limit = ITEMS[product['item']]
+        reject_reason = None
+        if not is_open(received_at):
+            reject_reason = MarketOrder.RejectReason.CLOSED
+        elif wallet.balance < product['price']:
+            reject_reason = MarketOrder.RejectReason.INSUFFICIENT_SHARD
+        elif getattr(inventory, field) + product['unit_qty'] > limit:
+            reject_reason = MarketOrder.RejectReason.LIMIT_EXCEEDED
+        order = MarketOrder.objects.create(
+            inventory=inventory, request_uuid=request_uuid, product_code=product_code,
+            unit_qty=product['unit_qty'], price=product['price'], reject_reason=reject_reason,
+            status=MarketOrder.Status.REJECTED if reject_reason else MarketOrder.Status.SUCCEEDED,
+            received_at=received_at, decided_at=timezone.now())
+        if reject_reason is None:
+            spend_points(user, product['price'], reason_code='PURCHASE', request_uuid=order.pk,
+                         description=f"기프트 마켓 · {product['name']} {product['unit_qty']}{product['unit']}")
+            change_inventory(user, reason_code='PURCHASE', source_uuid=order.pk, request_uuid=request_uuid,
+                             **{product['item']: product['unit_qty']})
+        return order, True

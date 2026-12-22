@@ -670,6 +670,13 @@
         {
           "id": "reference-campus-86",
           "type": "winter-art",
+          "name": "기프트 마켓",
+          "action": "gift_market",
+          "interactionPoint": [
+            1885,
+            195
+          ],
+          "interactionRadius": 90,
           "x": 1830.5,
           "y": 151,
           "w": 170,
