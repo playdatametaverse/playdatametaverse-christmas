@@ -177,14 +177,28 @@ class Cluster:
                 await self.send("snapshot", players=[self.entry(socket) for socket in list(room.sockets.values())])
 
     # ── 세션별 최신 위치(로그아웃·세션 만료가 다른 프로세스에서 일어나도 마지막 위치를 저장한다) ──
+    def redis_client(self):
+        if self.async_redis is None:
+            from redis import asyncio as aioredis
+            self.async_redis = aioredis.Redis.from_url(settings.CAMPUS_MOVEMENT_REDIS_URL)
+        return self.async_redis
+
+    async def clear_arena_visit(self, visit):
+        """Damage belongs to a single visit. A delayed leave cannot clear a new visit."""
+        if not enabled():
+            return
+        try:
+            async with asyncio.timeout(1):
+                await self.redis_client().delete("campus:snowfight:" + visit)
+        except Exception:
+            # Never reuse the visit ID, even when Redis is unavailable during cleanup.
+            logger.warning("Could not clear snow arena visit", exc_info=True)
+
     async def save_positions(self, rows):
         if not enabled() or not rows:
             return
         try:
-            if self.async_redis is None:
-                from redis import asyncio as aioredis
-                self.async_redis = aioredis.Redis.from_url(settings.CAMPUS_MOVEMENT_REDIS_URL)
-            pipe = self.async_redis.pipeline(transaction=False)
+            pipe = self.redis_client().pipeline(transaction=False)
             for key, user_id, position, observed_at in rows:
                 pipe.set(position_key(key), json.dumps({"user": str(user_id), "position": position, "observedAt": observed_at.isoformat()}),
                          ex=POSITION_TTL_SECONDS)

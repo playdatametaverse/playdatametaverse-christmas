@@ -293,10 +293,12 @@ class MotionController:
                 actor['running']=actor['moving'] and 'shift' in keys
             elif self.route and not self.interior:
                 target=self.route[0];dx=target['x']-actor['x'];dy=target['y']-actor['y'];length=math.hypot(dx,dy)
-                if length<3:
+                # Skipping a corner even 1px early can put the next segment inside a wall.
+                distance = min(length, SPEED * seconds)
+                if distance == length and active_world.clear(actor, target):
+                    actor.update(x=target['x'], y=target['y'], moving=length > .01)
                     self.route.pop(0)
-                else:
-                    distance=min(length,SPEED*seconds)
+                elif length:
                     active_world.move(actor,dx/length*distance,dy/length*distance)
         if not self.interior:
             if self.pose['floor']=='campus' and now-self.last_classroom_transition>=CLASSROOM_TRANSITION_DELAY:
