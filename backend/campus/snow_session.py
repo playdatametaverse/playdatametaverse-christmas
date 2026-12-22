@@ -100,13 +100,13 @@ class SnowSession:
             c.route.clear()
             c.pose.update(moving=False, running=False, guarding=False)
 
-    async def inventory(self, action=None):
+    async def inventory(self, action=None, big=False):
         s = self.socket
         try:
             if action is None:
                 self.counts = await socket_db.run(stock.balance, s.user)
                 return self.counts
-            self.counts, changed = await socket_db.run(stock.change, s.user.pk, action, s.session_user, self.revision)
+            self.counts, changed = await socket_db.run(stock.change, s.user.pk, action, s.session_user, self.revision, big)
             return changed
         except DatabaseError as exc:
             self.counts = None
@@ -127,8 +127,8 @@ class SnowSession:
             self.stop()
             return
         key = self.held[-1]
-        # F participates in key priority. Its launch and debit belong to #52.
-        if key != "z" or zone(c.pose) == "warm" or self.paused:
+        big = key == "f"
+        if (big and not s.arena.visit) or zone(c.pose) == "warm" or self.paused:
             return
         if s.arena.visit:
             await self.refresh(force=True)
@@ -138,7 +138,7 @@ class SnowSession:
             self.stop()
             return
         action = uuid4()
-        shot = snowball.launch(action, s.player_id, c.pose, aim, bool(s.arena.visit))
+        shot = snowball.launch(action, s.player_id, c.pose, aim, bool(s.arena.visit), big=big)
         shot["freezeRevision"] = self.revision
         gate = f"campus:snowfire:{s.user.pk}"
         try:
@@ -151,7 +151,7 @@ class SnowSession:
             raise ControlError("눈싸움 상태를 확인할 수 없어요.") from exc
         cooldown = 0
         try:
-            if await self.inventory(action):
+            if await self.inventory(action, big=big):
                 cooldown = 500
                 self.next_fire = time.monotonic()+.5
                 await s.launch_snow(shot)

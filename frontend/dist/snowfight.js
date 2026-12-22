@@ -105,6 +105,8 @@
       hud.hidden=!value;
       if(!value){stop();return;}
       $('snowSmall').textContent=value.small;
+      $('snowBig').textContent=value.big;
+      buttons[1].title=zone==='outside'?'큰 눈덩이는 눈싸움장에서만 던질 수 있습니다.':'큰 눈덩이 '+value.big+' / 25';
       buttons[0].title='작은 눈덩이 '+value.small+' / 1,000';
     }
     function sync(state){
@@ -120,7 +122,7 @@
       if($('snowStatus').textContent!==label)$('snowStatus').textContent=label;
       $('snowMeter').style.setProperty('--damage',damage*10+'%');
       hud.classList.toggle('frozen',!!combat.frozen);
-      for(const b of buttons)b.disabled=!!(combat.frozen||combat.unavailable||zone==='warm');
+      for(const b of buttons)b.disabled=!!(combat.frozen||combat.unavailable||zone==='warm'||(zone==='outside'&&b.dataset.throw==='f'));
     }
     function update(){
       for(const b of buttons)b.classList.toggle('held',b.dataset.throw===[...held].at(-1));
@@ -131,7 +133,6 @@
       if(zone==='warm')return notify('몸 녹이는 방에서는 던질 수 없어요.');
       if(zone==='outside'&&k==='f')return notify('큰 눈덩이는 눈싸움장에서만 던질 수 있습니다.');
       if(!counts)return notify('눈덩이 재고를 확인할 수 없어요.');
-      if(k==='f')notify('큰 눈덩이는 아직 사용할 수 없습니다.');
       held.add(k);update();
     }
     function release(k){if(held.delete(k))update();}
@@ -149,6 +150,9 @@
     }
     function receive(event){
       if(event.inventory){
+        if(event.inventory.big!==counts?.big){
+          window.dispatchEvent(new CustomEvent('campus:inventory',{detail:{big:event.inventory.big}}));
+        }
         stock(event.inventory);
         return;
       }
@@ -201,6 +205,7 @@
         ctx.save();ctx.translate(p.x,p.y);
         ctx.fillStyle='#21475b45';ctx.beginPath();ctx.ellipse(0,0,r,r*.36,0,0,Math.PI*2);ctx.fill();
         ctx.translate(0,-(15+lift)*zoom);
+        if(s.big&&!reducedMotion.matches)ctx.rotate(Math.sign(s.dx||s.dy)*d/13);
         circle(ctx,0,0,r+1,'#528faf');circle(ctx,0,0,r,'#aecfe6');circle(ctx,-r*.12,-r*.16,r*.84,'#fff');
         circle(ctx,r*.32,r*.22,r*.13,'#d4efff');ctx.restore();
       }
