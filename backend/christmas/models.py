@@ -152,13 +152,14 @@ class Participant(models.Model):
 # 보유품과 구매
 
 class Inventory(models.Model):
-    """쪽지·눈덩이 보유 수량. InventoryLedger를 쓸 때만 함께 바꾼다."""
+    """쪽지·눈덩이·큰 눈덩이 보유 수량. InventoryLedger를 쓸 때만 함께 바꾼다."""
     inventory_uuid = uuid_pk()
     event = event_ref()
     user = user_ref()
     note_count = models.IntegerField(default=0)
     snowball_count = models.IntegerField(default=0)
     snowball_reserve = models.IntegerField(default=0)
+    big_snowball_count = models.IntegerField(default=0)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -168,6 +169,7 @@ class Inventory(models.Model):
             check("event_inventory_note_range", Q(note_count__gte=0, note_count__lte=100)),
             check("event_inventory_snowball_range", Q(snowball_count__gte=0, snowball_count__lte=1000)),
             check("event_inventory_reserve_nonneg", Q(snowball_reserve__gte=0)),
+            check("event_inventory_big_range", Q(big_snowball_count__gte=0, big_snowball_count__lte=25)),
         ]
 
 
@@ -175,6 +177,7 @@ class MarketOrder(models.Model):
     class Product(models.TextChoices):
         NOTE = "NOTE", "쪽지"
         SNOWBALL = "SNOWBALL", "눈덩이"
+        BIG_SNOWBALL = "BIG_SNOWBALL", "큰 눈덩이"
 
     class Status(models.TextChoices):
         SUCCEEDED = "SUCCEEDED", "성공"
@@ -216,7 +219,7 @@ class InventoryLedger(models.Model):
         PURCHASE = "PURCHASE", "구매"
         NOTE_USE = "NOTE_USE", "쪽지 등록"
         SNOWBALL_FIRE = "SNOWBALL_FIRE", "눈덩이 발사"
-        BIG_SNOWBALL_CRAFT = "BIG_SNOWBALL_CRAFT", "큰 눈덩이 제작"
+        BIG_SNOWBALL_FIRE = "BIG_SNOWBALL_FIRE", "큰 눈덩이 굴리기"
         ADJUSTMENT = "ADJUSTMENT", "보정"
 
     ledger_uuid = uuid_pk()
@@ -230,9 +233,11 @@ class InventoryLedger(models.Model):
     note_delta = models.IntegerField(default=0)
     snowball_delta = models.IntegerField(default=0)
     reserve_delta = models.IntegerField(default=0)
+    big_snowball_delta = models.IntegerField(default=0)
     note_after = models.IntegerField()
     snowball_after = models.IntegerField()
     reserve_after = models.IntegerField()
+    big_snowball_after = models.IntegerField()
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
@@ -251,7 +256,7 @@ class InventoryLedger(models.Model):
                   Q(reason_code="PURCHASE", order__isnull=False, note__isnull=True, action_uuid__isnull=True)
                   | Q(reason_code__in=["NOTE_USE", "TUTORIAL_NOTE_REWARD"],
                       order__isnull=True, note__isnull=False, action_uuid__isnull=True)
-                  | Q(reason_code__in=["SNOWBALL_FIRE", "BIG_SNOWBALL_CRAFT"],
+                  | Q(reason_code__in=["SNOWBALL_FIRE", "BIG_SNOWBALL_FIRE"],
                       order__isnull=True, note__isnull=True, action_uuid__isnull=False)
                   | Q(reason_code="ADJUSTMENT", order__isnull=True, note__isnull=True, action_uuid__isnull=True)),
             check("event_ledger_adjust_reason",
@@ -259,7 +264,8 @@ class InventoryLedger(models.Model):
                   | (~Q(reason_code="ADJUSTMENT") & Q(adjust_reason__isnull=True))),
             check("event_ledger_after_range",
                   Q(note_after__gte=0, note_after__lte=100, snowball_after__gte=0,
-                    snowball_after__lte=1000, reserve_after__gte=0)),
+                    snowball_after__lte=1000, reserve_after__gte=0,
+                    big_snowball_after__gte=0, big_snowball_after__lte=25)),
         ]
 
 

@@ -52,7 +52,8 @@ class EventTableTests(TestCase):
         return m.MarketOrder.objects.create(**{**defaults, **values})
 
     def ledger(self, **values):
-        defaults = dict(inventory=self.inventory, note_after=0, snowball_after=0, reserve_after=0)
+        defaults = dict(inventory=self.inventory, note_after=0, snowball_after=0, reserve_after=0,
+                        big_snowball_after=0)
         return m.InventoryLedger.objects.create(**{**defaults, **values})
 
     def play(self, **values):
@@ -95,11 +96,13 @@ class EventTableTests(TestCase):
     def test_inventory_limits(self):
         def change(**values):
             m.Inventory.objects.filter(pk=self.inventory.pk).update(**values)
-        change(note_count=100, snowball_count=1000)
+        change(note_count=100, snowball_count=1000, big_snowball_count=25)
         for field, value, name in (("note_count", 101, "note_range"), ("note_count", -1, "note_range"),
                                    ("snowball_count", 1001, "snowball_range"),
                                    ("snowball_count", -1, "snowball_range"),
-                                   ("snowball_reserve", -1, "reserve_nonneg")):
+                                   ("snowball_reserve", -1, "reserve_nonneg"),
+                                   ("big_snowball_count", 26, "big_range"),
+                                   ("big_snowball_count", -1, "big_range")):
             self.blocked("event_inventory_" + name, change, **{field: value})
         self.blocked("event_inventory_user_unique", m.Inventory.objects.create, event=self.event, user=self.user)
 
@@ -124,7 +127,7 @@ class EventTableTests(TestCase):
         self.blocked("event_ledger_note_unique", self.ledger, reason_code="NOTE_USE", note=note)
         self.blocked("event_ledger_tutorial_unique", self.ledger,
                      reason_code="TUTORIAL_NOTE_REWARD", note=self.note(slot_no=2))
-        self.blocked("event_ledger_action_unique", self.ledger, reason_code="BIG_SNOWBALL_CRAFT", action_uuid=action)
+        self.blocked("event_ledger_action_unique", self.ledger, reason_code="BIG_SNOWBALL_FIRE", action_uuid=action)
         self.blocked("event_ledger_request_unique", self.ledger,
                      reason_code="PURCHASE", order=self.order(), request_uuid=request)
 
@@ -138,6 +141,7 @@ class EventTableTests(TestCase):
         self.blocked("event_ledger_adjust_reason", self.ledger, reason_code="ADJUSTMENT", adjust_reason=" ")
         self.blocked("event_ledger_adjust_reason", self.ledger, reason_code="NOTE_USE", note=note, adjust_reason="x")
         self.blocked("event_ledger_after_range", self.ledger, reason_code="NOTE_USE", note=note, note_after=101)
+        self.blocked("event_ledger_after_range", self.ledger, reason_code="NOTE_USE", note=note, big_snowball_after=26)
 
     def test_game_play(self):
         play = self.play()
