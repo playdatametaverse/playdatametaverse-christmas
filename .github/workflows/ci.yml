@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  code-checks:
+    name: Code checks
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Check Python syntax
+        run: python -m compileall -q backend frontend run-split.py
+
+      - name: Build Christmas map
+        run: node frontend/tools/build-christmas-map.cjs
+
+      - name: Run Node tests
+        run: |
+          node --test \
+            frontend/tests/christmas-public.test.cjs \
+            frontend/minigames/hideout/tests/integration.test.cjs
