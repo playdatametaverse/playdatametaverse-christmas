@@ -174,10 +174,12 @@ BOARD_MENU_UPDATE_TIME = "10:00"
 BOARD_MENU_TIME_ZONE = "Asia/Seoul"
 
 # Actual per-correct-answer rewards; shared by multiple-choice and fill-blank.
+# Optional event cutoff, ISO-8601. A naive timestamp is Seoul local time.
+LEARNING_CLOSE_AT = os.environ.get('LEARNING_CLOSE_AT', '')
 LEARNING_POINTS_BY_DIFFICULTY = {
-    'beginner': int(os.environ.get('LEARNING_POINTS_BEGINNER', '20')),
-    'intermediate': int(os.environ.get('LEARNING_POINTS_INTERMEDIATE', '50')),
-    'advanced': int(os.environ.get('LEARNING_POINTS_ADVANCED', '80')),
+    'beginner': int(os.environ.get('LEARNING_POINTS_BEGINNER', '10')),
+    'intermediate': int(os.environ.get('LEARNING_POINTS_INTERMEDIATE', '20')),
+    'advanced': int(os.environ.get('LEARNING_POINTS_ADVANCED', '30')),
 }
 if any(not 0 <= amount < 2**63 for amount in LEARNING_POINTS_BY_DIFFICULTY.values()):
     raise ValueError('Learning rewards must be non-negative signed 64-bit integers')
