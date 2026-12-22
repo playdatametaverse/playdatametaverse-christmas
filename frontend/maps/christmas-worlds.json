@@ -2037,14 +2037,14 @@
           "renderHeight": 85
         },
         {
-          "id": "manager-yebin-arena",
+          "id": "manager-songhee",
           "floor": "campus",
           "x": 834,
           "y": 420,
-          "name": "예빈 매니저님",
-          "sprite": "yebin",
+          "name": "송희 매니저님",
+          "sprite": "songhee",
           "type": "winter-manager",
-          "managerId": "manager-yebin-arena",
+          "managerId": "manager-songhee",
           "w": 18,
           "h": 14,
           "solid": true,

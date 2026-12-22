@@ -1207,9 +1207,9 @@
           }
         },
         {
-          "id": "manager-yebin-arena",
+          "id": "manager-songhee",
           "type": "winter-manager",
-          "name": "예빈 매니저님",
+          "name": "송희 매니저님",
           "action": "manager_greet",
           "confirmTransfer": false,
           "interactionPoint": [
@@ -2425,7 +2425,7 @@
           "w": 18,
           "h": 14,
           "pad": 0,
-          "objectId": "manager-yebin-arena"
+          "objectId": "manager-songhee"
         },
         {
           "x": 2040,

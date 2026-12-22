@@ -25,7 +25,7 @@
   let menuRequest=null,menuVersion=0;
   let directMessages=null;
   let managerGreetingPending=false;
-  const isDialogOpen=(includeClassroom=true,includeTyping=true)=>window.CampusHideout?.blocking||window.CampusEntry?.blocking||window.CampusFreeze?.blocking||window.CampusNotices?.blocking||logoutPending||managerGreetingPending||directMessages?.blocking||(includeClassroom&&classroom.blocking)||window.CampusLearning?.blocking||window.CampusGuide?.blocking||window.CampusSession?.ending||floorTransition.blocking||$('lunchDialog').open||dialog.open||boardDialog.open||exitDialog.open||transferDialog.open||$('settingsDialog').open||(includeTyping&&social.isTyping)||boothUI.blocking;
+  const isDialogOpen=(includeClassroom=true,includeTyping=true)=>window.CampusArcade.blocking||window.CampusEntry?.blocking||window.CampusFreeze?.blocking||window.CampusNotices?.blocking||logoutPending||managerGreetingPending||directMessages?.blocking||(includeClassroom&&classroom.blocking)||window.CampusLearning?.blocking||window.CampusGuide?.blocking||window.CampusSession?.ending||floorTransition.blocking||$('lunchDialog').open||dialog.open||boardDialog.open||exitDialog.open||transferDialog.open||$('settingsDialog').open||(includeTyping&&social.isTyping)||boothUI.blocking;
   const renderers=new Map();
   const displayRefresh=new Map();
   let renderer=window.CampusIsometric.create({data:D}), P=renderer.projection, scene=renderer.scene;
@@ -146,7 +146,7 @@
     focusPlayer();
     const r=D.rooms.find(room=>room.id===serverHints.roomId);if(r&&r.id!==lastRoom){lastRoom=r.id;spaceGuide.setRoom(r.id);$('currentRoom').textContent=r.name;for(const b of document.querySelectorAll('[data-room]')){b.classList.toggle('active',b.dataset.room===r.id);b.setAttribute('aria-current',b.dataset.room===r.id?'location':'false');}}
     nearby=D.objects.find(object=>object.id===serverHints.nearbyId&&object.id!=='roof-ad-board')||null;
-    $('interactionPrompt').hidden=!nearby;if(nearby){$('interactionPrompt').querySelector('span').textContent=nearby.name;$('interactionPrompt').querySelector('button').textContent=nearby.action==='christmas_hideout'?'입장':nearby.type==='sliding-door'?'열기 / 닫기':'보기';}
+    $('interactionPrompt').hidden=!nearby;if(nearby){$('interactionPrompt').querySelector('span').textContent=nearby.name;$('interactionPrompt').querySelector('button').textContent=nearby.type==='winter-arcade'?'플레이':nearby.type==='sliding-door'?'열기 / 닫기':'보기';}
     render(t);requestAnimationFrame(update);
   }
   function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,2800);}
@@ -275,10 +275,14 @@
       dialog.addEventListener('close',()=>{clearInterval(timer);panel.remove();},{once:true});
       return;
     }
-    if(item.action==='christmas_hideout'){
-      if(isDialogOpen())return;
+    if(item.type==='winter-arcade'){
+      if(!keyboard||nearby!==item||isDialogOpen()||item.index>=4)return;
       keys.clear();player.moving=false;presence.setInput([]);poke.stop(true);
-      window.CampusHideout.open(()=>{keys.clear();presence.setInput([]);canvas.focus({preventScroll:true});});return;
+      window.CampusArcade.open(item,()=>{
+        keys.clear();presence.setInput([]);presence.syncArcade();canvas.focus({preventScroll:true});
+      });
+      presence.syncArcade();
+      return;
     }
     if(item.action==='manager_greet'){greetManager(item);return;}
     if(item.type==='sliding-door'){const r={x:item.x,y:item.y,w:item.w,h:item.h};const distance=Math.hypot(Math.max(r.x-player.x,0,player.x-r.x-r.w),Math.max(r.y-player.y,0,player.y-r.y-r.h));if(distance>50){toast('유리문 가까이에서 E키를 눌러주세요.');return;}const open=renderer.toggleDoor(item.id);toast(open?'유리문을 열었습니다.':'유리문을 닫았습니다.');return;}

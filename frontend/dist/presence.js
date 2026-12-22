@@ -80,7 +80,7 @@
         // Room navigation teleports instead of drawing a trip through walls.
         if (peer.inView===false&&p.inView===true||peer.floor!==p.floor||Math.hypot(peer.x - p.x, peer.y - p.y) > 180) {peer.x = p.x; peer.y = p.y;}
         Object.assign(peer, {targetX: p.x, targetY: p.y, dir: p.dir, color: p.color,
-          inView:p.inView??peer.inView, moving: p.moving, running:p.running, guarding:p.guarding, nickname: p.nickname, avatar:p.avatar, floor:p.floor, inClassroom:p.inClassroom, receivedAt: now});
+          inView:p.inView??peer.inView, moving: p.moving, running:p.running, guarding:p.guarding, inArcade:p.inArcade===true, nickname: p.nickname, avatar:p.avatar, floor:p.floor, inClassroom:p.inClassroom, receivedAt: now});
         return renamed;
       }
       function updatePeer(p) {
@@ -95,7 +95,7 @@
       }
       function publish(t, force = false) {
         if (!ready || socket?.readyState !== WebSocket.OPEN || (!force && t - lastSent < 100)) return;
-        socket.send(JSON.stringify({type:'input',...(window.CampusFreeze?{freezeRevision:window.CampusFreeze.revision}:{}),keys:window.CampusFreeze?.blocking?[]:inputKeys,...(poking?{poking:true,...(force?{pokeContext}: {})}: {})}));
+        socket.send(JSON.stringify({type:'input',...(window.CampusArcade?.blocking?{inArcade:true}:{}),...(window.CampusFreeze?{freezeRevision:window.CampusFreeze.revision}:{}),keys:window.CampusFreeze?.blocking?[]:inputKeys,...(poking?{poking:true,...(force?{pokeContext}: {})}: {})}));
         lastSent=t;
       }
       function setInput(keys) {
@@ -377,6 +377,10 @@
       connect();
       return {
         peers, close, setInput, setPoking, command,
+        syncArcade() {
+          player.inArcade=!!window.CampusArcade?.blocking;
+          publish(performance.now(),true);
+        },
         get connected() {return ready;},
         get chatConnected() {return chatReady;},
         get selfId() {return selfId;},
