@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     "eventing.apps.EventingConfig",
     "community.apps.CommunityConfig",
     "ad_bridge.apps.AdBridgeConfig",
+    "christmas.apps.ChristmasConfig",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
