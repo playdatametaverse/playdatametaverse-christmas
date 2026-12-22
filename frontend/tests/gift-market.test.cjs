@@ -109,3 +109,17 @@ test('a lecture pause closes the window and an ending session stops the lookups'
   view.cards()[0].button.onclick();await settle();view.window.CampusSession={ending:true};await settle();
   const sent=view.calls.length;await settle();assert.equal(view.calls.length,sent);assert.equal(Object.keys(view.stored).length,1);
 });
+
+test('큰 눈덩이 구매 후 재고를 동기화하고 발사 후에는 추가 조회 없이 잔량을 표시한다',async()=>{
+  const view=page(async call=>call.method==='POST'?
+    [201,{order:{status:'SUCCEEDED',product_code:'BIG_SNOWBALL',unit_qty:5},...market(50,0,5)}]:[200,market(100,0,0)]);
+  const commands=[];
+  view.window.CampusApp={toast(){},presence:{command:async name=>commands.push(name)}};
+  await settle();
+  view.cards()[1].button.onclick();await settle();
+  assert.deepEqual(commands,['snow_inventory']);
+  assert.equal(view.held.BIG_SNOWBALL.textContent,'5개');
+  view.handlers['campus:inventory']({detail:{big:4}});
+  assert.equal(view.held.BIG_SNOWBALL.textContent,'4개');
+  assert.equal(view.calls.length,2);
+});

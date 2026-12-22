@@ -109,12 +109,12 @@ async def fly(shot, players, cluster, emit):
         start = end
 
 
-def launch(action, actor, pose, direction, arena):
+def launch(action, actor, pose, direction, arena, *, big=False):
     floor = pose["floor"]
     vx, vy = ground_vector(world(floor), *VECTORS[direction])
     scale = math.hypot(vx, vy)
     dx, dy = vx / scale, vy / scale
-    return {"type": "snow_fire", "id": action.hex, "actorId": actor, "big": False, "arena": arena,
+    return {"type": "snow_fire", "id": action.hex, "actorId": actor, "big": big, "arena": arena,
             "floor": floor, "x": pose["x"], "y": pose["y"], "dx": dx, "dy": dy,
-            "speed": SPEED*scale*4, "range": SPEED*scale*2,
-            "radius": flight_map(floor, False).data["radius"]}
+            "speed": SPEED*scale*(2.5 if big else 4), "range": None if big else SPEED*scale*2,
+            "radius": flight_map(floor, big).data["radius"]}

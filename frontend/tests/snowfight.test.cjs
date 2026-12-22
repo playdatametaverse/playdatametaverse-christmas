@@ -33,16 +33,16 @@ test('점프 중 발사한 눈은 본인과 상대 화면에서 발사 높이를
 test('재고 복구와 일시정지 해제 뒤에는 새 입력만 발사한다',()=>{
   const window={matchMedia:()=>({matches:false})};
   const sent=[],control={classList:{toggle(){}},style:{setProperty(){}},querySelector:()=>({})};
-  const buttons=['z'].map(throwKey=>({...control,dataset:{throw:throwKey}}));
+  const buttons=['z','f'].map(throwKey=>({...control,dataset:{throw:throwKey}}));
   const document={getElementById:()=>({...control,querySelectorAll:()=>buttons})};
   vm.runInNewContext(fs.readFileSync(require.resolve('../dist/snowfight.js'),'utf8'),{window,document});
   const ui=window.CampusSnow.create({presence:{connected:true},blocked:()=>false,
     notify(){},send:held=>sent.push([...held])});
   const sync=inventory=>ui.sync({arena:{zone:'arena'},main:{},snow:{inventory}});
   sync(null);ui.press('z');ui.press('f');
-  sync({small:3});
+  sync({small:3,big:1});
   assert.deepEqual(sent,[]);
-  ui.press('z');sync(null);sync({small:2});
+  ui.press('z');sync(null);sync({small:2,big:1});
   ui.press('f');ui.pause();
   assert.deepEqual(sent,[['z'],[],['f'],[]]);
   assert.equal(ui.held.size,0);
@@ -50,8 +50,8 @@ test('재고 복구와 일시정지 해제 뒤에는 새 입력만 발사한다'
 
 test('결빙 중 피해 숫자를 숨기고 보호와 회복 상태를 표시한다',()=>{
   const window={matchMedia:()=>({matches:false})};
-  const button={dataset:{throw:'z'}},hud={classList:{toggle(){}},querySelectorAll:()=>[button]};
-  const nodes={snowHud:hud,snowMeter:{style:{setProperty(){}}},snowStatus:{},snowSmall:{},snowHealth:{}};
+  const button={dataset:{throw:'z'}},hud={classList:{toggle(){}},querySelectorAll:()=>[button,{dataset:{throw:'f'}}]};
+  const nodes={snowHud:hud,snowMeter:{style:{setProperty(){}}},snowStatus:{},snowSmall:{},snowBig:{},snowHealth:{}};
   const document={getElementById:id=>nodes[id]};
   vm.runInNewContext(fs.readFileSync(require.resolve('../dist/snowfight.js'),'utf8'),{window,document});
   const ui=window.CampusSnow.create({});
@@ -59,7 +59,7 @@ test('결빙 중 피해 숫자를 숨기고 보호와 회복 상태를 표시한
   const ctx=new Proxy({fillText:n=>labels.push(n),arc:()=>circles.push(1)},{get:(o,k)=>o[k]||(()=>{})});
   function draw(combat){
     labels.length=circles.length=0;
-    ui.sync({main:{combat},arena:{zone:combat.warming?'warm':'arena'},snow:{inventory:{small:3}}});
+    ui.sync({main:{combat},arena:{zone:combat.warming?'warm':'arena'},snow:{inventory:{small:3,big:1}}});
     window.CampusSnow.actor(ctx,{combat},100);
   }
   draw({frozen:true,damage:10,frozenUntil:Date.now()+2000});
@@ -75,4 +75,25 @@ test('결빙 중 피해 숫자를 숨기고 보호와 회복 상태를 표시한
   assert.ok(circles.length);
   draw({warming:true,damage:0});
   assert.equal(labels.length+circles.length,0);
+});
+
+test('F는 눈싸움장 안에서만 발사하고 승인된 잔량을 상점에 알린다',()=>{
+  const events=[],sent=[],buttons=['z','f'].map(key=>({dataset:{throw:key},classList:{toggle(){}}}));
+  const window={matchMedia:()=>({matches:false}),dispatchEvent:event=>events.push(event)};
+  const big={},node={querySelectorAll:()=>buttons,classList:{toggle(){}},style:{setProperty(){}}};
+  const document={getElementById:id=>id==='snowBig'?big:node};
+  class CustomEvent{constructor(type,{detail}){this.type=type;this.detail=detail;}}
+  vm.runInNewContext(fs.readFileSync(require.resolve('../dist/snowfight.js'),'utf8'),{window,document,CustomEvent});
+  const ui=window.CampusSnow.create({presence:{connected:true},blocked:()=>false,notify(){},send:k=>sent.push([...k])});
+  const enter=zone=>ui.sync({main:{},arena:{zone},snow:{inventory:{small:0,big:1}}});
+  enter('outside');ui.press('f');
+  enter('warm');ui.press('f');
+  assert.deepEqual(sent,[]);
+  enter('arena');ui.press('f');
+  assert.deepEqual(sent,[['f']]);
+  assert.equal(big.textContent,1);
+  ui.receive({type:'snow_approved',inventory:{small:0,big:0}});
+  assert.equal(big.textContent,0);
+  assert.equal(events[0].type,'campus:inventory');
+  assert.equal(events[0].detail.big,0);
 });

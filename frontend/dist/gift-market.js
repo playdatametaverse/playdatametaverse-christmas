@@ -78,6 +78,9 @@
     const sold=data.order?.status==='SUCCEEDED'&&state.products.find(product=>product.product_code===data.order.product_code);
     say(sold?`${sold.name} ${data.order.unit_qty}${sold.unit} 구매 완료`:data.message||'구매하지 못했어요.');
     if(sold)window.dispatchEvent(new CustomEvent('campus:wallet'));
+    if(sold?.product_code==='BIG_SNOWBALL'){
+      window.CampusApp?.presence.command('snow_inventory').catch(error=>say(error.message));
+    }
     if(!dialog.open||dialog.contains(document.activeElement))return;
     const button=cards.get(data.order?.product_code)?.button; // Disabling the pressed button dropped the focus.
     (button&&!button.disabled?button:$('marketClose')).focus({preventScroll:true});
@@ -113,7 +116,14 @@
   $('marketClose').onclick=()=>dialog.close();
   window.addEventListener('campus:freeze',event=>{if(event.detail?.blocking!==false)dialog.close();else if(!state)refresh();});
   // Other features that use notes or snowballs dispatch this after a confirmed change.
-  window.addEventListener('campus:inventory',()=>refresh());
+  window.addEventListener('campus:inventory',event=>{
+    const product=state?.products.find(item=>item.product_code==='BIG_SNOWBALL');
+    if(!product||!Number.isInteger(event?.detail?.big))return refresh();
+    // A confirmed throw already carries the balance. Ignore older market reads.
+    version++;
+    product.held=event.detail.big;
+    render();
+  });
   window.CampusMarket={
     async open(){
       if(dialog.open)return;
