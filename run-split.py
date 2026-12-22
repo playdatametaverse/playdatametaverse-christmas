@@ -3,7 +3,6 @@ import argparse
 import os
 from pathlib import Path
 import socket
-import secrets
 import subprocess
 import sys
 import time
@@ -14,12 +13,11 @@ def main():
     parser.add_argument("--frontend-port", type=int, default=14029)
     parser.add_argument("--backend-port", type=int, default=14030)
     parser.add_argument("--bind", default="0.0.0.0")
-    parser.add_argument("--hideout-port", type=int, default=int(os.environ.get("HIDEOUT_PORT", "14046")))
     parser.add_argument("--migrate", action="store_true", help="Explicitly apply reviewed database migrations")
     options = parser.parse_args()
-    ports = (options.frontend_port, options.backend_port, options.hideout_port)
-    if len(set(ports)) != 3 or any(not 1 <= port <= 65535 for port in ports):
-        parser.error("Choose different ports between 1 and 65535; the three service ports must differ")
+    ports = (options.frontend_port, options.backend_port)
+    if len(set(ports)) != 2 or any(not 1 <= port <= 65535 for port in ports):
+        parser.error("Choose different ports between 1 and 65535; the two service ports must differ")
     for port in ports:
         with socket.socket() as listener:
             try:
@@ -36,8 +34,6 @@ def main():
     env["BACKEND_URL"] = f"http://127.0.0.1:{options.backend_port}"
     # Keep HTTP/session and movement transport on the same backend.
     env["MOVEMENT_BACKEND_URL"] = env["BACKEND_URL"]
-    env["HIDEOUT_PORT"] = str(options.hideout_port)
-    env["HIDEOUT_SHARED_SECRET"] = env.get("HIDEOUT_SHARED_SECRET") or secrets.token_urlsafe(32)
     if options.migrate:
         subprocess.run([sys.executable, "manage.py", "migrate", "--noinput"],
                        cwd=root / "backend", env=env, check=True)
@@ -47,8 +43,6 @@ def main():
                    cwd=root / "backend", env=env, check=True)
     processes = []
     try:
-        processes.append(subprocess.Popen(["node", "lan-server.cjs"],
-            cwd=root / "frontend/minigames/hideout", env=env))
         processes.append(subprocess.Popen([sys.executable, "run-campus.py", "--port",
             str(options.backend_port), "--bind", "127.0.0.1", "--noreload"],
             cwd=root / "backend", env=env))
@@ -56,7 +50,6 @@ def main():
             f"{options.bind}:{options.frontend_port}", "--noreload"],
             cwd=root / "frontend", env=env))
         print(f"Campus: http://127.0.0.1:{options.frontend_port}/", flush=True)
-        print(f"Hideout: http://127.0.0.1:{options.hideout_port}/ - Ctrl+C stops all three services.", flush=True)
         while all(process.poll() is None for process in processes):
             time.sleep(.2)
         return next((process.returncode for process in processes if process.returncode), 0)

@@ -41,7 +41,7 @@
   const caption=document.createElement('span');caption.textContent='점심추천 돌림판';wheel.append(caption);
   wheel.addEventListener('click',()=>window.dispatchEvent(new CustomEvent('campus:open-service',{detail:'lunch'})));
   const guideObject=window.CampusWorlds.campus.objects.find(item=>item.id==='campus-guide-kkuwang');
-  const wheelObject=window.CampusWorlds.rooftop.objects.find(item=>item.id==='roof-lunch-wheel');
+  const wheelObject=window.CampusWorlds.rooftop?.objects.find(item=>item.id==='roof-lunch-wheel');
   const sites=[];
   if(guideObject)sites.push({button:guide,floor:'campus',x:guideObject.x+guideObject.w/2,y:guideObject.y+guideObject.h/2});
   else guide.remove();

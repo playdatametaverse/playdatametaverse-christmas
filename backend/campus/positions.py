@@ -7,7 +7,7 @@ from django.utils import timezone
 from accounts.models import Profile
 
 
-FLOOR_BOUNDS = {"campus": (2448, 1230), "rooftop": (2448, 1800)}
+FLOOR_BOUNDS = {"campus": (2448, 1230)}
 DIRECTIONS = {"up", "down", "left", "right"}
 # Just inside the 18F external entrance (dist/map-data.js, scaled by 1.5).
 DEFAULT_POSITION = {"floor": "campus", "x": 1998.75, "y": 910.5, "dir": "up"}
@@ -34,6 +34,8 @@ def safe_position(data):
     position = validate_position(data)
     if position is None:
         return None
+    if 2053 <= position["x"] <= 2210 and position["y"] >= 946:
+        return DEFAULT_POSITION.copy()
     # Exiting should resume inside, without immediately prompting logout again.
     if (position["floor"] == "campus" and 1953 <= position["x"] <= 2044.5
             and 946.5 <= position["y"] <= 1060.5):

@@ -757,7 +757,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
         if result is None:
             raise ControlError("로그인 상태를 확인한 뒤 다시 시도해 주세요.")
         return {"type":"manager_greeting", "managerName":obj["name"],
-                "dialogue":"메리 크리스마스! 옥상의 썰매 대포에서 숨바꼭질을 즐겨 보세요.", **result}
+                "dialogue":"메리 크리스마스! 18층 시그니처 홀에서 소원 트리를 찾아보세요.", **result}
 
 
 
