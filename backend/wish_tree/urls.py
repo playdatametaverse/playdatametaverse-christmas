@@ -71,7 +71,7 @@ def notes(tree, request, data):
         return JsonResponse(result, status=201)
     page = request.GET.get("page_no")
     return JsonResponse(tree.page(request.GET.get("topic_code"),
-                                  None if page is None else number(page, 2147483647, "INVALID_PAGE")))
+                                  None if page is None else number(page, 32767, "INVALID_PAGE")))
 
 
 @endpoint()

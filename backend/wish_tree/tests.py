@@ -4,16 +4,91 @@ from dataclasses import replace
 from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
+from django.apps import apps
+from django.contrib.auth import get_user_model
+from django.db import IntegrityError, connection, transaction
 from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.utils.timezone import now
 
+from eventing.models import MapFloor, MapZone
+
 from . import urls
 from .domain import Problem, signature, text
-from .models import Note, Receipt, Report
+from .models import EventDefinition, Note, Receipt, Report, WishTree
 from .ports import Context, RewardDelayed
+from .schema_v1 import create_tables
 from .services import Tree
+
+
+class TreeTestCase(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # 외부 DBA 스키마가 없는 Django 테스트 DB에만 최소 대역을 만든다.
+        tables = set(connection.introspection.table_names())
+        if "event_definition" not in tables:
+            with connection.schema_editor() as editor:
+                editor.create_model(EventDefinition)
+        if "event_wish_tree" not in tables:
+            with connection.schema_editor() as editor:
+                create_tables(apps, editor)
+        if "event_pending_result" not in tables:
+            with connection.schema_editor() as editor:
+                editor.create_model(Receipt)
+        super().setUpClass()
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.event = uuid5(NAMESPACE_URL, "test:wish-tree")
+        EventDefinition.objects.create(pk=cls.event)
+        floor, _ = MapFloor.objects.get_or_create(code="campus", defaults={"name": "18층"})
+        zone, _ = MapZone.objects.get_or_create(floor=floor, code="class3-4",
+                                                defaults={"zone_type": "CLASSROOM", "name": "시그니처 홀"})
+        code = "christmas-signature-tree"
+        cls.tree = uuid5(cls.event, code)
+        WishTree.objects.create(pk=cls.tree, event_id=cls.event, zone=zone, tree_code=code, tree_name="소원트리")
+
+    def new_user(self):
+        return get_user_model().objects.create(username=uuid4().hex).pk
+
+
+class SchemaTests(TreeTestCase):
+    def test_existing_schema_is_reused_without_ddl(self):
+        editor = Mock(connection=connection)
+        create_tables(apps, editor)
+        editor.create_model.assert_not_called()
+        self.assertTrue(WishTree.objects.filter(pk=self.tree).exists())
+
+    def test_no_ddl_when_shared_season_table_is_missing(self):
+        editor = Mock()
+        editor.connection.introspection.table_names.return_value = []
+        with self.assertWarnsRegex(UserWarning, "event_definition"):
+            create_tables(apps, editor)
+        editor.create_model.assert_not_called()
+
+    def test_tree_owns_only_the_five_db05_tables(self):
+        expected = {"event_wish_tree", "event_wish_note", "event_wish_heart", "event_wish_report",
+                    "event_wish_note_action"}
+        managed = {model._meta.db_table for model in apps.get_app_config("wish_tree").get_models()
+                   if model._meta.managed}
+        self.assertEqual(managed, expected)
+        self.assertTrue(expected.issubset(connection.introspection.table_names()))
+
+    def test_database_rejects_invalid_note_and_duplicate_public_slot(self):
+        fields = dict(tree_id=self.tree, author_id=self.new_user(), received_at=now(),
+                      topic_code="WISH", page_no=1, slot_no=1, body="소원")
+        for change in (dict(body="   "), dict(body="a"*1001), dict(nickname="a"*201),
+                       dict(topic_code="OTHER"), dict(page_no=0), dict(slot_no=0), dict(visibility="UNKNOWN")):
+            with self.subTest(change=change), self.assertRaises(IntegrityError), transaction.atomic():
+                Note.objects.create(**(fields | change), request_uuid=uuid4())
+        original = Note.objects.create(**fields, request_uuid=uuid4())
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Note.objects.create(**fields, request_uuid=uuid4())
+        Note.objects.filter(pk=original.pk).update(visibility="HIDDEN")
+        Note.objects.create(**fields, request_uuid=uuid4())
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Note.objects.create(**(fields | {"slot_no": 2}), request_uuid=original.request_uuid)
 
 
 class CharacterLimitTests(SimpleTestCase):
@@ -47,17 +122,16 @@ class CharacterLimitTests(SimpleTestCase):
                 text(value, "body", 1, 1000)
 
 
-class ModerationTests(TestCase):
+class ModerationTests(TreeTestCase):
     def setUp(self):
-        self.user = uuid4()
-        self.tree = uuid4()
+        self.user = self.new_user()
         self.note = Note.objects.create(
-            tree=self.tree, author=self.user, request_uuid=uuid4(),
+            tree_id=self.tree, author_id=self.user, received_at=now(), request_uuid=uuid4(),
             topic_code="WISH", page_no=1, slot_no=1,
             body="따뜻한 겨울 보내세요.", nickname="눈꽃",
         )
         self.author = self.service(self.user)
-        self.ops = self.service(uuid4(), operator=True)
+        self.ops = self.service(self.new_user(), operator=True)
 
     def service(self, user, *, operator=False, can_read=True):
         received = now()
@@ -141,7 +215,7 @@ class ModerationTests(TestCase):
         uid = self.note.pk
         self.author.heart(uid, True, 1)
         self.author.heart(uid, False, 2)
-        other = self.service(uuid4())
+        other = self.service(self.new_user())
         other.heart(uid, True, 1)
         state = self.author.heart(uid, True, 1)
         self.assertEqual(state, {"is_on": False, "action_seq": 2, "heart_count": 1})
@@ -162,7 +236,7 @@ class ModerationTests(TestCase):
     def test_report_does_not_reveal_identity_or_auto_hide(self):
         uid = self.note.pk
         for _ in range(3):
-            self.service(uuid4()).report(uid, "검토 부탁드립니다")
+            self.service(self.new_user()).report(uid, "검토 부탁드립니다")
         review = self.ops.review(uid)
         self.assertEqual(review["visibility"], "PUBLIC")
         self.assertEqual(set(review), {"note_uuid", "visibility", "version", "history", "reports"})
@@ -180,7 +254,7 @@ class ModerationTests(TestCase):
         self.assertEqual((metrics["registrations"], metrics["public"]), (1, 0))
 
     def test_operator_role_alone_does_not_grant_participant_read_access(self):
-        ops = self.service(uuid4(), operator=True, can_read=False)
+        ops = self.service(self.new_user(), operator=True, can_read=False)
         with self.assertRaisesRegex(Problem, "FIRST_NOTE_REQUIRED"):
             ops.detail(self.note.pk)
         self.assertNotIn("body", ops.review(self.note.pk))
@@ -199,7 +273,7 @@ class ModerationTests(TestCase):
     def test_occupied_slot_does_not_overwrite_or_republish(self):
         self.ops.change(self.note.pk, "HIDE", "0")
         replacement = Note.objects.create(
-            tree=self.tree, author=uuid4(), request_uuid=uuid4(), topic_code="WISH",
+            tree_id=self.tree, author_id=self.new_user(), received_at=now(), request_uuid=uuid4(), topic_code="WISH",
             page_no=1, slot_no=1, body="새 쪽지",
         )
         with self.assertRaisesRegex(Problem, "SLOT_OCCUPIED"):
@@ -210,22 +284,29 @@ class ModerationTests(TestCase):
         self.assertEqual(self.author.page("WISH", 1)["items"][0]["note_uuid"], replacement.pk)
 
 
-class RegistrationTests(TestCase):
+class RegistrationTests(TreeTestCase):
     def setUp(self):
         received = now()
-        self.ctx = Context(uuid4(), uuid4(), True, False, received - timedelta(hours=1),
+        self.ctx = Context(self.new_user(), self.tree, True, False, received - timedelta(hours=1),
                            received + timedelta(hours=1))
         self.gateway = Mock()
         self.gateway.wallet.return_value = dict(note_count=1, shard_balance=0, snowball_count=0,
                                                 snowball_reserve=0, updated_at=received)
         self.gateway.participant.return_value = (False, "NOTE_BOUGHT")
         self.gateway.reward_status.return_value = "DONE"
+        self.gateway.complete_first_note.side_effect = self.record_first
         self.service = Tree(self.ctx, self.gateway, received)
         self.entry = dict(request_uuid=str(uuid4()), body="첫 소원", page_no=1, topic_code="WISH")
+
+    def record_first(self, ctx, note_id):
+        self.gateway.first_note_id.return_value = note_id
 
     def test_first_topic_only_and_no_read_until_first_registration(self):
         rejected = self.service.register(dict(self.entry, topic_code="CHEER"))
         self.assertEqual(rejected["result_code"], "FIRST_TOPIC_ONLY")
+        receipt = Receipt.objects.get(request_kind="NOTE_REGISTER", user_uuid=self.ctx.user)
+        self.assertEqual((receipt.status, receipt.result_code, receipt.note_id), ("DONE", "FIRST_TOPIC_ONLY", None))
+        self.assertIsNotNone(receipt.resolved_at)
         self.assertFalse(Note.objects.exists())
         self.gateway.consume_note.assert_not_called()
         self.gateway.complete_first_note.assert_not_called()
@@ -250,7 +331,7 @@ class RegistrationTests(TestCase):
 
     def test_full_page_does_not_consume_or_auto_advance(self):
         Note.objects.bulk_create([
-            Note(tree=self.ctx.tree, author=uuid4(), request_uuid=uuid4(), topic_code="WISH",
+            Note(tree_id=self.ctx.tree, author_id=self.ctx.user, received_at=now(), request_uuid=uuid4(), topic_code="WISH",
                  body="기존 소원", page_no=1, slot_no=slot) for slot in range(1, 31)
         ])
         self.assertEqual(self.service.register(self.entry)["result_code"], "PAGE_FULL")
@@ -263,6 +344,18 @@ class RegistrationTests(TestCase):
         self.assertEqual(second["slot_no"], 1)
         self.assertEqual(self.service.page("WISH", None)["page_no"], 2)
         self.gateway.consume_note.assert_called_once()
+
+    def test_tree_capacity_and_separate_request_kinds(self):
+        WishTree.objects.filter(pk=self.tree).update(page_capacity=1)
+        Receipt.objects.create(event_uuid=self.event, user_uuid=self.ctx.user,
+                               request_uuid=self.entry["request_uuid"], request_kind="PURCHASE",
+                               wait_started_at=now(), resolved_at=now(), status="DONE")
+        result = self.service.register(self.entry)
+        self.assertTrue(result["first_registration"])
+        self.assertEqual(self.service.page("WISH", 1)["page_capacity"], 1)
+        retry = self.service.register(dict(self.entry, request_uuid=str(uuid4())))
+        self.assertEqual(retry["result_code"], "PAGE_FULL")
+        self.assertEqual(Receipt.objects.filter(request_kind="PURCHASE").count(), 1)
 
     def test_rejected_request_does_not_become_a_sale_after_purchase(self):
         self.gateway.wallet.return_value["note_count"] = 0
@@ -301,12 +394,11 @@ class RegistrationTests(TestCase):
         self.gateway.queue_reward.assert_called_once()
 
 
-class ParticipationTests(TestCase):
+class ParticipationTests(TreeTestCase):
     def setUp(self):
         self.start = now()
         self.end = self.start + timedelta(hours=1)
-        self.tree = uuid4()
-        self.student, self.manager, self.instructor, self.test = (uuid4() for _ in range(4))
+        self.student, self.manager, self.instructor, self.test = (self.new_user() for _ in range(4))
         self.ctx = Context(uuid4(), self.tree, True, True, self.start, self.end)
         self.service = Tree(self.ctx, Mock(), self.start)
         self.args = dict(phase="MAIN", windows=[(self.start, self.end)], student_total=4,
@@ -315,12 +407,13 @@ class ParticipationTests(TestCase):
                          test_accounts={self.test}, excluded_notes=set())
 
     def record(self, user, slot, received, visibility="PUBLIC", *, confirmed=True):
-        note = Note.objects.create(tree=self.tree, author=user, request_uuid=uuid4(),
+        note = Note.objects.create(tree_id=self.tree, author_id=user, received_at=received, request_uuid=uuid4(),
                                    topic_code="WISH", page_no=1, slot_no=slot, body="소원",
                                    visibility=visibility)
         if confirmed:
-            Receipt.objects.create(tree=self.tree, user=user, request_uuid=note.request_uuid,
-                                   received_at=received, fingerprint="test", note=note, code="REGISTERED")
+            Receipt.objects.create(event_uuid=self.event, user_uuid=user, request_uuid=note.request_uuid,
+                                   request_kind="NOTE_REGISTER", wait_started_at=received, resolved_at=received,
+                                   request_hash="test", note=note, result_code="REGISTERED", status="DONE")
         return note
 
     def test_counts_confirmed_notes_by_role_without_disclosing_authors(self):
@@ -332,6 +425,9 @@ class ParticipationTests(TestCase):
         self.record(self.student, 6, self.start, confirmed=False)
         self.args["excluded_notes"].add(self.record(self.student, 7, self.start).pk)
         self.record(self.student, 8, self.end)
+        Note.objects.filter(pk=self.record(self.student, 9, self.start).pk).update(is_sample=True)
+        Note.objects.filter(pk=self.record(self.student, 10, self.start).pk).update(legacy_note_ref="previous")
+        Note.objects.filter(pk=self.record(self.student, 11, self.start).pk).update(abnormal_confirmed_at=now())
         rows = self.service.participation(**self.args)
         self.assertEqual(rows["STUDENT"], dict(registrations=2, authors=1, repeat_authors=1,
                                                average=2, public=1, rate_pct=25.0))

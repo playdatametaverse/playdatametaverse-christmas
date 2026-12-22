@@ -77,7 +77,13 @@
       return Math.hypot(Math.max(t.x-player.x,0,player.x-t.x-t.w),
                         Math.max(t.y-player.y,0,player.y-t.y-t.h)) <= 50 ? t : null;
     },
-    wallet(detail) { window.dispatchEvent(new CustomEvent('wish-tree:wallet', {detail})); },
+    wallet(detail, rewardStatus) {
+      window.dispatchEvent(new CustomEvent('wish-tree:wallet', {detail}));
+      // 지급이 확정되면 공통 지갑에서 최신 잔액과 내역을 다시 조회한다.
+      if (rewardStatus === 'DONE') {
+        window.dispatchEvent(new CustomEvent('campus:wallet', {detail: {balance: detail.shard_balance}}));
+      }
+    },
     completed(detail) { window.dispatchEvent(new CustomEvent("wish-tree:completed", {detail})); }
   };
   window.addEventListener('wish-tree:session-end', clear);

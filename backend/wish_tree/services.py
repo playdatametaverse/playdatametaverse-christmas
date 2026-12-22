@@ -4,11 +4,13 @@ from uuid import UUID
 
 from django.core import signing
 from django.db import IntegrityError, transaction
-from django.db.models import Count, F, Max, Q
+from django.db.models import Count, F, Max, Q, Value
+from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+from django.utils.functional import cached_property
 
-from .domain import CAPACITY, TOPICS, TRANSITIONS, Problem, register_input, require, topic_code
-from .models import Heart, Note, Receipt, Report
+from .domain import TOPICS, TRANSITIONS, Problem, register_input, require, topic_code
+from .models import Heart, Note, Receipt, Report, WishTree
 from .ports import Context, EventGateway, RewardDelayed
 
 
@@ -17,7 +19,17 @@ class Tree:
         self.ctx, self.gateway, self.received = ctx, gateway, received
         self.notes = Note.objects.filter(tree=ctx.tree)
         self.public = self.notes.filter(visibility="PUBLIC")
-        self.receipts = Receipt.objects.filter(tree=ctx.tree, user=ctx.user)
+
+    @cached_property
+    def tree(self):
+        tree = WishTree.objects.filter(pk=self.ctx.tree).first()
+        require(tree, "TEMPORARY_FAILURE")
+        return tree
+
+    @property
+    def receipts(self):
+        return Receipt.objects.filter(event_uuid=self.tree.event_id, user_uuid=self.ctx.user,
+                                      request_kind="NOTE_REGISTER")
 
     def state(self):
         first, step = self.gateway.participant(self.ctx)
@@ -31,16 +43,16 @@ class Tree:
         totals = dict(self.public.values_list("topic_code").annotate(total=Count("pk")))
         topics = [dict(topic_code=k, label=label, title=title, public_count=totals.get(k, 0),
                        enabled=state["can_read"] or k == "WISH") for k, (label, title) in TOPICS.items()]
-        return dict(**state, topics=topics, tree_code="christmas-signature-tree",
+        return dict(**state, topics=topics, tree_code=self.tree.tree_code,
                     server_time=self.received, closes_at=self.ctx.closes_at)
 
     def positions(self, topic, page):
         qs = self.public.filter(topic_code=topic)
         latest = qs.aggregate(high=Max("page_no"))["high"] or 1
-        full = qs.filter(page_no=latest).count() == CAPACITY
+        full = qs.filter(page_no=latest).count() == self.tree.page_capacity
         number = latest if page is None else page
-        require(1 <= number <= latest + int(full), "INVALID_PAGE")
-        return qs.filter(page_no=number), number, latest, number < latest or (number == latest and full)
+        require(1 <= number <= min(32767, latest + int(full)), "INVALID_PAGE")
+        return qs.filter(page_no=number), number, latest, number < latest or (number == latest and full and latest < 32767)
 
     def page(self, topic, page):
         topic_code(topic)
@@ -49,15 +61,19 @@ class Tree:
         items = qs.values("note_uuid", "slot_no").annotate(
             heart_count=Count("hearts", filter=Q(hearts__is_on=True))).order_by("slot_no")
         return dict(topic_code=topic, page_no=number, latest_page=latest,
-                    page_capacity=CAPACITY, has_next=more, items=list(items))
+                    page_capacity=self.tree.page_capacity, has_next=more, items=list(items))
 
     def result(self, rid):
         row = self.receipts.select_related("note").filter(request_uuid=rid).first()
         require(row, "REQUEST_NOT_FOUND")
-        reward = self.gateway.reward_status(self.ctx, row.note_id) if row.rewarded else "NONE"
+        require(row.status == "DONE" and row.result_code, "TEMPORARY_FAILURE")
+        require(not row.note_id or (row.note.tree_id == self.ctx.tree and row.note.author_id == self.ctx.user
+                                    and row.note.request_uuid == rid), "REQUEST_MISMATCH")
+        first = self.gateway.first_note_id(self.ctx) == row.note_id if row.note_id else None
+        reward = self.gateway.reward_status(self.ctx, row.note_id) if first else "NONE"
         return dict(**self.state(), request_uuid=rid, status="DONE" if row.note_id else "FAILED",
-                    result_code=row.code, note_uuid=row.note_id, slot_no=row.note.slot_no if row.note_id else None,
-                    first_registration=row.first, reward_status=reward)
+                    result_code=row.result_code, note_uuid=row.note_id, slot_no=row.note.slot_no if row.note_id else None,
+                    first_registration=first, reward_status=reward)
 
     @transaction.atomic
     def register(self, data):
@@ -66,21 +82,24 @@ class Tree:
         wallet = self.gateway.wallet(self.ctx, lock=True)
         row = self.receipts.filter(request_uuid=rid).first()
         if row:
-            require(row.fingerprint == digest, "REQUEST_MISMATCH")
+            require(row.request_hash == digest, "REQUEST_MISMATCH")
         else:
-            row = Receipt(tree=self.ctx.tree, user=self.ctx.user, request_uuid=rid,
-                          fingerprint=digest, received_at=self.received)
+            row = Receipt(event_uuid=self.tree.event_id, user_uuid=self.ctx.user, request_uuid=rid,
+                          request_kind="NOTE_REGISTER", request_hash=digest, wait_started_at=self.received)
             try:
                 with transaction.atomic():
-                    note, first, rewarded = self.place(entry, rid, wallet)
+                    note = self.place(entry, rid, wallet)
             except Problem as exc:
                 if exc.code not in {"WINDOW_CLOSED", "NO_PAPER", "FIRST_TOPIC_ONLY", "PAGE_FULL",
                                      "TUTORIAL_STEP_INVALID", "INVALID_PAGE"}:
                     raise
-                row.code = exc.code
+                row.result_code = exc.code
             else:
-                row.code, row.note, row.first, row.rewarded = "REGISTERED", note, first, rewarded
-            row.save()
+                row.result_code, row.note = "REGISTERED", note
+            # DB-05 §3.8 거절도 처리 완료된 요청이다. API는 기존 FAILED 응답을 유지한다.
+            row.status = "DONE"
+            row.resolved_at = timezone.now()
+            row.save(force_insert=True)
         return self.result(rid)
 
     def require_open(self):
@@ -94,13 +113,14 @@ class Tree:
         require(wallet["note_count"] > 0, "NO_PAPER")
         require(step == "COMPLETED" or (not read and step == "NOTE_BOUGHT"), "TUTORIAL_STEP_INVALID")
         qs, *_ = self.positions(entry["topic_code"], entry["page_no"])
-        for _ in range(CAPACITY + 1):
+        for _ in range(self.tree.page_capacity + 1):
             used = set(qs.values_list("slot_no", flat=True))
-            require(len(used) < CAPACITY, "PAGE_FULL")
-            slot = next(i for i in range(1, CAPACITY + 1) if i not in used)
+            require(len(used) < self.tree.page_capacity, "PAGE_FULL")
+            slot = next(i for i in range(1, self.tree.page_capacity + 1) if i not in used)
             try:
                 with transaction.atomic():
-                    note = Note.objects.create(tree=ctx.tree, author=ctx.user, request_uuid=rid,
+                    note = Note.objects.create(tree_id=ctx.tree, author_id=ctx.user, request_uuid=rid,
+                                               received_at=self.received,
                                                slot_no=slot, **entry)
                 break
             except IntegrityError:
@@ -111,14 +131,13 @@ class Tree:
         event.consume_note(ctx, note.pk, rid)
         if not read:
             event.complete_first_note(ctx, note.pk)
-        rewarded = not read and step == "NOTE_BOUGHT"
-        if rewarded:
+        if not read and step == "NOTE_BOUGHT":
             try:
                 with transaction.atomic():
                     event.grant_reward(ctx, note.pk)
             except RewardDelayed:
                 event.queue_reward(ctx, note.pk)
-        return note, not read, rewarded
+        return note
 
     def find(self, uid, *, lock=False):
         require(self.gateway.participant(self.ctx)[0], "FIRST_NOTE_REQUIRED")
@@ -128,24 +147,24 @@ class Tree:
         return note
 
     def hearts(self, note):
-        mine = note.hearts.filter(user=self.ctx.user).first()
+        mine = note.hearts.filter(user_id=self.ctx.user).first()
         return dict(is_on=mine.is_on if mine else False, action_seq=mine.action_seq if mine else 0,
                     heart_count=note.hearts.filter(is_on=True).count())
 
     def detail(self, uid):
         note = self.find(uid)
         return dict(note_uuid=uid, body=note.body, nickname=note.nickname,
-                    is_mine=note.author == self.ctx.user,
-                    reported_by_me=note.reports.filter(user=self.ctx.user).exists(), **self.hearts(note))
+                    is_mine=note.author_id == self.ctx.user,
+                    reported_by_me=note.reports.filter(user_id=self.ctx.user).exists(), **self.hearts(note))
 
     @transaction.atomic
     def heart(self, uid, is_on, action_seq):
         self.require_open()
         require(type(is_on) is bool and type(action_seq) is int and 0 < action_seq <= 9007199254740991)
         note = self.find(uid, lock=True)
-        current = note.hearts.filter(user=self.ctx.user).first()
+        current = note.hearts.filter(user_id=self.ctx.user).first()
         if not current or action_seq > current.action_seq:
-            Heart.objects.update_or_create(note=note, user=self.ctx.user,
+            Heart.objects.update_or_create(note=note, user_id=self.ctx.user,
                                            defaults=dict(is_on=is_on, action_seq=action_seq))
         return self.hearts(note)
 
@@ -153,7 +172,7 @@ class Tree:
     def report(self, uid, reason):
         self.require_open()
         note = self.find(uid, lock=True)
-        Report.objects.get_or_create(note=note, user=self.ctx.user, defaults=dict(reason_text=reason))
+        Report.objects.get_or_create(note=note, user_id=self.ctx.user, defaults=dict(reason_text=reason))
         return {"reported_by_me": True}
 
     def cases(self, cursor, limit):
@@ -178,7 +197,7 @@ class Tree:
     def _moderation_note(self, uid):
         require(self.ctx.operator, "OPERATOR_REQUIRED")
         # 일반 검토·처리에서는 작성자, 닉네임, 본문을 DB에서 읽지 않는다.
-        note = self.notes.select_for_update().only("note_uuid", "visibility").filter(pk=uid).first()
+        note = self.notes.select_for_update().only("note_uuid", "visibility", "slot_no").filter(pk=uid).first()
         require(note, "NOTE_NOT_FOUND")
         return note
 
@@ -193,8 +212,8 @@ class Tree:
     @transaction.atomic
     def review(self, uid):
         note = self._moderation_note(uid)
-        history = list(note.history.order_by("pk").values(
-            "actor_type", "action", "from_visibility", "to_visibility", "acted_at"))
+        history = list(note.history.order_by("acted_at", "pk").values(
+            "action", "from_visibility", "to_visibility", "acted_at", actor_type=Value("OPERATOR")))
         reports = list(note.reports.order_by("created_at").values("report_uuid", "reason_text", "created_at"))
         result = dict(note_uuid=uid, visibility=note.visibility, version=str(len(history)),
                       reports=reports, history=history)
@@ -211,15 +230,18 @@ class Tree:
         before = note.visibility
         target = TRANSITIONS.get((before, action))
         require(target, "INVALID_TRANSITION")
+        if target == "PUBLIC":
+            require(note.slot_no <= self.tree.page_capacity, "SLOT_OCCUPIED")
         note.visibility = target
+        note.visibility_changed_at = timezone.now()
         try:
             with transaction.atomic():
-                note.save(update_fields=["visibility"])
+                note.save(update_fields=["visibility", "visibility_changed_at"])
         except IntegrityError:
             if target == "PUBLIC":
                 raise Problem("SLOT_OCCUPIED") from None
             raise
-        note.history.create(actor=self.ctx.user, actor_type="OPERATOR",
+        note.history.create(actor_id=self.ctx.user,
                             from_visibility=before, to_visibility=target, action=action)
         return dict(visibility=target, version=str(note.history.count()))
 
@@ -252,11 +274,13 @@ class Tree:
         during = Q()
         for start, end in windows:
             require(start < end)
-            during |= Q(receipt__received_at__gte=start, receipt__received_at__lt=end)
+            during |= Q(received_at__gte=start, received_at__lt=end)
         require(bool(during))
         confirmed = self.notes.filter(
-            during, receipt__tree=self.ctx.tree, receipt__code="REGISTERED",
-            receipt__user=F("author"), receipt__request_uuid=F("request_uuid"),
+            during, is_sample=False, abnormal_confirmed_at__isnull=True, legacy_note_ref__isnull=True,
+            receipts__event_uuid=self.tree.event_id, receipts__request_kind="NOTE_REGISTER",
+            receipts__status="DONE", receipts__result_code="REGISTERED",
+            receipts__user_uuid=F("author_id"), receipts__request_uuid=F("request_uuid"),
         ).exclude(author__in=test_accounts).exclude(pk__in=excluded_notes)
         result = {}
         for role in ("STUDENT", "MANAGER", "INSTRUCTOR"):

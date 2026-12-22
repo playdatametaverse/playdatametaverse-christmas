@@ -116,6 +116,6 @@ def register_input(data):
         raise Problem() from None
     require(rid.version == 4 and str(rid) == str(data["request_uuid"]).lower())
     number = data["page_no"]
-    require(type(number) is int and 1 <= number <= 2147483647, "INVALID_PAGE")
+    require(type(number) is int and 1 <= number <= 32767, "INVALID_PAGE")
     return rid, dict(topic_code=topic_code(data["topic_code"]), page_no=number,
                      body=text(data["body"], "body", 50, 1000), nickname=signature(data.get("nickname")))
