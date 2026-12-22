@@ -1,6 +1,6 @@
 """Server-controlled rewards for both multiple-choice and fill-blank answers."""
 from django.conf import settings
-POINTS_BY_DIFFICULTY = {'beginner': 20, 'intermediate': 50, 'advanced': 80}
+POINTS_BY_DIFFICULTY = {'beginner': 10, 'intermediate': 20, 'advanced': 30}
 def points_for(difficulty):
     policy = getattr(settings, 'LEARNING_POINTS_BY_DIFFICULTY', POINTS_BY_DIFFICULTY)
     amount = policy[difficulty]

@@ -1,6 +1,7 @@
 import random
 import uuid
 from functools import wraps
+from . import daily
 from .grading import answers_match
 from .point_policy import eligibility
 from django.core.exceptions import ValidationError
@@ -98,13 +99,24 @@ def learning_write_transaction(view):
 def start_learning_session(user, question_type, difficulty, subject=Subject.PYTHON):
     if subject not in Subject.values or question_type not in QuestionType.values or difficulty not in Difficulty.values:
         raise LearningError('유효한 문제 유형과 난이도를 선택하세요.')
-    # Seed/import validate question content before play.
-    pool = list(Question.objects.filter(is_active=True, subject=subject, question_type=question_type, difficulty=difficulty))
-    if not pool:
-        raise LearningError('해당 유형과 난이도의 활성 문제가 없습니다.', 'empty_question_pool', 409)
-    if len(pool) < 10:
-        raise LearningError('활성 문제가 10개 이상 필요합니다.', 'insufficient_question_pool', 409)
-    selected = random.sample(pool, 10)
+    get_user_model().objects.select_for_update().get(pk=user.pk)
+    now = timezone.now()
+    if now >= daily.deadline(now):
+        raise LearningError('학습 운영이 마감됐어요.', 'learning_closed', 409)
+    sessions = daily.lessons(user, subject, now).filter(question_type=question_type, difficulty=difficulty)
+    active = sessions.filter(completed_at=None).order_by('-pk').first()
+    if active:
+        return active
+    correct, failed = daily.history(sessions)
+    pool = Question.objects.filter(is_active=True, subject=subject, question_type=question_type, difficulty=difficulty)
+    fresh, retry = [], []
+    for question in pool:
+        if question.pk not in correct:
+            (retry if question.pk in failed else fresh).append(question)
+    selected = random.sample(fresh, min(10, len(fresh)))
+    selected += random.sample(retry, min(10 - len(selected), len(retry)))
+    if not selected:
+        raise LearningError('오늘 이 난이도에서 풀 수 있는 문제가 없어요.', 'exhausted', 409)
     session = LearningSession.objects.create(user=user, subject=subject, question_type=question_type, difficulty=difficulty, total_questions=len(selected))
     for order, question in enumerate(selected, 1):
         # save/full_clean also verifies type/difficulty relationships.
@@ -185,7 +197,8 @@ def score_session(session):
 
 
 @learning_write_transaction
-def submit_answer(user, session_id, order, answer, submission_request_uuid=None, *, choice_uuid=None, platform_session_uuid=None):
+def submit_answer(user, session_id, order, answer, submission_request_uuid=None, *, choice_uuid=None, platform_session_uuid=None, received_at=None):
+    received_at = received_at or timezone.now()
     if not isinstance(answer, str) or not answer.strip() or len(answer) > 10000:
         raise LearningError('답안은 1~10000자의 비어 있지 않은 문자열이어야 합니다.')
     # Lesson locks alone are insufficient: a user can submit to two lessons at
@@ -204,6 +217,8 @@ def submit_answer(user, session_id, order, answer, submission_request_uuid=None,
                 or (selected_uuid is not None and (previous.selected_choice is None or previous.selected_choice.choice_uuid != selected_uuid))):
             raise LearningError('요청 UUID가 다른 제출에 사용되었습니다.', 'submission_uuid_conflict', 409)
         return previous
+    if received_at >= daily.deadline(session.started_at):
+        raise LearningError('오늘의 학습 시간이 끝났어요. 다시 입장해 주세요.', 'learning_closed', 409)
     if session.completed_at:
         raise LearningError('완료된 세션에는 제출할 수 없습니다.', 'session_completed', 409)
     item = session_question(session, order)
