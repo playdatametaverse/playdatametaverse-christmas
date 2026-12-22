@@ -379,6 +379,12 @@
   <script src="messages.js"></script>
   <script src="campus-world-actions.js"></script>
   <script src="arcade.js"></script>
+  {% if view_config.tutorial %}
+  <link rel="stylesheet" href="tutorial.css">
+  {% if view_config.tutorial.gameCss %}<link rel="stylesheet" href="{{ view_config.tutorial.gameCss }}">{% endif %}
+  <script src="{{ view_config.tutorial.gameScript }}"></script>
+  <script src="tutorial.js"></script>
+  {% endif %}
   <script src="campus.js?v=20261108-christmas-entry-v1-arcade-status1"></script>
   <script src="campus-snb.js?v=20261104-snb-click-v1"></script>
   <script src="notice-notifications.js?v=20261105-notices-v1" defer></script>

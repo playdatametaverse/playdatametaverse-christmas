@@ -6,7 +6,14 @@
   const accountConfig=JSON.parse($('campusPresenceConfig')?.textContent||'{}');
   const avatar=window.CampusAvatars.resolve(accountConfig.avatar);
   // The existing server flag grants the administrator's wider camera controls.
-  const isAdmin=JSON.parse($('campusViewConfig')?.textContent||'{}').canZoom===true;
+  const viewConfig=JSON.parse($('campusViewConfig')?.textContent||'{}');
+  const tutorialConfig=viewConfig.tutorial;
+  if(tutorialConfig && (!window.CampusTutorialGame01?.mount || !window.CampusTutorialGame01?.prepare)) {
+    window.CampusEntry?.fail(new Error('튜토리얼 01번 게임 연결 파일을 확인해 주세요.'));
+    return;
+  }
+  const isAdmin=viewConfig.canZoom===true;
+  let tutorial=null;
   const MIN_ZOOM=isAdmin ? .35 : DEFAULT_ZOOM,MAX_ZOOM=isAdmin ? 3.6 : DEFAULT_ZOOM;
   function validPosition(position){
     const bounds=position&&typeof position.floor==='string'&&Object.hasOwn(worlds,position.floor)&&worlds[position.floor];
@@ -25,7 +32,7 @@
   let menuRequest=null,menuVersion=0;
   let directMessages=null;
   let managerGreetingPending=false;
-  const isDialogOpen=(includeClassroom=true,includeTyping=true)=>window.CampusArcade.blocking||window.CampusEntry?.blocking||window.CampusFreeze?.blocking||window.CampusNotices?.blocking||logoutPending||managerGreetingPending||directMessages?.blocking||(includeClassroom&&classroom.blocking)||window.CampusLearning?.blocking||window.CampusGuide?.blocking||window.CampusSession?.ending||floorTransition.blocking||$('lunchDialog').open||dialog.open||boardDialog.open||exitDialog.open||transferDialog.open||$('settingsDialog').open||(includeTyping&&social.isTyping)||boothUI.blocking;
+  const isDialogOpen=(includeClassroom=true,includeTyping=true)=>tutorial?.blocking||window.CampusArcade.blocking||window.CampusEntry?.blocking||window.CampusFreeze?.blocking||window.CampusNotices?.blocking||logoutPending||managerGreetingPending||directMessages?.blocking||(includeClassroom&&classroom.blocking)||window.CampusLearning?.blocking||window.CampusGuide?.blocking||window.CampusSession?.ending||floorTransition.blocking||$('lunchDialog').open||dialog.open||boardDialog.open||exitDialog.open||transferDialog.open||$('settingsDialog').open||(includeTyping&&social.isTyping)||boothUI.blocking;
   const renderers=new Map();
   const displayRefresh=new Map();
   let renderer=window.CampusIsometric.create({data:D}), P=renderer.projection, scene=renderer.scene;
@@ -79,6 +86,8 @@
     serverHints=state.hints||{};classroom.applyState(state.interior);
   }
   function applyControlEvent(event){
+    if(event.type==='arena_prompt')tutorial?.arenaEvent();
+    if(event.type==='tutorial_locked')toast('튜토리얼 완료 후 이용 가능');
     if(event.type==='transfer_offer'){
       if(event.confirm){
         pendingTransfer=event;keys.clear();
@@ -146,7 +155,8 @@
     focusPlayer();
     const r=D.rooms.find(room=>room.id===serverHints.roomId);if(r&&r.id!==lastRoom){lastRoom=r.id;spaceGuide.setRoom(r.id);$('currentRoom').textContent=r.name;for(const b of document.querySelectorAll('[data-room]')){b.classList.toggle('active',b.dataset.room===r.id);b.setAttribute('aria-current',b.dataset.room===r.id?'location':'false');}}
     nearby=D.objects.find(object=>object.id===serverHints.nearbyId&&object.id!=='roof-ad-board')||null;
-    $('interactionPrompt').hidden=!nearby;if(nearby){$('interactionPrompt').querySelector('span').textContent=nearby.name;$('interactionPrompt').querySelector('button').textContent=nearby.type==='winter-arcade'?'플레이':nearby.type==='sliding-door'?'열기 / 닫기':'보기';}
+    if(tutorial)nearby=tutorial.update(nearby,D.id,vw,vh,isDialogOpen());
+    $('interactionPrompt').hidden=!nearby||!!nearby.tutorialHint;if(nearby){$('interactionPrompt').querySelector('span').textContent=nearby.name;$('interactionPrompt').querySelector('button').textContent=nearby.type==='winter-arcade'?'플레이':nearby.type==='sliding-door'?'열기 / 닫기':'보기';}
     render(t);requestAnimationFrame(update);
   }
   function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,2800);}
@@ -253,6 +263,7 @@
     logoutForm.requestSubmit();
   }
   function showDetail(item,{keyboard=false}={}){
+    if(tutorial?.interact(item))return;
     if(item.type==='winter-lift'){
       if(!keyboard||nearby!==item||isDialogOpen())return;
       showDetail({name:item.name,description:'아래 버튼을 눌러 보세요.'});
@@ -360,12 +371,14 @@
       return;
     }
     if(k===' '&&e.target.closest?.('button,a'))return;
+    if(tutorial && movementKeys.has(k) && (tutorial.arenaOpen || (e.repeat&&!keys.has(k))))suppressedKeys.add(k);
     if(suppressedKeys.has(k)){e.preventDefault();return;}
     if((e.isComposing&&!window.CampusKeyboard.isGameKey(e))||isDialogOpen()||e.target.closest?.('input,textarea,select,[contenteditable="true"]'))return;
     if(k==='escape'&&!e.repeat){e.preventDefault();social.openSettings();}
     else if(k==='enter'&&!e.repeat){if(social.focusChat())e.preventDefault();}
     else if(movementKeys.has(k)||k==='shift'||k==='control'){e.preventDefault();keys.add(k);}
     else if(k==='e'&&nearby&&!e.repeat){e.preventDefault();showDetail(nearby,{keyboard:true});}
+    else if(tutorial && D.id==='campus' && !k && e.code==='KeyF' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey){e.preventDefault();tutorial.throwSnow();}
     else if(k===' '&&!e.repeat&&(!e.ctrlKey||e.code.startsWith('Control'))&&!e.altKey&&!e.metaKey){e.preventDefault();jump.trigger();}
     else if(k==='z'&&!e.repeat&&(!e.ctrlKey||e.code.startsWith('Control'))&&!e.altKey&&!e.metaKey){e.preventDefault();poke.setHeld(true);}
     else if(k==='+'||k==='='){e.preventDefault();zoomBy(1.2);}
@@ -433,7 +446,13 @@
   updateAvatarPreview();
   window.addEventListener('campus:avatar',updateAvatarPreview);
   window.CampusApp={showDetail,greetManager,openRegularBoard(){showBoard();communityUI.open();},get scene(){return scene;},player,camera,screenToWorld,worldToScreen,canZoom:isAdmin,canFreeCamera:isAdmin,boothUI,floorTransition,social,presence,classroom,poke,get nearby(){return nearby;},get renderer(){return renderer;},get floor(){return D.id;},get data(){return D;},visibleActors,switchFloor,quickTravelMenu:spaceGuide,render,toast,zoomBy};
-  window.addEventListener('campus:guide-open',()=>{social.leaveEditor({focusMap:false});keys.clear();suppressedKeys.clear();player.moving=false;presence.setInput([]);poke.setHeld(false);});
+  window.addEventListener('campus:guide-open',()=>{social.leaveEditor({focusMap:false});keys.clear();if(!tutorial)suppressedKeys.clear();player.moving=false;presence.setInput([]);poke.setHeld(false);});
+  if(tutorialConfig) tutorial=window.CampusTutorial.create({viewport,canvas,presence,player,worldToScreen,toast,logoutForm,isDialogOpen,
+    game01:window.CampusTutorialGame01,
+    releaseMovement(){
+      for(const key of keys)suppressedKeys.add(key);
+      keys.clear();presence.setInput([]);poke.setHeld(false);
+    }});
   requestAnimationFrame(update);
   if(window.CampusEntry){try{await window.CampusEntry.completeWhenConnected();}catch(error){window.CampusEntry?.fail(error);return;}}
   window.dispatchEvent(new Event('campus:ready'));

@@ -24,6 +24,7 @@ from . import cluster, session_registry, poke, socket_db
 from campus_control.service import async_state as freeze_state
 from .interest import InterestView, SpatialIndex
 from .motion import CLASSROOM_TRANSITION_DELAY, MotionController, ControlError, World, geometry, world
+from . import tutorial_runtime
 from .positions import DIRECTIONS, FLOOR_BOUNDS, get_position, save_position, validate_position
 from .chat_tokens import issue_actor_token
 from .socket_lifecycle import CleanupWebsocketConsumer
@@ -282,11 +283,19 @@ class CampusConsumer(CleanupWebsocketConsumer):
         if live and validate_position(live[0]):
             # 같은 세션이 다른 프로세스에서 막 끊겼다(그 프로세스가 죽은 경우 등): DB 체크포인트(5초)보다 새 위치로 이어 붙는다(계획 M3)
             position = validate_position(live[0])
+        tutorial_locked = False
+        if self.server_control and tutorial_runtime.enabled():
+            progress = await socket_db.run(tutorial_runtime.backend().dispatch, self.user.pk, self.player_id)
+            tutorial_locked = progress["step"] != "COMPLETED"
+            if tutorial_locked:
+                x, y = world("campus").data["spawn"]
+                position = {"floor": "campus", "x": x, "y": y, "dir": "up"}
         self.state = {
             "id": self.player_id, **identity, **position, "color": "#dfa34d", "moving": False, "running": False, "guarding": False,
         }
         if self.server_control:
             self.controller = MotionController(position)
+            self.controller.tutorial_locked = tutorial_locked
             corrected = self.controller.pose
             self.position_dirty = any(corrected[key] != position[key] for key in ("x", "y", "floor", "dir"))
             if self.position_dirty:
@@ -311,7 +320,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
                 # presence immediately; a delayed disconnect must not touch us.
                 previous = room.players.pop(previous_id)
                 previous_controller = room.controllers.pop(previous_id, None)
-                if self.server_control and previous_controller is not None:
+                if self.server_control and previous_controller is not None and not tutorial_locked:
                     self.controller = copy(previous_controller)
                     self.controller.pose = previous_controller.pose.copy()
                     self.controller.interior = deepcopy(previous_controller.interior)
@@ -321,7 +330,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
                     self.controller.pose["moving"] = False;self.controller.pose["running"] = False;self.controller.pose["guarding"] = False
                     if self.controller.interior:self.controller.interior["actor"].update(moving=False, running=False, guarding=False)
                     self.state.update(self.controller.pose)
-                else:
+                elif not tutorial_locked:
                     self.state.update({key:previous[key] for key in ("floor","x","y","dir")})
                 self.state["moving"] = False;self.state["running"] = False;self.state["guarding"] = False
                 live_position = session_registry.latest(self.session_key, self.user.pk)
@@ -340,6 +349,8 @@ class CampusConsumer(CleanupWebsocketConsumer):
                         await self.channel_layer.send(previous_channel, {"type":"presence.replaced"})
                 await self.tell_local({"type":"leave", "id":previous_id})
                 await room.cluster.left(previous_id)
+            if self.server_control and tutorial_runtime.enabled():
+                self.controller.configure_arena(progress.get("arenaEntered", False))
             mine = cluster.session_hash(self.session_key)
             for row in list(room.cluster.remote.values()):
                 if row["session"] == mine:
@@ -615,6 +626,8 @@ class CampusConsumer(CleanupWebsocketConsumer):
                         return
                     pause = await self.sync_freeze()
                     events = [] if pause['paused'] else self.controller.tick(seconds, now)
+                    if tutorial_runtime.enabled() and any(event["type"] == "arena_crossed" for event in events):
+                        await socket_db.run(tutorial_runtime.backend().record_entry, self.user.pk, self.player_id)
                     moved = self.pose_changed()
                     if moved:
                         await self.receive_movement({**self.controller.pose, "color": self.state["color"]}, authoritative=True)
@@ -661,6 +674,16 @@ class CampusConsumer(CleanupWebsocketConsumer):
                     await self.send_packet({"type": "control_result", "requestId": request_id, "result": result})
                     await self.touch_activity(wait=False)
                     return
+                if action == "tutorial" and tutorial_runtime.enabled():
+                    result = await socket_db.run(tutorial_runtime.backend().dispatch, self.user.pk, self.player_id,
+                                                 self.controller.pose.copy(), arguments)
+                    self.controller.tutorial_locked = result["step"] != "COMPLETED"
+                    self.tutorial_round = result["round"]
+                    await self.send_packet({"type": "control_result", "requestId": request_id, "result": result})
+                    await self.touch_activity()
+                    return
+                if action == "manager_greet" and self.controller.tutorial_locked:
+                    raise ControlError("튜토리얼 완료 후 이용 가능")
                 if action == "manager_greet":
                     result = await self.greet_manager(arguments)
                     await self.send_packet({"type": "control_result", "requestId": request_id, "result": result})
@@ -1087,6 +1110,15 @@ class CampusConsumer(CleanupWebsocketConsumer):
 
     async def leave(self):
         player_id = getattr(self, "player_id", None)
+        game = getattr(self, "tutorial_round", None)
+        if game:
+            self.tutorial_round = None
+            try:
+                await socket_db.run(tutorial_runtime.backend().dispatch, self.user.pk, player_id, None,
+                                    {"op": "quit", "roundId": game["id"], "id": uuid4().hex})
+            except ControlError:
+                # A replacement socket already reconciles the previous round.
+                logging.getLogger(__name__).info("Tutorial round deferred to reconnect")
         await self.finish_task(getattr(self, "saving", None), cancel=False)
         if player_id in room.players:
             self.poke_requested = False

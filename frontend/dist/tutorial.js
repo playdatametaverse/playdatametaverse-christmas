@@ -1,0 +1,481 @@
+// Goals, compass and dialogue adapted from 통합_맵_프로토타입 (qHUD / routeAction).
+(() => {
+  'use strict';
+  const token = () => crypto.getRandomValues(new Uint32Array(4)).join('-');
+  const goals = {
+    NOT_STARTED: ['수현 매니저님에게 말 걸기', '수현 매니저님', 'manager'],
+    MANAGER_TALK: ['꾸왕이에게 말 걸기', '꾸왕이', 'guide'],
+    GUIDE_TALK: ['기프트 마켓에서 쪽지 알아보기', '기프트 마켓', 'intro'],
+    MARKET_INTRO: ['01 뒤섞인 트리 장식 플레이하기', '직원실 · 01번 게임기', 'cabinet'],
+    GAME01_DONE: ['기프트 마켓에서 쪽지 1장 구매하기', '기프트 마켓', 'market'],
+    NOTE_BOUGHT: ['소원트리에 쪽지 등록하기', '소원트리', 'tree'],
+  };
+  const talks = {
+    manager: ['수현 매니저님', '빌리지에 오신 걸 환영해요! 시그니처 홀에 있는 꾸왕이가 여러분을 기다리고 있어요. 먼저 꾸왕이에게 말을 걸어 보세요.'],
+    guide: ['꾸왕이', '크리스마스를 우리의 소원으로 채울 거야. 너도 쪽지를 가져와서 소원을 적어줘! 기프트 마켓에서 쪽지를 구할 수 있어.'],
+    intro: ['기프트 마켓 주인', '쪽지 한 장은 반짝임의 조각 100개예요. 직원실 게임존의 01 뒤섞인 트리 장식을 처음 완주하면 100조각을 받을 수 있어요. 다녀오세요!'],
+  };
+  const extras = [
+    '직원실에서 다른 게임도 해봐! 선물을 분류하거나 루돌프와 배달하고, 얼어붙은 선물상자도 녹일 수 있어.',
+    'Python · SQL · CS 교실에서 빈 책상에 앉아 문제를 풀어봐. 정답을 맞히면 반짝임의 조각을 받을 수 있어!',
+    '5·6·7 통합 강의실은 눈싸움장이야. 자세한 방법은 ☰ 메뉴의 설명을 확인해 봐!',
+  ];
+  function markerPosition(p, width, height) {
+    const dx = p.x - width/2, dy = p.y - height/2;
+    const outside = p.x < 0 || p.x > width || p.y < 0 || p.y > height;
+    const scale = outside ? Math.min(Math.max(0, width/2-96)/Math.max(.001, Math.abs(dx)),
+      Math.max(0, height/2-108)/Math.max(.001, Math.abs(dy))) : 1;
+    return {
+      x: Math.max(94, Math.min(width-94, width/2 + dx*scale)),
+      y: Math.max(width<=700 ? 128 : 96, Math.min(height-114, height/2 + dy*scale - (outside ? 0 : 82))),
+      angle: outside ? Math.atan2(dy, dx) : null,
+    };
+  }
+  function create({viewport, canvas, presence, player, worldToScreen, toast, logoutForm, isDialogOpen,
+                   releaseMovement=()=>{}, game01}) {
+    let guide = 'campus-guide-kkuwang';
+    const el = (tag, parent, text='', cls='') => {
+      const node = document.createElement(tag);
+      node.className = cls;
+      node.textContent = text;
+      parent.append(node);
+      return node;
+    };
+    const get = id => document.getElementById(id);
+    // campus-snb reparents the stock toolbar and wallet. Keep the mission on the map.
+    const toolbar = el('div', viewport, '', 'ct-toolbar');
+    get('campusNavToggle').disabled = true;
+    get('campusNavToggle').hidden = true;
+    get('campusGuideOpen').hidden = true;
+    const objective = el('strong', toolbar, '', 'ct-goal');
+    objective.setAttribute('role', 'status');
+    const wallet = el('div', viewport, '', 'ct-wallet');
+    const marker = el('button', viewport, '', 'ct-marker');
+    const symbol = el('b', marker), destination = el('span', marker);
+    const tip = el('div', viewport, '', 'ct-hint');
+    const modal = el('dialog', document.body, '', 'ct-dialog');
+    modal.setAttribute('aria-labelledby', 'ct-title');
+    let state, connection, pending=false, extra=false, closeAction, activeGame, serverNearby;
+    let draft = {}, cutoff=Infinity, finalScore=null;
+    let arenaWaiting=false, noticeShown=false, sendingId=null;
+    const near = id => {
+      if (state.step==='MARKET_INTRO' && id===state.target) return serverNearby===id;
+      const [x,y,r] = state.sites[id];
+      return Math.hypot(player.x-x,player.y-y) <= r;
+    };
+    const locked = () => state?.step !== 'COMPLETED';
+    function resetPanel() {
+      modal.dataset.completion = '';
+      modal.dataset.arena = '';
+      modal.dataset.recovery = '';
+      modal.onclick = null;
+      activeGame?.destroy();
+      activeGame=null;
+      modal.className='ct-dialog';
+      modal.replaceChildren();
+    }
+    function hide() {
+      modal.close();
+      resetPanel();
+      canvas.focus({preventScroll:true});
+    }
+    function panel(title, message, close=hide) {
+      window.dispatchEvent(new Event('campus:guide-open'));
+      resetPanel();
+      closeAction = close;
+      el('small', modal, 'CHRISTMAS VILLAGE');
+      el('h2', modal, title).id = 'ct-title';
+      if (message) el('p', modal, message);
+      if (close) button('닫기', close, 'ct-close');
+      if (!modal.open) modal.showModal();
+    }
+    function button(text, fn, cls='ct-primary', parent=modal) {
+      const b = el('button', parent, text, cls);
+      b.type = 'button';
+      b.onclick = () => { if (!pending) fn(); };
+      return b;
+    }
+    modal.oncancel = e => {
+      e.preventDefault();
+      if (!pending) closeAction?.();
+    };
+    function sync(snapshot) {
+      state = snapshot;
+      guide = state.guideId || 'campus-guide-kkuwang';
+      viewport.dataset.tutorialActive=String(locked());
+      cutoff = state.closesAt ? performance.now() + (state.closesAt-state.now)*1000 : Infinity;
+      wallet.textContent = '✦ ' + state.shards + '조각  ·  쪽지 ' + state.notes +
+        '장  ·  눈덩이 ' + state.snowballs + '개' + (state.rewardPending ? '  ·  보상 지급 대기' : '');
+      wallet.title = '눈덩이 보관 ' + state.reserve + '개';
+      objective.textContent = goals[state.step]?.[0] || '';
+    }
+    function arenaPrompt() {
+      arenaWaiting=false;
+      releaseMovement();
+      let arenaBusy=false;
+      const respond = async accept => {
+        if (arenaBusy) return;
+        arenaBusy=true;
+        const origin=connection;
+        for (let attempt=0; attempt<2; attempt++) {
+          try {
+            const result=await presence.command('tutorial_arena',{accept});
+            if (connection!==origin) return;
+            hide();
+            if (typeof result?.accepted==='boolean' && result.accepted!==accept) {
+              toast(result.accepted ? '이미 안내를 확인했어요. 직접 이동하면 입장해요.' :
+                '입장이 취소됐어요. 물러났다가 다시 다가와 주세요.');
+            }
+            return;
+          } catch (err) {
+            if (connection!==origin) return;
+            if (!attempt) continue;
+            arenaBusy=false;
+            feedback.textContent='처리 결과를 확인하지 못했어요. 입장하기 또는 닫기를 다시 눌러 주세요.';
+          }
+        }
+      };
+      panel('눈싸움장에 오신 걸 환영해요!', '', ()=>respond(false));
+      modal.dataset.arena='yes';
+      const rules=el('div',modal,'','ct-rules');
+      for (const [key,text] of [
+        ['F','바라보는 방향으로 던져요.'],
+        [window.CampusKeyboard.label('jump'),'점프 도중 일반 눈덩이를 피해요.'],
+        [window.CampusKeyboard.label('guard'),'정면에서 오는 눈덩이를 막아요.'],
+        ['결빙','피해가 10이 되면 5초간 얼어요.'],
+      ]) {
+        el('kbd',rules,key);
+        el('span',rules,text);
+      }
+      const rooms=el('div',modal,'','ct-rooms');
+      for (const [icon,title,detail] of [
+        ['🔥','몸 녹이는 방','잠시 쉬며 누적 피해를 줄여요.'],
+        ['⛄','눈 뭉치는 방','일반 눈덩이 5개로 큰 눈덩이를 만들어요.'],
+      ]) {
+        const room=el('div',rooms);
+        el('span',room,icon).setAttribute('aria-hidden','true');
+        el('strong',room,title);
+        el('p',room,detail);
+      }
+      const feedback=el('p',modal,'입장하기를 누른 뒤 이동키를 다시 눌러 경계선을 넘어가세요.');
+      feedback.setAttribute('role','status');
+      button('입장하기',()=>respond(true));
+    }
+    function arenaEvent() {
+      arenaWaiting=true;
+      releaseMovement();
+    }
+    function throwSnow() {
+      if (!state || pending || !presence.connected || isDialogOpen()) return;
+      if (!state.snowballs) {
+        wallet.animate?.([{background:'#a33138'},{background:'#144b3c'}],{duration:450});
+        return;
+      }
+      request('throw');
+    }
+    // The same token is used for both automatic and manual recovery.
+    async function request(op, fields={}, requestId=token()) {
+      if (pending) return;
+      const origin = connection;
+      pending = true;
+      modal.setAttribute('aria-busy', 'true');
+      const data = {...fields, op, id:requestId};
+      if (op==='send') sendingId=requestId;
+      if (op === 'finish') panel('저장 대기', '100조각 지급 대기', null);
+      let result;
+      for (let attempt=0; attempt<2; attempt++) {
+        try {
+          result = await presence.command('tutorial', data);
+          break;
+        } catch (err) {
+          if (connection !== origin) return;
+          if (!attempt) continue;
+          pending = false;
+          modal.removeAttribute('aria-busy');
+          if (op === 'reshuffle') {
+            toast('남은 게임 시간을 확인하고 있어요.');
+            request('status');
+          } else if (op === 'finish' || op === 'status' || op === 'quit' || op === 'return') {
+            panel(op === 'finish' ? '저장 대기 · 100조각 지급 대기' : '진행 상태 확인 중', err.message, null);
+            modal.dataset.recovery='yes';
+            button('재시도', () => request(op, fields, requestId));
+            button('로그아웃', () => {
+              panel('로그아웃할까요?', '다시 접속하면 진행 상태를 확인해요.', null);
+              modal.dataset.recovery='yes';
+              button('로그아웃', () => logoutForm.requestSubmit());
+              button('돌아가기', () => request(op, fields, requestId), 'ct-secondary');
+            }, 'ct-secondary');
+          } else {
+            // A lost debit/registration reply is resolved by querying account state.
+            hide();
+            if (op!=='send') toast(err.message);
+            request('status');
+          }
+          return;
+        }
+      }
+      if (connection !== origin) return;
+      pending = false;
+      modal.removeAttribute('aria-busy');
+      sync(result);
+      showResult(op);
+    }
+    function showResult(op) {
+      if (state.closesAt && state.now >= state.closesAt && !state.round && locked()) {
+        draft = {};
+        panel('운영이 마감되었어요.', state.step === 'GAME01_DONE' ? '게임 보상 100조각이 반영되었어요.' : '진행 상황을 저장했어요.', null);
+        button('로그아웃', () => logoutForm.requestSubmit());
+        return;
+      }
+      if (op === 'status') {
+        if (modal.dataset.recovery==='yes') hide();
+        // Only a send from this session can trigger a recovered completion dialog.
+        const receipt=state.registrationRequestId || state.registrationId;
+        const recovered=sendingId && (!receipt || receipt===sendingId);
+        sendingId=null;
+        if (state.step === 'COMPLETED') {
+          draft = {};
+          if (recovered) {
+            extra=true;
+            completion();
+          }
+          if (state.rewardPending) settleReward();
+        } else if (recovered) {
+          toast('소원이 등록되지 않았어요. 작성한 내용을 확인하고 다시 보내 주세요.');
+          if (state.panel==='write') write();
+        }
+        if (state.round) {
+          if (activeGame?.syncTime && state.round.until!=null) {
+            activeGame.syncTime((state.round.until-state.now)*1000);
+            return;
+          }
+          return play();
+        }
+        if (state.panel === 'result') return result();
+        return;
+      }
+      if (talks[op]) {
+        panel(...talks[op]);
+        button('확인', hide);
+      } else if (op === 'cabinet') {
+        panel('01 뒤섞인 트리 장식', '같은 장식 세 개를 한 줄로 모으세요. 첫 교환 후 30초를 완주하면 100조각을 받아요.');
+        button('게임 시작', () => request('start',game01.prepare()));
+      } else if (op === 'start') {
+        finalScore=null;
+        play();
+      } else if (op === 'swap') {
+        activeGame?.acceptFirst((state.round.until-state.now)*1000);
+      } else if (op === 'reshuffle') {
+        activeGame?.syncTime?.((state.round.until-state.now)*1000);
+      } else if (op === 'quit' || op === 'finish') {
+        if (state.step === 'GAME01_DONE') result();
+        else hide();
+      } else if (op === 'return') hide();
+      else if (op === 'market') {
+        panel('기프트 마켓', '보유 중인 반짝임의 조각 ' + state.shards + '개');
+        const row = el('div', modal, '쪽지 1장 · 100조각', 'ct-product');
+        button('구매', () => request('buy'), 'ct-primary', row);
+        button('눈덩이 10개 · 50조각', null, 'ct-secondary').disabled = true;
+      } else if (op === 'buy') {
+        hide();
+        toast('쪽지 1장 구매 완료');
+      } else if (op === 'tree') {
+        panel('소원트리', '산타에게 빌고 싶은 소원은?');
+        const topics = el('div', modal, '', 'ct-tabs');
+        for (const topic of ['소원','새해','감사1','감사2','응원']) {
+          button(topic, () => {}, 'ct-secondary', topics).disabled = topic !== '소원';
+        }
+        button('쪽지 작성하기', () => request('write'));
+      } else if (op === 'write') write();
+      else if (op === 'send') {
+        sendingId=null;
+        draft = {};
+        extra = true;
+        completion();
+        if (state.rewardPending) settleReward();
+      }
+    }
+    async function settleReward() {
+      const origin = connection;
+      try {
+        const snapshot = await presence.command('tutorial', {op:'settle',id:token()});
+        if (origin !== connection) return;
+        sync(snapshot);
+        if (modal.open && modal.dataset.completion === 'yes') completion();
+        else toast('완료 보상 지급 · 100조각과 눈덩이 50개');
+      } catch {
+        if (origin === connection) toast('보상 지급 대기 · 다음 접속 시 다시 확인합니다.');
+      }
+    }
+    function completion() {
+      panel('튜토리얼 완료!', '반짝임의 조각 100개와 눈덩이 50개' +
+        (state.rewardPending ? ' · 보상 지급 대기' : '를 받았어요!') +
+        (state.reserve ? ' 보관 중인 눈덩이는 사용하면 자동 보충돼요.' : ''), null);
+      modal.dataset.completion = 'yes';
+      button('자유 플레이 시작', () => {modal.dataset.completion = ''; hide();});
+    }
+    function result() {
+      panel('30초 완주!', '튜토리얼 보상 +100조각', null);
+      if (finalScore!=null) el('p',modal,'이번 판 점수  '+finalScore.toLocaleString('ko-KR')+'점');
+      button('기프트 마켓으로 돌아가기', () => request('return'));
+    }
+    function play() {
+      const round=state.round;
+      const roundId=round.id;
+      panel('01 뒤섞인 트리 장식', '', () => activeGame?.requestExit());
+      modal.className='ct-dialog ct01-dialog';
+      activeGame=game01.mount(modal, {
+        round, remainingMs:round.until==null?null:(round.until-state.now)*1000,
+        firstSwap:cells=>request('swap',{roundId,cells}),
+        reshuffle:()=>request('reshuffle',{roundId}),
+        quit:()=>request('quit',{roundId}),
+        finish:score=>{
+          finalScore=score;
+          request('finish',{roundId});
+        },
+      });
+    }
+    function write() {
+      panel('크리스마스 소원', '');
+      const input = (label, key, placeholder) => {
+        const field = el(key==='body'?'textarea':'input', el('label', modal, label));
+        field.placeholder = placeholder;
+        field.autocomplete = 'off';
+        field.value = draft[key] || '';
+        field.oninput = () => {draft[key] = field.value; validate();};
+        return field;
+      };
+      const body = input('소원', 'body', '자유롭게 하고싶은 말을 적어보세요');
+      body.rows=3;
+      body.oninput = e => {
+        if (e?.isComposing) return;
+        const value=[...body.value.replace(/[\r\n]+/g,' ').normalize()].slice(0,50).join('');
+        if (value!==body.value) body.value=value;
+        draft.body=value;
+        validate();
+      };
+      body.oncompositionend=body.oninput;
+      body.onkeydown=e=>{if (e.key==='Enter' && !e.isComposing) e.preventDefault();};
+      modal.onclick = e => {
+        if (e.target!==modal || pending) return;
+        const r=modal.getBoundingClientRect();
+        if (e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom) hide();
+      };
+      const nick = input('닉네임 (선택)', 'nickname', '닉네임을 입력하세요');
+      const segments = new Intl.Segmenter('ko', {granularity:'grapheme'});
+      nick.oninput = e => {
+        if (e.isComposing) return;
+        let units = 0;
+        for (const {segment,index} of segments.segment(nick.value)) {
+          units += segment.codePointAt(0)<128 && segment.length===1 ? 1 : 2;
+          if (units>12) {
+            nick.value = nick.value.slice(0,index);
+            count.textContent = '닉네임은 12칸까지 입력할 수 있어요.';
+            draft.nickname = nick.value;
+            return;
+          }
+        }
+        draft.nickname = nick.value;
+        validate();
+      };
+      nick.oncompositionend = nick.oninput;
+      const count = el('small', modal);
+      const send = button('보내기', () => request('send', {...draft, topic:'wish'}));
+      function validate() {
+        const n = [...body.value.normalize()].length;
+        count.textContent = '본문 ' + n + '/50자';
+        send.disabled = !body.value.trim() || n>50;
+      }
+      validate();
+      body.focus();
+    }
+    function tour(i=0) {
+      panel('꾸왕이', extras[i]);
+      button(i === 2 ? '확인' : '다음', i === 2 ? hide : () => tour(i+1));
+    }
+    function interact(item) {
+      if (item.type === 'sliding-door') return false;
+      if (!locked() && !(extra && item.id === guide)) return false;
+      if (!state || isDialogOpen()) return true;
+      if (item.id === guide && (extra || state.step === 'NOTE_BOUGHT') && near(guide)) {
+        if (extra) tour();
+        else {
+          panel('꾸왕이', '트리에 쪽지를 걸어 소원을 적어줘!');
+          button('확인', hide);
+        }
+      } else if (state.target === item.id) {
+        if (near(item.id)) request(goals[state.step][2]);
+        else toast('목표에 조금 더 가까이 가세요.');
+      } else toast('튜토리얼 완료 후 이용 가능');
+      return true;
+    }
+    marker.onclick = () => interact({id:state.target || guide});
+    const guideButton = viewport.querySelector('.world-kkuwang');
+    guideButton?.addEventListener('click', e => {
+      if (interact({id:guide})) e.stopImmediatePropagation();
+    }, true);
+    function update(nearby, floor, width, height, blocked) {
+      if (presence.connected && connection !== presence.selfId) {
+        connection = presence.selfId;
+        state = null;
+        extra = pending = false;
+        arenaWaiting = noticeShown = false;
+        sendingId=null;
+        draft = {};
+        if (modal.open) hide();
+        request('status');
+      }
+      if (state && locked() && !pending && state.now < state.closesAt && performance.now() >= cutoff && !state.round?.until) {
+        request('status');
+      }
+      serverNearby=nearby?.id;
+      if (arenaWaiting && !locked() && !blocked && !pending && presence.connected) {
+        arenaPrompt();
+        blocked=true;
+      }
+      if (state?.rewardNotice && !noticeShown && !blocked && !pending && presence.connected) {
+        noticeShown=true;
+        toast('지난 접속의 완료 보상이 지급됐어요. 100조각 · 눈덩이 50개');
+        request('notice_seen');
+      }
+      if (!pending && presence.connected) activeGame?.tick();
+      const hidden = !state || !presence.connected || floor !== 'campus' || blocked || pending;
+      toolbar.hidden = hidden || !locked();
+      marker.hidden = hidden || (!locked() && !extra);
+      tip.hidden = true;
+      if (hidden) return locked() ? null : nearby;
+      if (!locked() && !extra) return nearby;
+      const id = state.target || guide;
+      const [x,y] = state.sites[id];
+      const goal = goals[state.step];
+      const {x:left,y:top,angle} = markerPosition(worldToScreen(x,y),width,height);
+      marker.style.left = left+'px';
+      const inReach = near(id);
+      const markerY=inReach ? Math.min(top,Math.max(width<=700 ? 128 : 100,height/2-138)) : top;
+      marker.style.setProperty('--marker-y',markerY+'px');
+      const label = window.CampusKeyboard.label('interact');
+      const action = ['manager','guide','intro'].includes(goal?.[2]) || !goal ? '말 걸기' : '이용하기';
+      symbol.textContent = angle == null ? (goal ? '!' : '★') : '➜';
+      symbol.style.transform = 'rotate('+(angle || 0)+'rad)';
+      destination.textContent = goal ? goal[1] + (inReach ? '  ['+label+'] '+action : '') : '다른 놀거리 알아보기';
+      if (!goal && angle != null) marker.hidden = true;
+      if (inReach) return {id, name:destination.textContent, tutorialHint:true};
+      if ((extra || state.step === 'NOTE_BOUGHT') && near(guide)) return {id:guide, name:'꾸왕이 ['+label+'] 말 걸기'};
+      if (!locked()) return nearby;
+      let text = '';
+      const door=nearby?.type==='sliding-door';
+      if (state.step === 'NOT_STARTED' || state.step === 'MANAGER_TALK') {
+        const keys = ['up','left','down','right'].map(k=>window.CampusKeyboard.label(k)).join('');
+        text = state.step === 'NOT_STARTED' ? keys+'로 가까이 가세요' :
+          keys+'로 이동 · '+window.CampusKeyboard.label('run')+'를 누른 채 이동하면 달리기';
+      } else if (nearby && !door && nearby.id!==id) text = '튜토리얼 완료 후 이용 가능';
+      tip.hidden = !text;
+      tip.textContent = text;
+      return door ? {...nearby,tutorialHint:!!text} : null;
+    }
+    return {update, interact, arenaEvent, throwSnow,
+      get arenaOpen(){return modal.open && modal.dataset.arena==='yes';},
+      get blocking(){return modal.open || (pending && locked());}};
+  }
+  window.CampusTutorial = {create};
+})();
