@@ -53,7 +53,8 @@ class MarketTests(TestCase):
         self.assertEqual(self.client.get(f'{URL}orders/{key}/').json(), bought.json())
         self.assertEqual(self.buy('BIG_SNOWBALL').status_code, 201)
         self.assertEqual(self.state(), (0, 1, 5))
-        self.assertEqual(self.client.get('/api/points/history/').json()['items'][0]['description'], '기프트 마켓 · 큰 눈덩이 5개')
+        self.assertEqual([row['description'] for row in self.client.get('/api/points/history/').json()['items'][:2]],
+                         ['기프트 마켓 · 큰 눈덩이 5개', '기프트 마켓 · 소원 쪽지 1장'])
 
     def test_limits_never_sell_part_of_a_unit(self):
         self.fund(1000)

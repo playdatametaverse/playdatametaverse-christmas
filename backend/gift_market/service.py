@@ -9,7 +9,7 @@ from event_inventory.service import ITEMS, change_inventory, lock_inventory
 from points.service import PointError, lock_wallet, parse_uuid4, spend_points, wallet_balance
 
 PRODUCTS = {
-    'NOTE': {'item': 'note', 'name': '쪽지', 'unit': '장', 'unit_qty': 1, 'price': 100},
+    'NOTE': {'item': 'note', 'name': '소원 쪽지', 'unit': '장', 'unit_qty': 1, 'price': 100},
     'BIG_SNOWBALL': {'item': 'big_snowball', 'name': '큰 눈덩이', 'unit': '개', 'unit_qty': 5, 'price': 50},
 }
 

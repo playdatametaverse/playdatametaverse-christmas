@@ -15,7 +15,7 @@ function page(answer,stored={}){
   vm.runInNewContext(source,{window,crypto,AbortController,CustomEvent:class{},clearTimeout,setInterval:run=>ticks.push(run),setTimeout:(run,ms)=>setTimeout(run,ms===2000?0:ms).unref(),
     document:{cookie:'campus_csrftoken=t',getElementById:id=>ids[id],createElement:node},
     sessionStorage:{getItem:key=>stored[key]??null,setItem:(key,value)=>{stored[key]=value;},removeItem:key=>{delete stored[key];}},
-    fetch:async(url,options)=>{const call={path:url.replace('/api/christmas/market/',''),method:options.method,body:options.body&&JSON.parse(options.body)};
+    fetch:async(url,options)=>{const call={path:url.replace('/api/christmas/market/',''),method:options.method,headers:options.headers,body:options.body&&JSON.parse(options.body)};
       calls.push(call);const [status,data]=await answer(call,calls);return {status,json:async()=>data};}});
   const cards=()=>ids.marketProducts.children.map(({children})=>({button:children[4],reason:children[5].textContent}));
   handlers['campus:ready']();
@@ -100,4 +100,16 @@ test('a missing event is reported at once',async()=>{
   const view=page(async call=>call.method==='POST'?[503,{error:'event_not_configured',message:'이벤트가 설정되지 않았습니다.'}]:[200,market(200,0,0)]);await settle();
   view.cards()[0].button.onclick();await settle();
   assert.equal(view.ids.marketStatus.textContent,'이벤트가 설정되지 않았습니다.');assert.ok(!view.cards()[0].button.disabled);
+});
+test('a purchase carries the CSRF token and an expired login releases the lock',async()=>{
+  const view=page(async call=>call.method==='POST'?[401,{error:'authentication_required',message:'다시 로그인해 주세요.'}]:[200,market(200,0,0)]);await settle();
+  view.cards()[0].button.onclick();await settle();
+  assert.equal(view.calls.find(call=>call.method==='POST').headers['X-CSRFToken'],'t');
+  assert.equal(view.ids.marketStatus.textContent,'다시 로그인해 주세요.');assert.deepEqual(view.stored,{});
+});
+test('a lecture pause closes the window and an ending session stops the lookups',async()=>{
+  const view=page(async call=>{if(call.path==='')return [200,market(200,0,0)];throw new Error('offline');});await settle();
+  await view.window.CampusMarket.open();view.handlers['campus:freeze']({detail:{blocking:true}});assert.ok(!view.ids.marketDialog.open);
+  view.cards()[0].button.onclick();await settle();view.window.CampusSession={ending:true};await settle();
+  const sent=view.calls.length;await settle();assert.equal(view.calls.length,sent);assert.equal(Object.keys(view.stored).length,1);
 });
