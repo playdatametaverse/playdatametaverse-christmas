@@ -11,7 +11,7 @@ from django.http import Http404
 from django.utils import timezone
 from .models import Subject, Difficulty, QuestionType, Question, LearningSession, SessionQuestion, UserAnswer
 from .content_catalog import get_learning_content
-from .point_integration import grant_answer_points
+from .point_integration import quote_answer_points, settle_learning_set
 from points.service import ensure_wallet
 from eventing.events import record_content_open
 from eventing.models import ContentItem, PlatformSession
@@ -237,7 +237,7 @@ def submit_answer(user, session_id, order, answer, submission_request_uuid=None,
     # do not change the score; avoid a full-session rescan and model validation.
     if result.is_correct:
         LearningSession.objects.filter(pk=session.pk).update(correct_count=F('correct_count') + 1)
-    points, ledger = grant_answer_points(result)
+    points = quote_answer_points(result)
     result.response_snapshot = answer_payload(result, points=points)
     UserAnswer.objects.filter(pk=result.pk).update(response_snapshot=result.response_snapshot)
     return result
@@ -255,9 +255,11 @@ def _complete_session(user,session_id,platform_session_uuid):
     get_user_model().objects.select_for_update().get(pk=user.pk)
     session = owned_session(user, session_id, lock=True)
     if not session.completed_at:
-        stats = session_statistics(session)
+        items = list(session.session_questions.select_related('session').prefetch_related('answers'))
+        stats = session_statistics(session, items)
         if stats['finalized_count'] != session.total_questions:
             raise LearningError('모든 문제가 정답 또는 3회 오답으로 확정되어야 완료할 수 있습니다.', 'unfinalized_questions', 409)
+        settle_learning_set(session, items)
         session.correct_count = stats['correct_count']
         session.completed_at = timezone.now()
         session.save(update_fields=['correct_count', 'completed_at'])

@@ -9,8 +9,7 @@
   const examples = [[],[12400,9200,9200,5400],[25,18,12,10],[1700,1200,900,500],[455,517,632,804]];
   const goals = [[],[5000,7000,9000,11000,13000],[12,16,20,24,28],[600,900,1200,1500,1800]];
   const games = examples.map(scores=>scores.map((value,i)=>({name:names[i],value})));
-  const studies = new Map(), solved = new Set(), pending = new Set();
-  const rates = {beginner:10, intermediate:20, advanced:30};
+  const studies = new Map(), solved = new Set();
   let balance=0, tutorialDone=false;
   function rank(rows,ascending=false) {
     const sorted=[...rows].sort((a,b)=>ascending?a.value-b.value:b.value-a.value);
@@ -41,25 +40,25 @@
     const rows=rank(studies.get(key));
     return {top:rows.slice(0,10),mine:rows.find(r=>r.mine)||{name:'나',rank:'—',value:0}};
   }
-  function answer(subject,level,id) {
+  // Preview ranking only. Real point settlement belongs to the learning server.
+  function completedStudy(subject,level,questions) {
     const date=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
-    const key=[date,subject,id].join('/');
-    const fresh=id!=null&&!solved.has(key)&&!pending.has(key);
-    if(fresh)pending.add(key);
-    return {points:fresh?rates[level]:0,total:pending.size*rates[level]};
-  }
-  function settle(subject,level) {
-    const count=pending.size;
+    let count=0;
+    for(const q of questions){
+      const key=[date,subject,q.question_id].join('/');
+      if(!solved.has(key) && ['first_try_correct','retry_correct'].includes(q.outcome)){
+        solved.add(key);
+        count++;
+      }
+    }
     if(count){
       study(subject,level);
       const list=studies.get(subject+'/'+level);
       const old=list.findIndex(r=>r.mine);
       const value=count+(old<0?0:list.splice(old,1)[0].value);
       list.push({name:'나',value,mine:true});
-      pending.forEach(k=>solved.add(k));pending.clear();
-      balance+=count*rates[level];
     }
-    return {...study(subject,level),points:count?(count*rates[level]):0,balance};
+    return study(subject,level);
   }
-  window.WinterProgress={game,finish,study,answer,settle,get tutorialDone(){return tutorialDone;}};
+  window.WinterProgress={game,finish,study,completedStudy,get tutorialDone(){return tutorialDone;}};
 })();
