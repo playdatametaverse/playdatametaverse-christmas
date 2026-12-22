@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>소원 트리</title>
+<link rel="stylesheet" href="wish-tree.css">
+</head>
+<body>
+<main id="app">
+<div id="scene"><div id="notes"></div></div>
+<section id="topics"><nav id="tabs" aria-label="쪽지 주제"></nav><h2 id="subject" aria-live="polite"></h2></section><header><h1>소원 트리</h1><div id="count" aria-live="polite"></div><nav id="pages" hidden aria-label="트리 페이지"><button id="prev" aria-label="이전 페이지">‹</button><span id="pageNo"></span><button id="next" aria-label="다음 페이지">›</button></nav></header>
+<button id="reset">맵으로 돌아가기</button>
+<p id="hint" aria-live="polite"></p>
+<footer>
+<button id="write" class="primary" disabled>쪽지 쓰기</button>
+</footer>
+<button class="reloadList" hidden>등록 완료 · 목록 다시 불러오기</button>
+<div id="status" role="status" hidden></div>
+<div id="flight" aria-hidden="true" hidden></div>
+</main>
+<dialog id="writer" aria-label="쪽지 쓰기">
+<form id="compose" autocomplete="off">
+<h2 id="letterTitle"></h2><button id="closeWriter" class="close" type="button" aria-label="닫기">×</button>
+<div class="sheet"><textarea id="text" spellcheck="false" rows="1" autofocus aria-label="소원 본문" placeholder="자유롭게 하고싶은 말을 적어보세요" aria-describedby="len"></textarea>
+<div class="sign">– <input id="nickname" type="text" placeholder="닉네임" aria-label="닉네임"> –</div></div>
+<div id="writerBar"><span id="len">0 / 50</span><button type="button" id="send" class="primary" disabled>보내기</button></div>
+<div id="notice" role="status"></div>
+</form></dialog>
+<dialog id="modal" aria-labelledby="readTitle" class="reading"><section id="card"><h2 id="readTitle"></h2><button id="dismiss" aria-label="닫기" class="close">×</button><h2 id="heading"></h2><div class="sheet"><p id="msg"></p><div id="signature"></div><div id="tools"><button id="heart" aria-pressed="false" title="좋아요"><span id="total"></span></button>
+<button id="siren" aria-controls="reportBox" aria-expanded="false"></button>
+<button id="deleteNote" type="button" aria-haspopup="dialog" hidden>삭제</button></div>
+</div><div id="actions"><form id="reportBox" hidden>
+<div class="reportTitle"><label for="reason">신고 내용</label><span id="limit">0 / 100</span></div>
+<textarea id="reason" aria-describedby="limit reportHelp" rows="3" placeholder="신고 사유를 입력해 주세요." required></textarea>
+<div class="reportButtons">
+  <span id="reportHelp">신고 내용은 운영진만 확인할 수 있어요.</span>
+  <button type="button" id="back">취소</button><button type="submit" id="sendReport" disabled>발송하기</button>
+</div>
+</form><div id="reply" role="status"></div></div></section></dialog>
+<dialog id="reportComplete" class="paperDialog" aria-labelledby="reportTitle" aria-describedby="reportInfo">
+  <img src="wish-assets/moderation/report-success.svg" width="52" height="52" alt="">
+  <h2 id="reportTitle">신고가 접수되었습니다.</h2>
+  <p id="reportInfo">운영진이 신고 내용을 검토합니다.</p>
+  <button type="button" id="reportOK" autofocus>확인</button>
+</dialog>
+<dialog id="deleteDialog" class="paperDialog" aria-labelledby="deleteTitle" aria-describedby="deleteWarning">
+  <h2 id="deleteTitle">쪽지를 삭제하시겠습니까?</h2>
+  <p id="deleteWarning">삭제한 쪽지는 복구할 수 없습니다.</p>
+  <div><button id="cancelDelete" type="button" autofocus>취소</button>
+    <button id="confirmDelete" type="button">삭제</button></div>
+</dialog>
+<dialog id="complete" aria-labelledby="successTitle"><h2 id="successTitle">튜토리얼 완료!</h2><p>첫 소원을 걸었어요.</p><strong>100조각 · 눈덩이 50개</strong><p id="reward"></p><button class="reloadList" hidden>등록 완료 · 목록 다시 불러오기</button><button id="startFree">자유 플레이 시작</button></dialog>
+<dialog id="recovery" aria-labelledby="recoveryTitle">
+<h2 id="recoveryTitle">등록 결과 확인</h2>
+<p id="recoveryInfo" role="status"></p>
+<blockquote id="preview"></blockquote>
+<button id="recheck" autofocus>다시 확인</button>
+<button id="retryPost" hidden>같은 쪽지 다시 보내기</button>
+<button id="newNote" hidden>새 쪽지 쓰기</button>
+<button id="closeRecovery">닫기</button>
+</dialog>
+<dialog id="settlement" aria-labelledby="settlementTitle">
+<h2 id="settlementTitle">운영 마감</h2>
+<p id="settlementText" role="status"></p>
+<button id="exitTree" autofocus>닫기</button>
+</dialog>
+<dialog id="locked" aria-labelledby="lockedTitle"><h2 id="lockedTitle">아직 잠겨 있어요</h2><p>‘소원’ 탭에 첫 쪽지를 등록하면 모든 주제가 열려요.</p><button id="firstWrite">쪽지 작성하기</button><button id="lockClose">닫기</button></dialog>
+<script src="wish-art.js"></script>
+<script src="wish-tree.js"></script>
+</body></html>

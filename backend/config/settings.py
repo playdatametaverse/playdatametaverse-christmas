@@ -37,6 +37,7 @@ CSRF_TRUSTED_ORIGINS = [
 ]
 
 INSTALLED_APPS = [
+    "wish_tree",
     "campus_control.apps.CampusControlConfig",
     "direct_messages.apps.DirectMessagesConfig",
     "daphne",
@@ -73,6 +74,8 @@ ASGI_APPLICATION = "config.asgi.application"
 # DB-05 §3.2. The event owner supplies the season UUID. Without it admission stays closed.
 _event_id = os.environ.get("SNOW_ARENA_EVENT_UUID", "").strip()
 SNOW_ARENA_EVENT_UUID = UUID(_event_id) if _event_id else None
+# 기프트 마켓과 같은 시즌을 사용한다. 기준 데이터와 공통 보유품 서비스 준비 후 활성화한다.
+WISH_TREE_GATEWAY = "wish_tree.gateway.ChristmasGateway" if os.environ.get("WISH_TREE_ENABLED") == "1" else None
 SNOW_ARENA_WINDOWS = (
     (datetime.fromisoformat("2026-12-22T15:00+09:00"), datetime.fromisoformat("2026-12-22T18:00+09:00")),
     (datetime.fromisoformat("2026-12-23T09:00+09:00"), datetime.fromisoformat("2026-12-24T18:00+09:00")),
