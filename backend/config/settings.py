@@ -48,7 +48,6 @@ INSTALLED_APPS = [
     "accounts.apps.AccountsConfig",
     "campus.apps.CampusConfig",
     "points.apps.PointsConfig",
-    "event_inventory.apps.EventInventoryConfig",
     "learning.apps.LearningConfig",
     "eventing.apps.EventingConfig",
     "community.apps.CommunityConfig",

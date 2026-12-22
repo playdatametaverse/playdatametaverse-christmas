@@ -1,24 +1,25 @@
-"""Change notes and snowballs. Callers decide why; this module owns the counts and the ledger."""
+"""Change notes and snowballs in the event tables (DB-05 3.3). Callers decide why; counts change only here."""
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from .models import BIG_SNOWBALL_LIMIT, NOTE_LIMIT, SNOWBALL_LIMIT, Inventory, InventoryLedger
+from christmas.models import EventDefinition, Inventory, InventoryLedger
 
 # Which ledger column holds the record that caused the change.
 SOURCES = {
-    'PURCHASE': 'order_uuid',
-    'NOTE_USE': 'note_uuid',
-    'TUTORIAL_NOTE_REWARD': 'note_uuid',
+    'PURCHASE': 'order_id',
+    'NOTE_USE': 'note_id',
+    'TUTORIAL_NOTE_REWARD': 'note_id',
     'SNOWBALL_FIRE': 'action_uuid',
     'BIG_SNOWBALL_FIRE': 'action_uuid',
 }
+# Same limits as the table constraints.
 ITEMS = {
-    'note': ('note_count', '쪽지', NOTE_LIMIT),
-    'snowball': ('snowball_count', '눈덩이', SNOWBALL_LIMIT),
+    'note': ('note_count', '쪽지', 100),
+    'snowball': ('snowball_count', '눈덩이', 1000),
     'reserve': ('snowball_reserve', '보관 눈덩이', None),
-    'big_snowball': ('big_snowball_count', '큰 눈덩이', BIG_SNOWBALL_LIMIT),
+    'big_snowball': ('big_snowball_count', '큰 눈덩이', 25),
 }
 
 
@@ -32,9 +33,13 @@ class InventoryError(Exception):
 def ensure_inventory(user):
     # The season UUID the snow arena already reads; both must point at the same event.
     event_uuid = settings.SNOW_ARENA_EVENT_UUID
-    if event_uuid is None:
+    inventory = Inventory.objects.filter(event_id=event_uuid, user=user).first()
+    if inventory:
+        return inventory
+    # The foreign key is checked only at commit, so a missing season row must be caught here.
+    if not EventDefinition.objects.filter(pk=event_uuid).exists():
         raise InventoryError('이벤트가 설정되지 않았습니다.', 'event_not_configured', 503)
-    return Inventory.objects.get_or_create(event_uuid=event_uuid, user=user)[0]
+    return Inventory.objects.get_or_create(event_id=event_uuid, user=user)[0]
 
 
 def lock_inventory(user):
