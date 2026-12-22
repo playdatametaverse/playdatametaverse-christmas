@@ -64,16 +64,48 @@ class Tree:
                     page_capacity=self.tree.page_capacity, has_next=more, items=list(items))
 
     def result(self, rid):
-        row = self.receipts.select_related("note").filter(request_uuid=rid).first()
+        row = self.registration_rows().filter(request_uuid=rid).first()
         require(row, "REQUEST_NOT_FOUND")
-        require(row.status == "DONE" and row.result_code, "TEMPORARY_FAILURE")
+        first_id = self.gateway.first_note_id(self.ctx) if row.note_id else None
+        return dict(**self.state(), **self.registration_status(row, first_id))
+
+    def registration_rows(self):
+        # 결과 복구에는 본문이나 서명이 필요하지 않다.
+        return self.receipts.filter(request_uuid__isnull=False).select_related("note").only(
+            "request_uuid", "status", "result_code", "note__tree_id", "note__author_id",
+            "note__request_uuid", "note__slot_no",
+        )
+
+    def registration_status(self, row, first_id):
+        if row.status == "PENDING":
+            return dict(request_uuid=row.request_uuid, status="PENDING")
+        require(row.status == "FAILED" or (row.status == "DONE" and row.result_code), "TEMPORARY_FAILURE")
         require(not row.note_id or (row.note.tree_id == self.ctx.tree and row.note.author_id == self.ctx.user
-                                    and row.note.request_uuid == rid), "REQUEST_MISMATCH")
-        first = self.gateway.first_note_id(self.ctx) == row.note_id if row.note_id else None
+                                    and row.note.request_uuid == row.request_uuid and row.status == "DONE"
+                                    and row.result_code == "REGISTERED"), "REQUEST_MISMATCH")
+        first = first_id == row.note_id if row.note_id else None
         reward = self.gateway.reward_status(self.ctx, row.note_id) if first else "NONE"
-        return dict(**self.state(), request_uuid=rid, status="DONE" if row.note_id else "FAILED",
+        return dict(request_uuid=row.request_uuid, status="DONE" if row.note_id else "FAILED",
                     result_code=row.result_code, note_uuid=row.note_id, slot_no=row.note.slot_no if row.note_id else None,
                     first_registration=first, reward_status=reward)
+
+    def unnotified(self):
+        # 안내 확인 요청이 장기간 유실돼도 한 화면에서 보낼 확인 수를 제한한다.
+        limit = 10
+        rows = list(self.registration_rows().filter(notified_at__isnull=True)
+                    .order_by("status", "wait_started_at", "pk")[:limit + 1])
+        first_id = self.gateway.first_note_id(self.ctx) if any(row.note_id for row in rows) else None
+        return dict(**self.state(), has_more=len(rows) > limit,
+                    items=[self.registration_status(row, first_id) for row in rows[:limit]])
+
+    def acknowledge(self, rid):
+        # DB-07 §10.2 단일 조건부 갱신으로 동시 확인·재시도에도 최초 안내 시각을 보존한다.
+        rows = self.receipts.filter(request_uuid=rid)
+        if rows.filter(status__in=("DONE", "FAILED"), notified_at__isnull=True).update(notified_at=timezone.now()):
+            return
+        row = rows.only("notified_at").first()
+        require(row, "REQUEST_NOT_FOUND")
+        require(row.notified_at is not None, "REQUEST_PENDING")
 
     @transaction.atomic
     def register(self, data):

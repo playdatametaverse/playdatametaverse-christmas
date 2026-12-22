@@ -57,6 +57,12 @@ def number(raw, maximum, error="INVALID_INPUT"):
     return int(raw)
 
 
+@never_cache
+@require_http_methods(["GET"])
+def availability(request):
+    return JsonResponse({"enabled": bool(getattr(settings, "WISH_TREE_GATEWAY", None))})
+
+
 @endpoint()
 def overview(tree, request, data):
     return JsonResponse(tree.overview())
@@ -67,19 +73,40 @@ def notes(tree, request, data):
     if request.method == "POST":
         result = tree.register(data)
         if result["status"] == "FAILED":
-            return failure(result["result_code"], request_uuid=result["request_uuid"])
-        return JsonResponse(result, status=201)
+            code = result["result_code"]
+            if code in MESSAGES:
+                return failure(code, request_uuid=result["request_uuid"])
+            return JsonResponse(with_message(result))
+        return JsonResponse(result, status=202 if result["status"] == "PENDING" else 201)
     page = request.GET.get("page_no")
     return JsonResponse(tree.page(request.GET.get("topic_code"),
                                   None if page is None else number(page, 32767, "INVALID_PAGE")))
 
 
+def with_message(result):
+    if result["status"] == "FAILED":
+        result["message"] = MESSAGES.get(result["result_code"], (None, "쪽지가 등록되지 않았어요."))[1]
+    return result
+
+
 @endpoint()
 def result(tree, request, data, rid):
-    result = tree.result(rid)
-    if result["status"] == "FAILED":
-        result["message"] = MESSAGES[result["result_code"]][1]
-    return JsonResponse(result)
+    return JsonResponse(with_message(tree.result(rid)))
+
+
+@endpoint()
+def unnotified(tree, request, data):
+    results = tree.unnotified()
+    for item in results["items"]:
+        with_message(item)
+    return JsonResponse(results)
+
+
+@endpoint("POST")
+def acknowledge(tree, request, data, rid):
+    fields(data)
+    tree.acknowledge(rid)
+    return JsonResponse({"acknowledged": True})
 
 
 @endpoint()
@@ -97,6 +124,20 @@ def heart(tree, request, data, uid):
 def report(tree, request, data, uid):
     fields(data, "reason_text")
     return JsonResponse(tree.report(uid, text(data["reason_text"], "reason_text", 100, 400)), status=201)
+
+
+@endpoint(ops=True)
+def participation(tree, request, data):
+    phase = request.GET.get("phase")
+    require(set(request.GET) == {"phase"} and len(request.GET.getlist("phase")) == 1
+            and phase in ("PRE_OPEN", "MAIN"))
+    provider = getattr(tree.gateway, "participation_inputs", None)
+    require(callable(provider), "TEMPORARY_FAILURE")
+    inputs = provider(tree.ctx, phase)
+    require(isinstance(inputs, dict) and set(inputs) == {
+        "windows", "roles", "test_accounts", "excluded_notes", "student_total",
+    }, "TEMPORARY_FAILURE")
+    return JsonResponse(tree.participation(phase=phase, **inputs))
 
 
 @endpoint(ops=True)
@@ -122,11 +163,15 @@ def moderate(tree, request, data, uid):
 
 urlpatterns = [
     path("", overview),
+    path("availability/", availability),
     path("notes/", notes),
+    path("requests/", unnotified),
+    path("requests/<uuid:rid>/ack/", acknowledge),
     path("requests/<uuid:rid>/", result),
     path("notes/<uuid:uid>/", note),
     path("notes/<uuid:uid>/heart/", heart),
     path("notes/<uuid:uid>/reports/", report),
+    path("ops/participation/", participation),
     path("ops/reports/", cases),
     path("ops/notes/<uuid:uid>/", review),
     path("ops/notes/<uuid:uid>/body/", reported_body),

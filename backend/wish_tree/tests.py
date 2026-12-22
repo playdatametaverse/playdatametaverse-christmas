@@ -314,6 +314,91 @@ class RegistrationTests(TreeTestCase):
         with self.assertRaisesRegex(Problem, "FIRST_NOTE_REQUIRED"):
             self.service.detail(uuid4())
 
+    def call_api(self, view, method="get", body=None, **kwargs):
+        factory = RequestFactory()
+        request = factory.get("/") if method == "get" else factory.post("/", body, content_type="application/json")
+        request.user = SimpleNamespace(pk=self.ctx.user, is_authenticated=True, is_active=True)
+        self.gateway.context.return_value = self.ctx
+        with self.settings(WISH_TREE_GATEWAY="test.Provider"), patch.object(urls, "import_string") as provider:
+            provider.return_value.return_value = self.gateway
+            return view(request, **kwargs)
+
+    def test_unnotified_returns_current_state_without_content_and_ack_is_idempotent(self):
+        result = self.service.register(self.entry)
+        rid = result["request_uuid"]
+        self.gateway.participant.return_value = (True, "COMPLETED")
+        self.gateway.wallet.return_value["note_count"] = 0
+        refused = self.service.register(dict(self.entry, request_uuid=str(uuid4())))
+        response = self.call_api(urls.unnotified)
+        self.assertIn("no-store", response["Cache-Control"])
+        data = json.loads(response.content)
+        self.assertTrue(data["can_read"])
+        self.assertEqual(data["wallet"]["note_count"], 0)
+        items = {row["request_uuid"]: row for row in data["items"]}
+        self.assertEqual(items[str(rid)]["note_uuid"], str(result["note_uuid"]))
+        self.assertNotIn("body", items[str(rid)])
+        self.assertEqual(items[str(refused["request_uuid"])]["status"], "FAILED")
+        self.assertEqual(self.call_api(urls.acknowledge, "post", {"user_uuid": "other"}, rid=rid).status_code, 400)
+        self.assertEqual(self.call_api(urls.acknowledge, rid=rid).status_code, 405)
+        self.assertFalse(Receipt.objects.filter(notified_at__isnull=False).exists())
+        self.assertEqual(self.call_api(urls.acknowledge, "post", {}, rid=rid).status_code, 200)
+        stamp = Receipt.objects.get(request_uuid=rid).notified_at
+        self.assertIsNotNone(stamp)
+        self.service.acknowledge(rid)
+        self.assertEqual(Receipt.objects.get(request_uuid=rid).notified_at, stamp)
+        self.service.acknowledge(refused["request_uuid"])
+        self.assertEqual(self.service.unnotified()["items"], [])
+        self.assertEqual(self.service.register(self.entry)["note_uuid"], result["note_uuid"])
+        self.gateway.consume_note.assert_called_once()
+        self.gateway.grant_reward.assert_called_once()
+
+    def test_unnotified_and_ack_are_scoped_to_account_season_and_request_kind(self):
+        base = dict(event_uuid=self.event, user_uuid=self.ctx.user, request_kind="NOTE_REGISTER",
+                    wait_started_at=now(), resolved_at=now(), result_code="NO_PAPER", status="DONE")
+        for other in (dict(user_uuid=self.new_user()), dict(event_uuid=uuid4()), dict(request_kind="PURCHASE")):
+            row = Receipt.objects.create(request_uuid=uuid4(), **{**base, **other})
+            self.assertEqual(self.call_api(urls.acknowledge, "post", {}, rid=row.request_uuid).status_code, 404)
+        self.assertEqual(self.service.unnotified()["items"], [])
+        self.assertFalse(Receipt.objects.filter(notified_at__isnull=False).exists())
+
+    def test_unnotified_limits_ack_burst_and_preserves_remaining_results(self):
+        for _ in range(11):
+            Receipt.objects.create(event_uuid=self.event, user_uuid=self.ctx.user, request_kind="NOTE_REGISTER",
+                                   request_uuid=uuid4(), wait_started_at=now(), resolved_at=now(),
+                                   status="DONE", result_code="NO_PAPER")
+        data = self.service.unnotified()
+        self.assertTrue(data["has_more"])
+        self.assertEqual(len(data["items"]), 10)
+        for item in data["items"]:
+            self.service.acknowledge(item["request_uuid"])
+        remaining = self.service.unnotified()
+        self.assertFalse(remaining["has_more"])
+        self.assertEqual(len(remaining["items"]), 1)
+        self.assertNotIn(remaining["items"][0], data["items"])
+
+    def test_pending_cannot_be_acknowledged_until_resolved(self):
+        row = Receipt.objects.create(event_uuid=self.event, user_uuid=self.ctx.user, request_kind="NOTE_REGISTER",
+                                     request_uuid=uuid4(), wait_started_at=now(), status="PENDING")
+        rid = row.request_uuid
+        self.assertEqual(self.service.result(rid)["status"], "PENDING")
+        self.assertEqual(self.service.unnotified()["items"], [dict(request_uuid=rid, status="PENDING")])
+        self.assertEqual(self.call_api(urls.acknowledge, "post", {}, rid=rid).status_code, 409)
+        row.refresh_from_db()
+        self.assertIsNone(row.notified_at)
+        Receipt.objects.filter(pk=row.pk).update(status="FAILED", resolved_at=now(), result_code="FINAL_FAILURE")
+        self.assertEqual(json.loads(self.call_api(urls.result, rid=rid).content)["status"], "FAILED")
+        self.service.acknowledge(rid)
+        self.assertEqual(self.service.unnotified()["items"], [])
+
+    def test_entry_is_disabled_without_gateway(self):
+        request = RequestFactory().get("/")
+        with self.settings(WISH_TREE_GATEWAY=None):
+            response = urls.availability(request)
+            self.assertEqual(json.loads(response.content), {"enabled": False})
+            self.assertIn("no-store", response["Cache-Control"])
+        with self.settings(WISH_TREE_GATEWAY="test.Provider"):
+            self.assertEqual(json.loads(urls.availability(request).content), {"enabled": True})
+
     def test_pre_cutoff_receipt_can_be_replayed_after_close(self):
         last = Tree(self.ctx, self.gateway, self.ctx.closes_at - timedelta(microseconds=1))
         first = last.register(self.entry)
@@ -415,6 +500,27 @@ class ParticipationTests(TreeTestCase):
                                    request_kind="NOTE_REGISTER", wait_started_at=received, resolved_at=received,
                                    request_hash="test", note=note, result_code="REGISTERED", status="DONE")
         return note
+
+    def test_participation_api_requires_operator_and_server_inputs(self):
+        self.record(self.student, 1, self.start)
+        request = RequestFactory().get("/", {"phase": "MAIN"})
+        request.user = SimpleNamespace(pk=self.ctx.user, is_authenticated=True, is_active=True)
+        with self.settings(WISH_TREE_GATEWAY="test.Provider"), patch.object(urls, "import_string") as factory:
+            gateway = factory.return_value.return_value
+            gateway.context.return_value = replace(self.ctx, operator=False)
+            self.assertEqual(urls.participation(request).status_code, 403)
+            gateway.participation_inputs.assert_not_called()
+            gateway.context.return_value = self.ctx
+            gateway.participation_inputs.return_value = None
+            self.assertEqual(urls.participation(request).status_code, 503)
+            gateway.participation_inputs.return_value = {k: v for k, v in self.args.items() if k != "phase"}
+            response = urls.participation(request)
+            self.assertEqual(json.loads(response.content), self.service.participation(**self.args))
+            self.assertNotIn(str(self.student), response.content.decode())
+            for query in ("phase=MAIN&student_total=1", "phase=UNKNOWN", "phase=MAIN&phase=PRE_OPEN"):
+                bad = RequestFactory().get("/?" + query)
+                bad.user = request.user
+                self.assertEqual(urls.participation(bad).status_code, 400)
 
     def test_counts_confirmed_notes_by_role_without_disclosing_authors(self):
         self.record(self.student, 1, self.start, "DELETED")

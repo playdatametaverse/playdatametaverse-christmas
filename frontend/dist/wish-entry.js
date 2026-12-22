@@ -2,6 +2,18 @@
   const root = new URL('.', document.currentScript.src);
   const guest = document.currentScript.dataset.authenticated === 'false';
   let frame, modal, restore, draft = {}, session, timer, deadline = Infinity;
+  let enabled = false;
+  async function checkAvailability() {
+    if (guest) return;
+    try {
+      const response = await window.fetch('/api/christmas/wish-tree/availability/', {
+        cache:'no-store', credentials:'same-origin', signal:AbortSignal.timeout(5000)
+      });
+      enabled = response.ok && (await response.json()).enabled === true;
+    } catch { enabled = false; }
+  }
+  checkAvailability();
+  window.addEventListener('online', checkAvailability);
   const token = () => document.cookie.match(/(?:^|; *)campus_csrftoken=([^;]+)/)?.[1];
   const clear = () => {
     clearInterval(timer);
@@ -31,6 +43,11 @@
     if (guest) {
       clear();
       window.alert('로그인 후 이용해 주세요.');
+      return;
+    }
+    if (!enabled) {
+      checkAvailability();
+      window.alert('지금은 소원트리를 이용할 수 없어요. 잠시 후 다시 시도해 주세요.');
       return;
     }
     if (session !== token() || Date.now() >= deadline) clear();

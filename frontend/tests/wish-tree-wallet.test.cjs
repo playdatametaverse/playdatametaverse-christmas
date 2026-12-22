@@ -20,3 +20,27 @@ test('only a confirmed wish reward refreshes the campus point wallet', () => {
   assert.deepEqual(balances, [100]);
   assert.deepEqual(items, [1, 1, 1, 1, 0]);
 });
+
+test('a missing gateway or offline check never opens the map dialog, guests get the login prompt', async () => {
+  for (const mode of ['disabled', 'offline', 'guest']) {
+    const window = new EventTarget();
+    const alerts = [];
+    let requests = 0;
+    window.alert = message => alerts.push(message);
+    window.fetch = async url => {
+      requests++;
+      assert.equal(url, '/api/christmas/wish-tree/availability/');
+      if (mode === 'offline') throw new Error('offline');
+      return {ok:true, json:async () => ({enabled:false})};
+    };
+    const document = {currentScript: {src:'https://example.test/wish-entry.js',
+      dataset: {authenticated:String(mode !== 'guest')}}};
+    vm.runInNewContext(fs.readFileSync(require.resolve('../dist/wish-entry.js'), 'utf8'),
+      {window, document, URL, AbortSignal, clearInterval});
+    await new Promise(resolve => setImmediate(resolve));
+    window.CampusWishTree.open({open:false});
+    assert.equal(window.CampusWishTree.blocking, false);
+    assert.match(alerts[0], mode === 'guest' ? /로그인/ : /이용할 수 없어요/);
+    assert.equal(requests > 0, mode !== 'guest');
+  }
+});

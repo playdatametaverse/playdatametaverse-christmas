@@ -115,9 +115,7 @@ async function run(fn, checkingResult=false) {
       state.tutorial_completed ? '쪽지 쓰기' : '쪽지 작성하기';
     if (reconnect && !modal.open) {
       reconnect=false;
-      if (pending || !page || document.querySelector('.reloadList:not([hidden])')) {
-        return run(()=>pending ? recover() : load());
-      }
+      return run(reconnectTree);
     }
   }
 }
@@ -261,6 +259,49 @@ function listRetry(visible) {
 for (const button of document.querySelectorAll('.reloadList')) {
   button.onclick=()=>run(()=>load());
 }
+function acknowledge(id) {
+  // 안내 확인 실패는 다음 접속에서 다시 안내한다. 등록을 재전송하지 않는다.
+  if (!id || closed) return;
+  return api('requests/'+id+'/ack/','POST',{}).catch(()=>{});
+}
+async function reconnectTree() {
+  if (pending) return recover();
+  await load();
+  if (writer.open || $('complete').open || $('locked').open || Date.now() >= deadline) return;
+  const results = await api('requests/');
+  if (!results.items.length) {
+    recovery.close();
+    return;
+  }
+  const {wallet,items} = results;
+  const first = items.find(item=>item.first_registration);
+  host?.wallet(wallet, first?.reward_status);
+  if (first && results.tutorial_completed && first.reward_status!=='NONE') {
+    host?.completed({request_uuid:first.request_uuid,reward_status:first.reward_status});
+  }
+  const waiting = items.find(item=>item.status==='PENDING');
+  if (waiting) store(waiting.request_uuid);
+  $('recoveryInfo').textContent = '현재 보유 쪽지 '+wallet.note_count+'장 · '+wallet.shard_balance+'조각';
+  const preview = $('preview');
+  preview.hidden = false;
+  preview.replaceChildren();
+  for (const item of items) {
+    const line = document.createElement('p');
+    line.textContent = item.status==='PENDING' ? '등록 처리 중이에요. 잠시 후 다시 확인해 주세요.' :
+      item.status==='FAILED' ? '등록 실패 · '+item.message :
+      item.reward_status==='PENDING' ? '등록 완료 · 보상 지급 대기 중' :
+      item.reward_status==='FAILED' ? '등록 완료 · 보상 확인 필요' :
+      item.reward_status==='DONE' ? '첫 등록 완료 · 보상을 받았어요.' : '소원트리에 쪽지를 걸었어요.';
+    preview.append(line);
+  }
+  $('retryPost').hidden = $('newNote').hidden = true;
+  $('recheck').textContent = waiting ? '다시 확인' : '다음 결과';
+  $('recheck').hidden = !waiting && !results.has_more;
+  if (!recovery.open) recovery.showModal();
+  const confirmations = items.filter(item=>item.status==='DONE' || item.status==='FAILED')
+    .map(item=>acknowledge(item.request_uuid));
+  if (results.has_more) await Promise.all(confirmations);
+}
 async function finish(result, entry) {
   recovery.close();
   writer.close();
@@ -272,14 +313,18 @@ async function finish(result, entry) {
     if (result.first_registration && result.tutorial_completed && result.reward_status!=='NONE') {
       host?.completed({request_uuid:result.request_uuid,reward_status:result.reward_status});
     }
-    return showResultAtDeadline(result.status==='FAILED' ? '쪽지가 등록되지 않았어요.' :
+    showResultAtDeadline(result.status==='FAILED' ? '쪽지가 등록되지 않았어요.' :
       result.reward_status==='PENDING' ? '쪽지를 등록했어요. 보상 지급 대기 중이에요.' :
       result.reward_status==='FAILED' ? '쪽지를 등록했어요. 보상 확인이 필요해요.' : '쪽지를 등록했어요.');
+    acknowledge(result.request_uuid);
+    return;
   }
   if (result.status==='FAILED') {
     state.wallet=result.wallet;
     host?.wallet(result.wallet);
-    return rejected(result.result_code,result.message,entry);
+    await rejected(result.result_code,result.message,entry);
+    acknowledge(result.request_uuid);
+    return;
   }
 
   // 재진입 때는 개요에 이미 반영된 글일 수 있다. 현재 팝업에서 시작한 요청만 더한다.
@@ -287,7 +332,7 @@ async function finish(result, entry) {
   if (local) snapshot.set(entry.topic_code,snapshot.get(entry.topic_code)+1);
   else syncCounts=true;
   localRequest=null;
-  forget();
+  if (entry) forget();
   const {can_read,tutorial_completed,wallet}=result;
   Object.assign(state,{can_read,tutorial_completed,wallet});
   for (const t of state.topics) t.enabled=can_read || t.topic_code==='WISH';
@@ -316,6 +361,7 @@ async function finish(result, entry) {
     alertUser(result.reward_status==='PENDING' ? '등록 완료 · 보상 지급 대기 중' :
       result.reward_status==='FAILED' ? '등록 완료 · 보상 확인 필요' : '소원트리에 쪽지를 걸었어요.');
   }
+  acknowledge(result.request_uuid);
   // 등록은 이미 확정됐다. 목록만 실패하면 조회 동작만 다시 제공한다.
   try { await load(); }
   catch {
@@ -334,8 +380,10 @@ async function send(entry) {
   catch(e) {
     if (e.code && e.status<500 && e.code!=='REQUEST_MISMATCH') {
       store(null); delete draft.request;
-      if (Date.now() >= deadline) return showResultAtDeadline(e.message);
-      return rejected(e.code,e.message,entry);
+      if (Date.now() >= deadline) showResultAtDeadline(e.message);
+      else await rejected(e.code,e.message,entry);
+      if (e.id===entry.request_uuid) acknowledge(e.id);
+      return;
     }
     writer.close();
     return alertUser('전송 결과가 불확실해요. 등록 결과 확인을 눌러 주세요.');
@@ -368,6 +416,8 @@ async function recover(action='check') {
       : '이전 쪽지가 아직 처리 중일 수 있어요. 새 쪽지를 쓰면 이전 요청 확인이 종료되며, 같은 내용을 보내면 중복 등록될 수 있어요.';
     $('preview').hidden=!entry;
     $('preview').textContent=entry ? entry.body+'\n– '+(entry.nickname||'익명')+' –' : '';
+    $('recheck').textContent='다시 확인';
+    $('recheck').hidden=false;
     $('retryPost').hidden=!entry;
     $('newNote').hidden=!!entry;
     if (!recovery.open) recovery.showModal();
@@ -375,7 +425,7 @@ async function recover(action='check') {
   }
   await finish(result,entry);
 }
-$('recheck').onclick=()=>run(()=>recover());
+$('recheck').onclick=()=>run(reconnectTree);
 $('retryPost').onclick=()=>run(()=>recover('retry'));
 $('newNote').onclick=()=>run(()=>recover('new'));
 $('closeRecovery').onclick=window.closeWish;
@@ -397,7 +447,7 @@ $('send').onclick = () => run(async()=>{
     await send(entry);
   } finally { field.readOnly=nick.readOnly=false; }
 });
-$('write').onclick = () => run(()=>pending ? recover() : !page ? load() : write());
+$('write').onclick = () => run(()=>pending ? recover() : !page ? reconnectTree() : write());
 function tools() {
   $('total').textContent=detail.heart_count;
   $('heart').setAttribute('aria-pressed',String(detail.is_on));
@@ -485,7 +535,7 @@ $('reportBox').onsubmit=e=>{
 };
 window.addEventListener('online',()=>{
   if (busy || modal.open) { reconnect=true; return; }
-  run(()=>pending ? recover() : load());
+  run(reconnectTree);
 });
 function exitAtDeadline() {
   if (closed) return;
@@ -537,6 +587,5 @@ run(async()=>{
     try { pending=sessionStorage.getItem(recoveryKey); } catch {}
   }
   pending ||= draft.request?.request_uuid;
-  await load();
-  if (pending) await recover();
+  await reconnectTree();
 });

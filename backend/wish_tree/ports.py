@@ -1,7 +1,7 @@
 """모든 쓰기는 같은 Django default 연결의 호출자 트랜잭션 안에서 수행한다."""
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol
+from typing import Protocol, TypedDict
 from uuid import UUID
 
 
@@ -21,7 +21,18 @@ class Context:
     can_read_reported_body: bool = False
 
 
+class ParticipationInputs(TypedDict):
+    windows: list[tuple[datetime, datetime]]
+    roles: dict[UUID, str]
+    test_accounts: set[UUID]
+    excluded_notes: set[UUID]
+    student_total: int
+
+
 class EventGateway(Protocol):
+    def participation_inputs(self, ctx: Context, phase: str) -> ParticipationInputs:
+        """공식 회차 구간, 역할, 제외 대상과 교육생 모집단을 서버에서 조회한다."""
+        ...
     def context(self, request, received_at: datetime) -> Context: ...
     def wallet(self, ctx: Context, lock: bool = False) -> dict: ...
     def participant(self, ctx: Context, lock: bool = False) -> tuple[bool, str]:
