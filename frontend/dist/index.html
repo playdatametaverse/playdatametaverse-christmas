@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="social.css">
   <link rel="stylesheet" href="point-wallet.css">
   <link rel="stylesheet" href="gift-market.css">
-  <link rel="stylesheet" href="poke.css">
+  <link rel="stylesheet" href="snowfight.css">
   <link rel="stylesheet" href="board-shortcut.css">
   <link rel="stylesheet" href="community.css">
   <link rel="stylesheet" href="session-policy.css">
@@ -94,6 +94,12 @@
           <button id="openBoardShortcut" class="board-shortcut-open" type="button" aria-haspopup="dialog" aria-controls="boardDialog">PLAYDATA 게시판 <span aria-hidden="true">↗</span></button>
           <button id="openCafeteriaShortcut" class="board-shortcut-open" type="button" aria-haspopup="dialog" aria-controls="boardDialog">지하1층 구내식당 &amp; Talk <span aria-hidden="true">↗</span></button>
         </section>
+        <section id="snowHud" aria-label="눈덩이 보유량" hidden>
+          <div class="snow-stock">
+            <button type="button" data-throw="z"><kbd data-key-action="smallSnow">Z</kbd><i></i>작은 눈덩이 <b id="snowSmall"></b></button>
+          </div>
+          <div id="snowHealth" hidden><span id="snowStatus" role="status"></span><div id="snowMeter"></div></div>
+        </section>
         <div id="interactionPrompt" class="interaction-prompt" hidden><kbd data-key-action="interact">E</kbd><span></span><button aria-label="가까운 시설 안내 보기">보기</button></div>
         <div id="toast" class="toast" role="status" hidden></div>
       </div>
@@ -123,7 +129,7 @@
           <label class="setting-row"><span class="setting-copy"><strong>크리스마스 눈 효과</strong><small>내 화면의 눈 내림 표시</small></span><span class="setting-control"><span class="setting-state" aria-hidden="true">켬</span><input id="settingSnow" type="checkbox" role="switch" checked></span></label>
           <h3>키보드 조작</h3>
           <p class="settings-hint">동작을 누르고 원하는 키를 입력하세요. 이미 쓰는 키를 선택하면 두 키가 서로 바뀝니다.</p>
-          <div class="keybind-grid"><div class="keybind-row"><span>위로 이동</span><button type="button" data-key-bind="up" aria-label="위로 이동 키 변경"></button></div><div class="keybind-row"><span>왼쪽 이동</span><button type="button" data-key-bind="left" aria-label="왼쪽 이동 키 변경"></button></div><div class="keybind-row"><span>아래로 이동</span><button type="button" data-key-bind="down" aria-label="아래로 이동 키 변경"></button></div><div class="keybind-row"><span>오른쪽 이동</span><button type="button" data-key-bind="right" aria-label="오른쪽 이동 키 변경"></button></div><div class="keybind-row"><span>달리기</span><button type="button" data-key-bind="run" aria-label="달리기 키 변경"></button></div><div class="keybind-row"><span>방어</span><button type="button" data-key-bind="guard" aria-label="방어 키 변경"></button></div><div class="keybind-row"><span>상호작용</span><button type="button" data-key-bind="interact" aria-label="상호작용 키 변경"></button></div><div class="keybind-row"><span>찌르기</span><button type="button" data-key-bind="poke" aria-label="찌르기 키 변경"></button></div><div class="keybind-row"><span>점프</span><button type="button" data-key-bind="jump" aria-label="점프 키 변경"></button></div></div>
+          <div class="keybind-grid"><div class="keybind-row"><span>위로 이동</span><button type="button" data-key-bind="up" aria-label="위로 이동 키 변경"></button></div><div class="keybind-row"><span>왼쪽 이동</span><button type="button" data-key-bind="left" aria-label="왼쪽 이동 키 변경"></button></div><div class="keybind-row"><span>아래로 이동</span><button type="button" data-key-bind="down" aria-label="아래로 이동 키 변경"></button></div><div class="keybind-row"><span>오른쪽 이동</span><button type="button" data-key-bind="right" aria-label="오른쪽 이동 키 변경"></button></div><div class="keybind-row"><span>달리기</span><button type="button" data-key-bind="run" aria-label="달리기 키 변경"></button></div><div class="keybind-row"><span>방어</span><button type="button" data-key-bind="guard" aria-label="방어 키 변경"></button></div><div class="keybind-row"><span>상호작용</span><button type="button" data-key-bind="interact" aria-label="상호작용 키 변경"></button></div><div class="keybind-row"><span>작은 눈덩이</span><button type="button" data-key-bind="smallSnow" aria-label="작은 눈덩이 키 변경"></button></div><div class="keybind-row"><span>큰 눈덩이</span><button type="button" data-key-bind="bigSnow" aria-label="큰 눈덩이 키 변경"></button></div><div class="keybind-row"><span>점프</span><button type="button" data-key-bind="jump" aria-label="점프 키 변경"></button></div></div>
           <div class="keybind-actions"><button id="keybindReset" type="button">기본값 복원</button><span id="keybindStatus" role="status" aria-live="polite"></span></div>
           <h3>이용 안내</h3>
           <button id="campusGuideOpen" class="campus-guide-open" type="button"><span>처음 이용 안내 다시 보기</span><span aria-hidden="true">›</span></button>
@@ -146,7 +152,7 @@
           <span class="map-key-item"><kbd data-key-action="run">Shift</kbd><span>달리기</span></span>
           <span class="map-key-item"><kbd data-key-action="guard">Ctrl</kbd><span>방어</span></span>
           <span class="map-key-item"><kbd data-key-action="interact">E</kbd><span>상호작용</span></span>
-          <span class="map-key-item"><kbd data-key-action="poke">Z</kbd><span>찌르기</span></span>
+          <span class="map-key-item"><kbd data-key-action="smallSnow">Z</kbd><span>눈 던지기</span></span>
           <button id="campusJumpButton" class="jump-key-button" type="button" aria-label="점프, 스페이스바"><kbd data-key-action="jump">Space</kbd><span>점프</span></button>
           <button id="chatOpen" class="chat-open" type="button" aria-controls="chatPanel" aria-expanded="false" title="채팅 입력 (Enter)" disabled><kbd>Enter</kbd> 채팅</button>
           <span class="map-key-item"><kbd>Esc</kbd><span>설정</span></span>
@@ -279,7 +285,7 @@
     </div>
     <div class="dialog-content">
       <dl>
-        <dt>던지기</dt><dd><kbd>Z</kbd> 작은 눈덩이 · <kbd>F</kbd> 큰 눈덩이</dd>
+        <dt>던지기</dt><dd><kbd data-key-action="smallSnow">Z</kbd> 작은 눈덩이<br>누르고 있으면 0.5초마다 던져요.</dd>
         <dt>회피</dt><dd>옆으로 움직여 눈덩이를 피하세요.</dd>
         <dt>방어</dt><dd><kbd data-key-action="guard">Ctrl</kbd> 키를 누르면 정면 공격을 막아요.</dd>
         <dt>결빙</dt><dd>피해가 10점 쌓이면 5초 동안 얼어요.</dd>
@@ -405,7 +411,7 @@
   <script src="keyboard.js"></script>
   <script src="campus-freeze.js"></script>
   <script src="presence.js?v=20261105-event48-v2-arcade-status1"></script>
-  <script src="poke.js?v=20261104-coating-fast-v1"></script>
+  <script src="snowfight.js"></script>
   <script src="jump.js"></script>
   <script src="social.js?v=20261104-coating-fast-v1"></script>
   <script src="community.js?v=20261105-notices-v1"></script>

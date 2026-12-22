@@ -185,11 +185,20 @@ def world(name):
         raise ControlError('이동할 공간을 확인해 주세요.')
     return World(data)
 
+def ground_vector(active_world, dx, dy):
+    """Convert a screen direction to one second of unit-speed walking on the map."""
+    length = math.hypot(dx, dy)
+    angle, tilt = active_world.data['angle'], active_world.data['tilt']
+    x, y = dx / length, dy / length / tilt
+    return (math.cos(angle)*x + math.sin(angle)*y,
+            -math.sin(angle)*x + math.cos(angle)*y)
+
+
 class MotionController:
     def __init__(self, position):
         self.pose={**position,'moving':False,'running':False,'guarding':False}
-        self.poke_direction=position['dir']
-        self.poke_diagonal_at=-math.inf
+        self.aim=position['dir']
+        self.diagonal_at=-math.inf
         self.keys=set();self.last_input=-math.inf;self.last_portal=time.monotonic()
         self.ignored_portal=None;self.pending_transfer=None;self.interior=None;self.route=[];self.last_quick_travel=-math.inf
         self.last_classroom_transition=-math.inf;self.classroom_exit_armed=False
@@ -206,11 +215,15 @@ class MotionController:
     def ignore_current_portal(self):
         self.ignored_portal=next((row['objectId'] for row in self.world.data['portals'] if inside(row,self.pose['x'],self.pose['y'])),None)
 
-    def input(self, keys, now=None):
+    @staticmethod
+    def validate_input(keys):
         if not isinstance(keys,list) or len(keys)>8 or any(not isinstance(key,str) or key not in KEYS for key in keys):
             raise ControlError('이동 입력을 확인해 주세요.')
+
+    def input(self, keys, now=None):
+        self.validate_input(keys)
         self.keys=set(keys);self.last_input=time.monotonic() if now is None else now
-        # Apply guard immediately on receipt so a poke in the same server cycle
+        # Apply guard immediately on receipt so a snowball in the same server cycle
         # cannot slip through before the next movement tick.
         actor=self.interior['actor'] if self.interior else self.pose
         actor['guarding']='control' in self.keys
@@ -222,18 +235,18 @@ class MotionController:
         dy=int('s' in self.keys or 'arrowdown' in self.keys)-int('w' in self.keys or 'arrowup' in self.keys)
         if dx or dy:
             direction=LOOK_DIRECTIONS[(dx,dy)]
-            previous=self.interior.get('poke_direction',self.interior['actor']['dir']) if self.interior else self.poke_direction
-            diagonal_at=self.interior.get('poke_diagonal_at',-math.inf) if self.interior else self.poke_diagonal_at
+            previous=self.interior.get('aim',self.interior['actor']['dir']) if self.interior else self.aim
+            diagonal_at=self.interior.get('diagonal_at',-math.inf) if self.interior else self.diagonal_at
             # Releasing a diagonal's two keys often spans two frames. Keep its facing for that short gap.
             if dx and dy:
-                if self.interior:self.interior['poke_diagonal_at']=self.last_input
-                else:self.poke_diagonal_at=self.last_input
+                if self.interior:self.interior['diagonal_at']=self.last_input
+                else:self.diagonal_at=self.last_input
             elif '-' in previous and self.last_input-diagonal_at<.08:
                 direction=previous
             if self.interior:
-                self.interior['poke_direction']=direction
+                self.interior['aim']=direction
             else:
-                self.poke_direction=direction
+                self.aim=direction
         if self.keys:
             self.route=[]
 
@@ -285,9 +298,7 @@ class MotionController:
                 horizontal='right' if dx>0 else 'left';vertical='down' if dy>0 else 'up'
                 if not dx: actor['dir']=vertical
                 elif not dy or not was_moving or actor['dir'] not in {horizontal,vertical}: actor['dir']=horizontal
-                length=math.hypot(dx,dy);angle=active_world.data['angle'];tilt=active_world.data['tilt']
-                vx=math.cos(angle)*dx/length+math.sin(angle)*dy/length/tilt
-                vy=-math.sin(angle)*dx/length+math.cos(angle)*dy/length/tilt
+                vx,vy=ground_vector(active_world,dx,dy)
                 movement_speed=SPEED*(RUN_SPEED_MULTIPLIER if 'shift' in keys else 1)
                 active_world.move(actor,vx*movement_speed*seconds,vy*movement_speed*seconds)
                 actor['running']=actor['moving'] and 'shift' in keys
@@ -346,7 +357,7 @@ class MotionController:
             raise ControlError('교실 출입구를 확인해 주세요.')
         self.pose.update(target,moving=False,running=False,guarding=False);self.interior=None;self.keys=set()
         self.route=[];self.last_classroom_transition=now;self.classroom_exit_armed=False
-        self.poke_direction=self.pose['dir']
+        self.aim=self.pose['dir']
 
     def command(self, action, data):
         if action=='quick_travel':
@@ -376,7 +387,7 @@ class MotionController:
             if target is None:
                 raise ControlError('도착 위치를 확인해 주세요.')
             self.world=destination;self.pose.update(target,floor=destination.data['id'],moving=False,running=False,guarding=False)
-            self.poke_direction=self.pose['dir']
+            self.aim=self.pose['dir']
             self.pending_transfer=None;self.keys=set();self.route=[];self.last_portal=time.monotonic();self.ignore_current_portal()
         elif action=='cancel_exit':
             if self.interior or not self.hints()['exitRequired']:
