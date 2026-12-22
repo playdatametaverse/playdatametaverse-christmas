@@ -312,28 +312,6 @@
     });
   }
   function showDetail(item,{keyboard=false}={}){
-    if(item.type==='winter-lift'){
-      if(!keyboard||nearby!==item||isDialogOpen())return;
-      showDetail({name:item.name,description:'아래 버튼을 눌러 보세요.'});
-      const panel=document.createElement('div');
-      panel.style.cssText='position:relative;background:linear-gradient(120deg,#133e37,#082a2b);padding:16px 18% 0;border:4px solid #b98a4d;border-radius:12px;text-align:center';
-      panel.innerHTML='<output style="display:inline-block;padding:5px 24px;background:#102022;color:#ffd78a;font:bold 20px monospace">18층</output><div style="display:flex;gap:3px;background:#4d3425;border:5px solid #987044;border-bottom:0;height:min(32vh,260px)"><i></i><i></i></div><button type="button" aria-label="내려가기" title="내려가기" style="position:absolute;right:3%;top:50%;border-radius:50%;border:2px solid #cda26a;background:#15332f;color:#ffeab7;width:38px;height:38px;font-size:22px;cursor:pointer">↓</button>';
-      for(const door of panel.querySelectorAll('i'))door.style.cssText='flex:1;background:linear-gradient(110deg,#906640,#ffe5ae,#a27b51);outline:2px solid #916835;outline-offset:-9px';
-      $('detailTags').after(panel);
-      const button=panel.querySelector('button');
-      let timer;
-      button.onclick=()=>{
-        button.disabled=true;button.style.background='#cc6925';
-        const start=performance.now();
-        timer=setInterval(()=>{
-          const floor=Math.max(1,18-Math.floor((performance.now()-start)/2000));
-          panel.querySelector('output').textContent=floor+'층';
-          if(floor===1){clearInterval(timer);button.style.background='#15332f';}
-        },100);
-      };
-      dialog.addEventListener('close',()=>{clearInterval(timer);panel.remove();},{once:true});
-      return;
-    }
     if(item.action==='study_rank'){
       if(nearby!==item||isDialogOpen())return;
       keys.clear();presence.setInput([]);poke.stop(true);

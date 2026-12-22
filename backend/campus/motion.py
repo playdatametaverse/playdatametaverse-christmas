@@ -103,8 +103,6 @@ class World:
         return pose['moving']
 
     def distance(self, obj, pose):
-        if obj['type']=='winter-lift' and not (2262<=pose['x']<=2338 and pose['y']>=830):
-            return math.inf
         if obj['type']=='winter-arcade' and (pose['x']<2267.5 or abs(pose['y']-obj['footprint']['y']-31)>35):
             return math.inf
         if obj.get('action') == 'booth':
