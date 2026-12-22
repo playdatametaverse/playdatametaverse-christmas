@@ -1,4 +1,6 @@
 """Change notes and snowballs in the event tables (DB-05 3.3). Callers decide why; counts change only here."""
+import uuid
+
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
@@ -6,13 +8,13 @@ from django.utils import timezone
 
 from christmas.models import EventDefinition, Inventory, InventoryLedger
 
-# Which ledger column holds the record that caused the change.
-SOURCES = {
-    'PURCHASE': 'order_id',
-    'NOTE_USE': 'note_id',
-    'TUTORIAL_NOTE_REWARD': 'note_id',
-    'SNOWBALL_FIRE': 'action_uuid',
-    'BIG_SNOWBALL_FIRE': 'action_uuid',
+# Reason: ledger column for the record behind the change, direction of the total, items it may touch.
+REASONS = {
+    'PURCHASE': ('order_id', 1, {'note', 'snowball', 'big_snowball'}),
+    'NOTE_USE': ('note_id', -1, {'note'}),
+    'TUTORIAL_NOTE_REWARD': ('note_id', 1, {'snowball', 'reserve'}),
+    'SNOWBALL_FIRE': ('action_uuid', -1, {'snowball', 'reserve'}),
+    'BIG_SNOWBALL_FIRE': ('action_uuid', -1, {'big_snowball'}),
 }
 # Same limits as the table constraints.
 ITEMS = {
@@ -28,6 +30,18 @@ class InventoryError(Exception):
         super().__init__(message)
         self.code = code
         self.status = status
+
+
+def parse_uuid(value):
+    try:
+        return uuid.UUID(str(value))
+    except ValueError:
+        raise InventoryError('원본 번호나 요청 번호를 확인해 주세요.', 'invalid_source') from None
+
+
+def net_change(note, snowball, reserve, big_snowball):
+    # How snowballs split between held and reserve depends on the count at that moment, so a retry may split differently.
+    return note, snowball + reserve, big_snowball
 
 
 def ensure_inventory(user):
@@ -49,14 +63,18 @@ def lock_inventory(user):
 
 def change_inventory(user, *, reason_code, source_uuid, request_uuid=None,
                      note=0, snowball=0, reserve=0, big_snowball=0):
-    """Return (ledger, created). Server code only; never expose this over HTTP."""
-    source = SOURCES.get(reason_code)
-    if source is None:
+    """Return (ledger, created). Server code only; never expose this over HTTP.
+
+    A user's request_uuid fits one ledger row, so a tutorial reward given with a registration must leave it out.
+    """
+    if reason_code not in REASONS:
         raise InventoryError('사유 코드를 확인해 주세요.', 'invalid_reason_code')
-    if source_uuid is None:
-        raise InventoryError('원본 번호가 필요합니다.', 'invalid_source')
+    source, direction, items = REASONS[reason_code]
+    source_uuid = parse_uuid(source_uuid)
+    request_uuid = None if request_uuid is None else parse_uuid(request_uuid)
     deltas = {'note': note, 'snowball': snowball, 'reserve': reserve, 'big_snowball': big_snowball}
-    if any(type(delta) is not int for delta in deltas.values()) or not any(deltas.values()):
+    if (any(type(delta) is not int for delta in deltas.values()) or sum(deltas.values()) * direction <= 0
+            or not {item for item, delta in deltas.items() if delta} <= items):
         raise InventoryError('변경할 수량을 확인해 주세요.', 'invalid_change')
     # Joins the caller's transaction, so a failed purchase or registration also undoes this change.
     with transaction.atomic():
@@ -66,8 +84,8 @@ def change_inventory(user, *, reason_code, source_uuid, request_uuid=None,
             same |= Q(request_uuid=request_uuid)
         previous = InventoryLedger.objects.filter(same, inventory=inventory).first()
         if previous:
-            if (previous.reason_code != reason_code or str(getattr(previous, source)) != str(source_uuid)
-                    or any(getattr(previous, item + '_delta') != delta for item, delta in deltas.items())):
+            if (previous.reason_code != reason_code or getattr(previous, source) != source_uuid
+                    or net_change(*(getattr(previous, item + '_delta') for item in deltas)) != net_change(**deltas)):
                 raise InventoryError('이미 다른 내용으로 처리한 요청입니다.', 'request_conflict', 409)
             return previous, False
         after = {}
