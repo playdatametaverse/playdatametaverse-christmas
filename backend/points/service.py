@@ -2,6 +2,7 @@
 import re
 import uuid
 
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
 
@@ -39,7 +40,10 @@ def ensure_wallet(user):
 
 
 def lock_wallet(user):
-    """Call inside a transaction. Lock order is always wallet, then event inventory (DB-07 3.1)."""
+    """Call inside a transaction. Lock order is always account, wallet, then event inventory (DB-07 3.1)."""
+    # Learning holds the account while it waits for the wallet. A new row that points at the account
+    # needs it too, so take it first; otherwise the two can wait for each other.
+    get_user_model().objects.select_for_update(no_key=True).get(pk=user.pk)
     ensure_wallet(user)
     return PointWallet.objects.select_for_update().get(profile__user=user)
 
