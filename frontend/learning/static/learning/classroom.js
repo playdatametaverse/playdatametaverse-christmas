@@ -1,7 +1,7 @@
 /* Private classroom: collect keys, render accepted state, and show server decisions. */
 (() => {
   'use strict';
-  function create({onOpen=()=>{},onExit=()=>{},getPlayer,getControl,onPoke=()=>{},onJump=()=>{},pixelScale=()=>Math.min(window.devicePixelRatio||1,2)}) {
+  function create({onOpen=()=>{},onExit=()=>{},getPlayer,getControl,onJump=()=>{},pixelScale=()=>Math.min(window.devicePixelRatio||1,2)}) {
     const dialog=document.getElementById('classroomDialog'),canvas=document.getElementById('classroomCanvas');
     const ctx=canvas.getContext('2d'),keys=new Set(),suppressedKeys=new Set();
     const areaHint=document.getElementById('classroomAreaHint'),prompt=document.getElementById('classroomPrompt');
@@ -22,10 +22,9 @@
         guideUntil=guidedSubjects.has(subject)?0:performance.now()+4500;guidedSubjects.add(subject);
         renderer=window.CampusIsometric.create({data:map.data});
         actor={...getPlayer(),...state.actor,walkTime:0,visualZ:0};
-        delete actor._campusJump;delete actor._campusPoke;delete actor._campusPokeReaction;delete actor._campusPokeLoop;delete actor._campusPokeFacing;
-        for(const resident of map.data.residents){delete resident._campusPoke;delete resident._campusPokeReaction;}
+        delete actor._campusJump;
         const title=document.getElementById('classroom-title');if(title)title.textContent=map.data.name;
-        canvas.setAttribute?.('aria-label',`${{python:'Python',sql:'SQL',cs:'CS'}[subject]} 학습교실. 설정한 이동키로 이동하고 달리기 키를 함께 누르면 달립니다. 학습 영역 안에서 상호작용 키, 가까운 캐릭터 앞에서 찌르기 키, 점프 키를 사용할 수 있어요.`);
+        canvas.setAttribute?.('aria-label',`${{python:'Python',sql:'SQL',cs:'CS'}[subject]} 학습교실. 설정한 이동키로 이동하고 달리기 키를 함께 누르면 달립니다. 학습 영역 안에서 상호작용 키, 점프 키를 사용할 수 있어요.`);
         onOpen();keys.clear();if(!dialog.open)dialog.showModal();focus();
       }
       actor.targetX=state.actor.x;actor.targetY=state.actor.y;actor.receivedAt=performance.now();
@@ -53,7 +52,6 @@
       if(movementKeys.has(key)||key==='shift'||key==='control'){event.preventDefault();keys.add(key);}
       else if(key==='e'&&!event.repeat){event.preventDefault();event.stopImmediatePropagation?.();activate();}
       else if(key===' '&&!event.repeat&&(!event.ctrlKey||event.code.startsWith('Control'))&&!event.altKey&&!event.metaKey){event.preventDefault();event.stopImmediatePropagation?.();onJump();}
-      else if(key==='z'&&!event.repeat&&(!event.ctrlKey||event.code.startsWith('Control'))&&!event.altKey&&!event.metaKey){event.preventDefault();event.stopImmediatePropagation?.();onPoke();}
       else if(key==='enter')event.preventDefault();
     });
     document.addEventListener('keyup',event=>{const key=window.CampusKeyboard.key(event);keys.delete(key);suppressedKeys.delete(key);});

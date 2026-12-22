@@ -1,15 +1,19 @@
 /* Physical key preferences are resolved to stable game actions before networking. */
 (() => {
   'use strict';
-  const defaults=Object.freeze({up:'KeyW',left:'KeyA',down:'KeyS',right:'KeyD',run:'ShiftLeft',guard:'ControlLeft',interact:'KeyE',poke:'KeyZ',jump:'Space'});
-  const actions=Object.keys(defaults),tokens={up:'w',left:'a',down:'s',right:'d',run:'shift',guard:'control',interact:'e',poke:'z',jump:' '};
-  const labels={up:'위로 이동',left:'왼쪽 이동',down:'아래로 이동',right:'오른쪽 이동',run:'달리기',guard:'방어',interact:'상호작용',poke:'찌르기',jump:'점프'};
+  const defaults=Object.freeze({up:'KeyW',left:'KeyA',down:'KeyS',right:'KeyD',run:'ShiftLeft',guard:'ControlLeft',interact:'KeyE',smallSnow:'KeyZ',bigSnow:'KeyF',jump:'Space'});
+  const actions=Object.keys(defaults),tokens={up:'w',left:'a',down:'s',right:'d',run:'shift',guard:'control',interact:'e',smallSnow:'z',bigSnow:'f',jump:' '};
+  const labels={up:'위로 이동',left:'왼쪽 이동',down:'아래로 이동',right:'오른쪽 이동',run:'달리기',guard:'방어',interact:'상호작용',smallSnow:'작은 눈덩이',bigSnow:'큰 눈덩이',jump:'점프'};
   const config=document.getElementById('campusPresenceConfig');
   let identity='preview';try{identity=JSON.parse(config?.textContent||'{}').preferencesKey||identity;}catch{}
   const storageKey=`campus-keys-v1:${identity}`;
   const isAllowed=code=>/^Key[A-Z]$/.test(code)||/^Digit[0-9]$/.test(code)||/^Numpad[0-9]$/.test(code)||/^Arrow(Up|Down|Left|Right)$/.test(code)||['Space','ShiftLeft','ShiftRight','ControlLeft','ControlRight','Backquote','Minus','Equal','BracketLeft','BracketRight','Backslash','Semicolon','Quote','Comma','Period','Slash'].includes(code);
   let bindings={...defaults};
-  try{const saved=JSON.parse(localStorage.getItem(storageKey)||'null');if(saved&&actions.every(a=>isAllowed(saved[a]))&&new Set(actions.map(a=>saved[a])).size===actions.length)bindings={...saved};}catch{}
+  try{const saved=JSON.parse(localStorage.getItem(storageKey)||'null');if(saved?.poke&&!saved.smallSnow){
+      saved.smallSnow=saved.poke;delete saved.poke;
+      saved.bigSnow=['KeyF','KeyZ',...Object.values(defaults)].find(code=>!Object.values(saved).includes(code));
+    }
+    if(saved&&actions.every(a=>isAllowed(saved[a]))&&new Set(actions.map(a=>saved[a])).size===actions.length)bindings={...saved};}catch{}
   const keyName=code=>code==='Space'?'Space':code.startsWith('Key')?code.slice(3):code.startsWith('Digit')?code.slice(5):code.startsWith('Numpad')?'Num '+code.slice(6):code.startsWith('Arrow')?'↑↓←→'[['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].indexOf(code)]:code.replace(/(Left|Right)$/,'');
   function physical(event){
     const code=event.code||'';

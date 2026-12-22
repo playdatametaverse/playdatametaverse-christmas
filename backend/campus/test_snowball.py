@@ -1,0 +1,240 @@
+import math
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+from uuid import uuid4
+
+from django.contrib.auth import get_user_model
+from django.db import DatabaseError
+from django.test import SimpleTestCase, TestCase, override_settings
+
+from campus_control.models import FreezeState
+from campus_control.service import invalidate
+
+from christmas.models import EventDefinition, Inventory
+
+from . import snowball
+from .motion import ControlError, SPEED, MotionController, ground_vector, world
+from .snow_session import SnowSession
+from .snowball_inventory import balance, change
+
+
+class SnowballTests(SimpleTestCase):
+    def test_input_priority_release_and_replay(self):
+        s = SnowSession(None, None)
+        for seq, keys, chosen in [(0, "z", "z"), (1, "zf", "f"), (2, "fz", "f"), (3, "z", "z")]:
+            self.assertTrue(s.input({"snowSeq": seq, "snowKeys": list(keys)}, seq/10))
+            self.assertEqual(s.held[-1], chosen)
+        self.assertFalse(s.input({"snowSeq": 2, "snowKeys": ["f"]}, .4))
+        self.assertEqual(s.held, ["z"])
+        s.input({"poking": True}, .5)
+        self.assertFalse(s.held)
+
+    def test_invalid_input(self):
+        for keys in (True, "f", ["z", "z"], ["f", "x"], [{}]):
+            with self.assertRaises(ControlError):
+                SnowSession(None, None).input({"snowKeys": keys, "snowSeq": 1}, 0)
+
+    async def test_no_queued_throw_or_f_outside(self):
+        c = SimpleNamespace(interior=None, pending_transfer=None, pose=dict(floor="campus", x=850, y=480))
+        s = SnowSession(SimpleNamespace(state={}, controller=c, arena=SimpleNamespace(visit=None)), None)
+        s.inventory = AsyncMock()
+        s.held, s.until = ["f"], float("inf")
+        await s.fire("left", False)
+        self.assertEqual(s.next_fire, 0)
+        s.next_fire = float("inf")
+        s.held = ["z"]
+        await s.fire("left", False)
+        s.next_fire = s.until = 0
+        await s.fire("left", False)
+        self.assertFalse(s.held)
+        s.inventory.assert_not_awaited()
+
+    @override_settings(SNOW_ARENA_EVENT_UUID=uuid4())
+    async def test_shared_trigger_without_big_launch(self):
+        c = SimpleNamespace(interior=None, pending_transfer=None, pose=dict(floor="campus", x=700, y=480))
+        socket = SimpleNamespace(state={}, controller=c, arena=SimpleNamespace(visit="visit"),
+                                 player_id="self", user=SimpleNamespace(pk=uuid4()),
+                                 launch_snow=AsyncMock(), send_packet=AsyncMock(), touch_activity=AsyncMock())
+        redis = SimpleNamespace(set=AsyncMock(return_value=True), eval=AsyncMock())
+        s = SnowSession(socket, SimpleNamespace(redis_client=lambda: redis))
+        s.counts = {"small": 5}
+        s.inventory = AsyncMock(return_value=True)
+        with patch("campus.snow_session.time") as clock:
+            for seq, (now, keys, shots) in enumerate([
+                    (0, "z", 1), (.2, "zf", 1), (.4, "z", 1), (.5, "z", 2),
+                    (.7, "zf", 2), (.9, "zf", 2), (1, "zf", 2), (1.1, "z", 3),
+                    (1.2, "", 3), (2, "f", 3)]):
+                clock.monotonic.return_value = now
+                s.input({"snowSeq": seq, "snowKeys": list(keys)}, now)
+                await s.fire("left", False)
+                self.assertEqual(socket.launch_snow.await_count, shots)
+                self.assertEqual(s.inventory.await_count, shots)
+        self.assertTrue(all(not call.args[0]["big"] for call in socket.launch_snow.await_args_list))
+
+    def test_big_overlap_boundary_and_first_contact(self):
+        body = world("campus").data["radius"]
+        shot = dict(actorId="me", floor="campus", arena=True, big=True, x=0, y=0,
+                    dx=1, dy=0, radius=body*1.5)
+        for overlap, expected in ((.49, 5), (.50, 10)):
+            first = dict(floor="campus", x=40, y=shot["radius"] + body*(1-2*overlap), arenaVisit="v")
+            players = [("back", dict(first, x=120, y=0)), ("front", first)]
+            hits = snowball.contacts(players, shot, 0, 150)
+            self.assertEqual(hits[0][1:], ("front", "v", expected))
+
+    def test_swept_hits_and_guard(self):
+        pose = dict(x=700, y=480, floor="campus")
+        shot = snowball.launch(uuid4(), "me", pose, "left", True)
+        shot.update(dx=-1, dy=0, big=True, radius=snowball.flight_map("campus", True).data["radius"])
+        target = dict(pose, x=650, arenaVisit="visit", jumping=True)
+        def hit(**changes):
+            return snowball.contacts([("other", dict(target, **changes))], shot, 0, 100)
+        self.assertEqual(hit()[0][-1], 10)
+        self.assertEqual(hit(y=480+shot["radius"])[0][-1], 10)
+        self.assertEqual(hit(y=490)[0][-1], 5)
+        self.assertFalse(hit(y=500))
+        self.assertFalse(hit(arenaVisit=None))
+        self.assertEqual(hit(guarding=True, dir="right")[0][-1], 0)
+        self.assertEqual(hit(guarding=True, dir="left")[0][-1], 10)
+        shot = snowball.launch(uuid4(), "me", pose, "left", True)
+        self.assertEqual(shot["range"], SPEED*2)
+        self.assertEqual(shot["speed"], SPEED*4)
+        self.assertEqual(hit(y=530)[0][-1], 1)
+
+    def test_direction_speed_range_and_hits(self):
+        pose = dict(x=700, y=480, floor="campus", dir="left")
+        for direction, (x, y) in snowball.VECTORS.items():
+            c = MotionController(pose)
+            keys = [k for k, active in (("a", x<0), ("d", x>0), ("w", y<0), ("s", y>0)) if active]
+            c.input(keys, now=1)
+            with patch.object(c.world, "move") as move:
+                c.tick(.02, now=1.02)
+            vx, vy = (n/.02 for n in move.call_args.args[1:])
+            shot = snowball.launch(uuid4(), "me", pose, direction, True)
+            self.assertAlmostEqual(shot["speed"]*shot["dx"], 4*vx)
+            self.assertAlmostEqual(shot["speed"]*shot["dy"], 4*vy)
+            self.assertAlmostEqual(shot["range"], math.hypot(vx, vy)*2)
+            self.assertAlmostEqual(shot["range"]/shot["speed"], .5)
+            for seconds in (1.5, 3):
+                target = dict(pose, x=700+seconds*vx, y=480+seconds*vy, arenaVisit="v")
+                hits = snowball.contacts([("p", target)], shot, 0, shot["range"])
+                self.assertEqual(bool(hits), seconds < 2)
+
+    def test_screen_guard_boundary(self):
+        active = world("campus")
+        for facing, (x, y) in snowball.VECTORS.items():
+            for angle in (0, 44.9, 45, 45.1, 90, 180):
+                for sign in (-1, 1):
+                    a = math.atan2(y, x) + math.radians(sign*angle)
+                    dx, dy = ground_vector(active, -math.cos(a), -math.sin(a))
+                    self.assertEqual(snowball.guarded(active, facing, dx, dy), angle <= 45,
+                                     (facing, sign*angle))
+
+    def test_diagonal_guard_for_both_sizes(self):
+        pose = dict(x=700, y=480, floor="campus")
+        for big in (False, True):
+            for direction, facing in (("down-left", "right"), ("down-right", "left")):
+                shot = snowball.launch(uuid4(), "me", pose, direction, True)
+                shot.update(big=big, radius=snowball.flight_map("campus", big).data["radius"])
+                for face in (facing, "up"):
+                    p = dict(pose, x=700+50*shot["dx"], y=480+50*shot["dy"],
+                             arenaVisit="v", guarding=True, aim=face)
+                    self.assertEqual(snowball.contacts([("p", p)], shot, 0, 100)[0][-1], 0)
+                    p["guarding"] = False
+                    self.assertEqual(snowball.contacts([("p", p)], shot, 0, 100)[0][-1], 10 if big else 1)
+
+    async def test_pause_cancels_in_flight(self):
+        pose = dict(x=700, y=480, floor="campus")
+        for paused, revision in ((True, 1), (False, 2)):
+            shot = snowball.launch(uuid4(), "me", pose, "left", True)
+            shot["freezeRevision"] = 0
+            emit = AsyncMock()
+            with patch.object(snowball, "freeze_state", AsyncMock(return_value=dict(paused=paused, revision=revision))):
+                await snowball.fly(shot, None, None, emit)
+            self.assertEqual(emit.await_args.args[0]["reason"], "paused")
+
+    async def test_inventory_retry_after_failure(self):
+        s = SnowSession(SimpleNamespace(user=object()), None)
+        with self.settings(SNOW_ARENA_EVENT_UUID=uuid4()), patch(
+                "campus.snow_session.socket_db.run", AsyncMock(side_effect=[
+                    DatabaseError(), {"small": 3}])) as run:
+            with self.assertLogs("campus.snow_session", level="ERROR"):
+                await s.recover_inventory()
+            self.assertIsNone(s.counts)
+            await s.recover_inventory()
+            self.assertEqual(run.await_count, 1)
+            s.retry_at = 0
+            await s.recover_inventory()
+            self.assertEqual(s.counts, {"small": 3})
+            await s.recover_inventory()
+            self.assertEqual(run.await_count, 2)
+
+    def test_obstacles(self):
+        for big in (False, True):
+            track = snowball.flight_map("campus", big)
+            for x, y in [(235, 628), (792, 480), (606, 744), (750, 870)]:
+                self.assertTrue(snowball.wall(track, x, y, True))
+            self.assertFalse(snowball.wall(track, 700, 480, True))
+
+
+class InventoryTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create(username="thrower")
+        event = EventDefinition.objects.create(event_uuid=uuid4(), event_type="CAMPAIGN", event_name="snow")
+        self.addCleanup(invalidate)
+        self.settings_override = self.settings(SNOW_ARENA_EVENT_UUID=event.pk)
+        self.settings_override.enable()
+        self.addCleanup(self.settings_override.disable)
+        self.stock = Inventory.objects.create(event=event, user=self.user, snowball_count=5, big_snowball_count=2)
+
+    def test_pause_and_revision_prevent_stale_writes(self):
+        state, _ = FreezeState.objects.update_or_create(pk=1, defaults=dict(paused=True, revision=3))
+        with self.assertRaises(ControlError):
+            change(self.user.pk, uuid4(), lambda: self.user, 3)
+        state.paused, state.revision = False, 4
+        state.save()
+        with self.assertRaises(ControlError):
+            change(self.user.pk, uuid4(), lambda: self.user, 2)
+        self.assertFalse(self.stock.ledger.exists())
+        self.assertEqual(change(self.user.pk, uuid4(), lambda: self.user, 4),
+                         ({"small": 4}, True))
+
+    def test_first_balance_starts_empty(self):
+        user = get_user_model().objects.create(username="new-player")
+        self.assertEqual(balance(user), {"small": 0})
+        self.assertEqual(Inventory.objects.filter(user=user).count(), 1)
+
+    def test_empty_shot_does_not_write(self):
+        self.stock.snowball_count = 0
+        self.stock.save()
+        with self.assertRaises(ControlError):
+            change(self.user.pk, uuid4(), lambda: self.user)
+        self.assertFalse(self.stock.ledger.exists())
+
+    def test_small_shot_never_refills_from_reserve(self):
+        self.stock.snowball_reserve = 4
+        self.stock.save(update_fields=["snowball_reserve"])
+        change(self.user.pk, uuid4(), lambda: self.user)
+        self.stock.refresh_from_db()
+        self.assertEqual((self.stock.snowball_count, self.stock.snowball_reserve), (4, 4))
+        entry = self.stock.ledger.get()
+        self.assertEqual((entry.snowball_delta, entry.reserve_delta, entry.reserve_after), (-1, 0, 4))
+
+    def test_once_and_cooldown(self):
+        action = uuid4()
+        for first in (True, False):
+            self.assertEqual(change(self.user.pk, action, lambda: self.user),
+                             ({"small": 4}, first))
+        with self.assertRaises(ControlError):
+            change(self.user.pk, uuid4(), lambda: self.user)
+        self.stock.refresh_from_db()
+        self.assertEqual(self.stock.big_snowball_count, 2)
+        self.assertEqual(self.stock.ledger.get().snowball_delta, -1)
+
+    def test_expired_session_and_ledger_failure(self):
+        with self.assertRaises(ControlError):
+            change(self.user.pk, uuid4(), lambda: None)
+        with patch("christmas.models.InventoryLedger.save", side_effect=DatabaseError), self.assertRaises(DatabaseError):
+            change(self.user.pk, uuid4(), lambda: self.user)
+        self.stock.refresh_from_db()
+        self.assertEqual(self.stock.snowball_count, 5)
+        self.assertFalse(self.stock.ledger.exists())
