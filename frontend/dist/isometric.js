@@ -1172,7 +1172,7 @@
       ctx.translate(q.x,q.y-(window.CampusJump?.height(actor,t)||0)-(window.CampusAvatars?.size||40)-(hasName?34:12)*scale);
       ctx.scale(scale,scale);
       ctx.font=`700 11px ${font}`;
-      const text='🎮 게임 이용 중', w=Math.ceil(ctx.measureText(text).width)+18;
+      const text=actor.studying?'📖 학습중':'🎮 게임 이용 중', w=Math.ceil(ctx.measureText(text).width)+18;
       ctx.fillStyle='#13394ef5';ctx.strokeStyle='#a6efe1';ctx.lineWidth=1;
       ctx.beginPath();ctx.roundRect(-w/2,-10,w,20,10);ctx.fill();ctx.stroke();
       ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';
@@ -1241,7 +1241,7 @@
       for(const actor of drawnActors){
         const self=actor===actors[0], hasName=self||actor.managerNpc||(showNicknames&&actor.nickname);
         if(hasName)drawName(ctx,actor,camera.zoom,actor.nickname||(self?'나':''),self,t);
-        if(actor.inArcade)drawArcadeStatus(ctx,actor,camera.zoom,t,hasName);
+        if(actor.inArcade||actor.studying)drawArcadeStatus(ctx,actor,camera.zoom,t,hasName);
       }
     }
     // 확대·카메라 이동 전 광고 이미지의 실제 사각형을 투영한다. 테두리는 포함하지 않는다.

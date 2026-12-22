@@ -80,7 +80,7 @@
         // Room navigation teleports instead of drawing a trip through walls.
         if (peer.inView===false&&p.inView===true||peer.floor!==p.floor||Math.hypot(peer.x - p.x, peer.y - p.y) > 180) {peer.x = p.x; peer.y = p.y;}
         Object.assign(peer, {targetX: p.x, targetY: p.y, dir: p.dir, color: p.color,
-          inView:p.inView??peer.inView, moving: p.moving, running:p.running, guarding:p.guarding, inArcade:p.inArcade===true, nickname: p.nickname, avatar:p.avatar, floor:p.floor, inClassroom:p.inClassroom, receivedAt: now});
+          inView:p.inView??peer.inView, moving: p.moving, running:p.running, guarding:p.guarding, inArcade:p.inArcade===true, studying:p.studying===true, nickname: p.nickname, avatar:p.avatar, floor:p.floor, inClassroom:p.inClassroom, receivedAt: now});
         return renamed;
       }
       function updatePeer(p) {
@@ -237,6 +237,7 @@
         };
         current.onclose = event => {
           if (current !== socket) return;
+          window.dispatchEvent(new Event('campus:study-disconnect'));
           rejectPending();ready = false; chatToken = null; notifyConnection();peers.clear(); roster.replaceChildren(); clearInterval(heartbeat);clearInterval(guardKeepalive);
           if (closed) return;
           if(event.code===4409){

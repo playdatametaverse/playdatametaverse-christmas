@@ -348,25 +348,7 @@ class MotionController:
 
     def command(self, action, data):
         if action=='quick_travel':
-            destination_id=data.get('destination')
-            if not isinstance(destination_id,str) or destination_id not in QUICK_TRAVEL_DESTINATIONS:
-                raise ControlError('빠른 이동 목적지를 확인해 주세요.')
-            if self.interior or self.pending_transfer:
-                raise ControlError('현재 위치에서는 빠른 이동을 이용할 수 없어요.')
-            floor,x,y=QUICK_TRAVEL_DESTINATIONS[destination_id]
-            destination=world(floor)
-            if not destination.walkable(x,y):
-                raise ControlError('도착 위치를 확인해 주세요.')
-            if floor==self.pose['floor'] and math.hypot(self.pose['x']-x,self.pose['y']-y)<20:
-                return {'type':'quick_travel_done','floor':floor,'destination':destination_id,'unchanged':True}
-            now=time.monotonic()
-            if now-self.last_quick_travel<QUICK_TRAVEL_COOLDOWN:
-                raise ControlError('빠른 이동은 잠시 후 다시 이용해 주세요.')
-            self.world=destination
-            self.pose.update(floor=floor,x=x,y=y,moving=False,running=False,guarding=False)
-            self.keys.clear();self.route=[];self.poke_direction=self.pose['dir']
-            self.last_portal=now;self.last_quick_travel=now;self.ignored_portal=None;self.ignore_current_portal()
-            return {'type':'quick_travel_done','floor':floor,'destination':destination_id}
+            raise ControlError('이번 행사에서는 빠른 이동을 이용할 수 없어요.')
         if action=='prepare_transfer':
             return self.offer_transfer(data.get('objectId'))
         if action=='cancel_transfer':

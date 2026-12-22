@@ -2200,6 +2200,9 @@
         },
         {
           "id": "Python-board",
+          "name": "Python 학습 순위",
+          "action": "study_rank",
+          "interactionRadius": 38,
           "type": "winter-board",
           "x": 1416.75,
           "y": 668,
@@ -2279,6 +2282,9 @@
         },
         {
           "id": "SQL-board",
+          "name": "SQL 학습 순위",
+          "action": "study_rank",
+          "interactionRadius": 38,
           "type": "winter-board",
           "x": 805.75,
           "y": 668,
@@ -2358,6 +2364,9 @@
         },
         {
           "id": "CS-board",
+          "name": "CS 학습 순위",
+          "action": "study_rank",
+          "interactionRadius": 38,
           "type": "winter-board",
           "x": 1111.25,
           "y": 668,

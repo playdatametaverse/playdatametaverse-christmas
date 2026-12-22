@@ -11,7 +11,10 @@
   }
   window.addEventListener('message', event => {
     if (active && event.origin === location.origin && event.source === active.frame.contentWindow &&
-        event.data === 'campus:arcade-close') close();
+        ['campus:arcade-close','campus:market-guide'].includes(event.data)) {
+      close();
+      if(event.data==='campus:market-guide')window.CampusApp?.toast('직원실 옆 기프트 마켓으로 걸어가세요. 시연 조각은 실제 구매에 사용할 수 없어요.');
+    }
   });
   window.addEventListener('campus:freeze', close);
   window.CampusArcade = {

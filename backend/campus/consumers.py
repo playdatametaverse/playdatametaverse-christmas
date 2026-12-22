@@ -425,6 +425,8 @@ class CampusConsumer(CleanupWebsocketConsumer):
                 await self.session_expired({"reason": self.policy_status.get("reason", "signed_out")})
                 return
         if data.get("type") == "input" and self.server_control:
+            if self.state.get("studying"):
+                return
             try:
                 requested = data.get("poking", False)
                 if type(requested) is not bool:
@@ -531,7 +533,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
         """서버 판정 프레임을 다른 사람에게 보낼지(계획 1a): 다른 사람이 보는 상태가 바뀔 때만 보낸다.
         정지·방향 전환·이름·아바타 등은 바로, 이동 중 위치만 0.1초 간격이다. 그래서 마지막 정지 위치(`moving=false`)는 반드시 간다."""
         seen = getattr(self, "seen_by_peers", None)
-        if seen is None or ("inArcade" in seen) != ("inArcade" in self.state) or any(seen.get(key) != value for key, value in self.state.items() if key not in ("x", "y")):
+        if seen is None or seen.keys() != self.state.keys() or any(seen.get(key) != value for key, value in self.state.items() if key not in ("x", "y")):
             return True
         return (seen["x"], seen["y"]) != (self.state["x"], self.state["y"]) and now - self.last_move >= 0.1
 
@@ -581,6 +583,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
             self.freeze_signature = signature
             if state['paused']:
                 self.state.pop("inArcade", None)
+                self.state.pop("studying", None)
             c = self.controller
             if c:
                 c.keys.clear(); c.route = []; c.last_input = -math.inf
@@ -632,6 +635,24 @@ class CampusConsumer(CleanupWebsocketConsumer):
             logging.getLogger(__name__).exception("Campus movement calculation failed")
             await self.close(code=1011)
 
+    def set_study_status(self, action, arguments):
+        # Desks are shared triggers. Only the current player's activity changes.
+        if action == "study_leave":
+            self.state.pop("studying", None)
+            return {"studying": False}
+        c = self.controller
+        desk_id = arguments.get("desk")
+        if (c.interior or c.pending_transfer or c.hints()["nearbyId"] != desk_id
+                or not any(o.get("action") == "study_desk" and o["id"] == desk_id
+                           for o in c.world.data["objects"])):
+            raise ControlError("학습 책상 가까이에서 다시 시도해 주세요.")
+        c.keys.clear()
+        c.route = []
+        c.pose.update(moving=False, running=False, guarding=False)
+        self.poke_requested = False
+        self.state["studying"] = True
+        return {"studying": True, "desk": desk_id}
+
     async def receive_control(self, data):
         request_id = data.get("requestId")
         action = data.get("action")
@@ -652,6 +673,14 @@ class CampusConsumer(CleanupWebsocketConsumer):
                 return
             self.last_seen = time.monotonic()
             async with self.control_lock:
+                if action in ("study_enter", "study_leave"):
+                    result = self.set_study_status(action, arguments)
+                    await self.receive_movement({**self.controller.pose, "color": self.state["color"]}, authoritative=True)
+                    await self.send_control_state()
+                    await self.send_packet({"type":"control_result", "requestId":request_id, "result":result})
+                    return
+                if self.state.get("studying") and action != "prepare_logout":
+                    raise ControlError("학습을 먼저 종료해 주세요.")
                 if action == "prepare_logout":
                     result = await self.prepare_logout()
                     await self.send_packet({"type": "control_result", "requestId": request_id, "result": result})
