@@ -1,0 +1,22 @@
+all:
+  children:
+    christmas:
+      children:
+        service:
+          hosts:
+            service01:
+              ansible_host: 192.0.2.79
+              ansible_user: service-user
+        movement:
+          hosts:
+            movement01:
+              ansible_host: 192.0.2.80
+              ansible_user: movement01-user
+            movement02:
+              ansible_host: 192.0.2.81
+              ansible_user: movement02-user
+        game:
+          hosts:
+            game01:
+              ansible_host: 192.0.2.82
+              ansible_user: game-user

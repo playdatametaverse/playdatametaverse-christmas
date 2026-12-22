@@ -1,0 +1,10 @@
+# Put real values in vault.local.yml via ansible-vault create.
+christmas_postgres_host: ""
+christmas_postgres_port: 5432
+christmas_postgres_db: ""
+christmas_postgres_user: ""
+christmas_postgres_password: ""
+christmas_redis_url: ""
+christmas_django_secret_key: ""
+christmas_frontend_secret_key: ""
+christmas_hideout_shared_secret: ""

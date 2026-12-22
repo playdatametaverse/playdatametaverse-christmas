@@ -1,0 +1,275 @@
+---
+- name: Install the Christmas metaverse
+  hosts: christmas
+  become: true
+  any_errors_fatal: true
+  vars:
+    christmas_repo: https://github.com/playdatametaverse/playdatametaverse-christmas.git
+    christmas_app_dir: /srv/christmas
+    christmas_venv: /srv/christmas-runtime/venv
+    christmas_data_dir: /var/lib/christmas
+    christmas_env_file: /etc/christmas/app.env
+    christmas_role: "{{ group_names | intersect(['service', 'movement', 'game']) | first }}"
+    christmas_edge_host: "{{ hostvars[groups['service'][0]].ansible_host }}"
+    christmas_public_origin: "http://{{ christmas_edge_host }}:14029"
+    christmas_allowed_hosts: "{{ (['localhost', '127.0.0.1', christmas_edge_host, ansible_host] | unique) | join(',') }}"
+    christmas_game_subnet: "{{ christmas_edge_host.rsplit('.', 1)[0] }}."
+    christmas_units_by_role:
+      service:
+        - name: service
+          directory: backend
+          command: "{{ christmas_venv }}/bin/daphne -b 127.0.0.1 -p 14030 config.service_asgi:application"
+        - name: frontend
+          directory: frontend
+          command: "{{ christmas_venv }}/bin/daphne -b 127.0.0.1 -p 14031 config.asgi:application"
+      movement:
+        - name: movement
+          directory: backend
+          command: "{{ christmas_venv }}/bin/daphne -b {{ ansible_host }} -p 14030 config.movement_asgi:application"
+      game:
+        - name: game
+          directory: frontend/minigames/hideout
+          command: /usr/bin/node lan-server.cjs
+    christmas_units: "{{ christmas_units_by_role[christmas_role] }}"
+    christmas_main_unit: "christmas-{{ christmas_role }}.service"
+    christmas_requirements: "{{ ['backend/requirements.txt', 'frontend/requirements.txt'] if christmas_role == 'service' else ['backend/requirements.txt'] }}"
+    christmas_unit_environment:
+      - /usr/bin/systemd-run
+      - --quiet
+      - --wait
+      - --pipe
+      - "--uid={{ ansible_user }}"
+      - "--property=EnvironmentFile={{ christmas_env_file }}"
+      - "--working-directory={{ christmas_app_dir }}/backend"
+      - "{{ christmas_venv }}/bin/python"
+
+  pre_tasks:
+    - name: Check inventory and server OS
+      ansible.builtin.assert:
+        that:
+          - groups['service'] | default([]) | length == 1
+          - groups['movement'] | default([]) | length == 2
+          - groups['game'] | default([]) | length == 1
+          - group_names | intersect(['service', 'movement', 'game']) | length == 1
+          - ansible_facts['distribution'] == 'Ubuntu'
+          - ansible_facts['distribution_version'] == '24.04'
+
+    - name: Validate Vault inputs before applying changes
+      ansible.builtin.assert:
+        that:
+          - (lookup('vars', item, default='') | string | length) > 0
+          - (lookup('vars', item, default='') | string | regex_search('[\r\n]')) is none
+        fail_msg: "Set {{ item }} to a non-empty single-line value in vault.local.yml."
+        quiet: true
+      loop:
+        - christmas_postgres_host
+        - christmas_postgres_db
+        - christmas_postgres_user
+        - christmas_postgres_password
+        - christmas_redis_url
+        - christmas_django_secret_key
+        - christmas_frontend_secret_key
+        - christmas_hideout_shared_secret
+      run_once: true
+
+    - name: Read the deploy branch revision
+      ansible.builtin.command:
+        argv: [git, ls-remote, --exit-code, "{{ christmas_repo }}", refs/heads/deploy]
+      delegate_to: localhost
+      become: false
+      run_once: true
+      changed_when: false
+      register: christmas_deploy_ref
+
+    - name: Read the pinned release.sha from GitHub
+      ansible.builtin.uri:
+        url: "https://raw.githubusercontent.com/playdatametaverse/playdatametaverse-christmas/{{ christmas_deploy_ref.stdout.split()[0] }}/release.sha"
+        return_content: true
+      delegate_to: localhost
+      become: false
+      run_once: true
+      register: christmas_release
+
+    - name: Validate the release SHA
+      ansible.builtin.assert:
+        that:
+          - (christmas_release.content | trim) is match('^[0-9a-f]{40}$')
+        fail_msg: "deploy/release.sha must contain a full application commit SHA."
+      run_once: true
+
+  tasks:
+    - name: Install role-specific packages
+      ansible.builtin.apt:
+        name: "{{ ['git'] + (['nodejs'] if christmas_role == 'game' else ['python3-venv']) + (['nginx'] if christmas_role == 'service' else []) }}"
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Create application and runtime directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ ansible_user }}"
+        mode: "0755"
+      loop:
+        - "{{ christmas_app_dir }}"
+        - "{{ christmas_venv | dirname }}"
+
+    - name: Create the app data directory
+      ansible.builtin.file:
+        path: "{{ christmas_data_dir }}"
+        state: directory
+        owner: "{{ ansible_user }}"
+        mode: "0750"
+
+    - name: Fetch and check out the pinned application commit
+      ansible.builtin.git:
+        repo: "{{ christmas_repo }}"
+        dest: "{{ christmas_app_dir }}"
+        version: "{{ christmas_release.content | trim }}"
+        refspec: "+refs/heads/main:refs/remotes/origin/main"
+      become: false
+      notify: Restart application
+
+    - name: Verify that the application commit belongs to main
+      ansible.builtin.command:
+        argv: [git, -C, "{{ christmas_app_dir }}", merge-base, --is-ancestor, HEAD, refs/remotes/origin/main]
+      become: false
+      changed_when: false
+
+    - name: Install Python requirements in the app virtual environment
+      ansible.builtin.pip:
+        requirements: "{{ christmas_app_dir }}/{{ item }}"
+        virtualenv: "{{ christmas_venv }}"
+        virtualenv_command: /usr/bin/python3 -m venv
+      become: false
+      loop: "{{ christmas_requirements }}"
+      when: christmas_role != 'game'
+      notify: Restart application
+
+    - name: Create the environment file directory
+      ansible.builtin.file:
+        path: "{{ christmas_env_file | dirname }}"
+        owner: root
+        group: root
+        mode: "0755"
+        state: directory
+
+    - name: Write the role environment file
+      ansible.builtin.template:
+        src: templates/christmas.env.j2
+        dest: "{{ christmas_env_file }}"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+      diff: false
+      notify: Restart application
+
+    - name: Verify the shared Redis connection before starting Django
+      ansible.builtin.command:
+        argv: >-
+          {{ christmas_unit_environment + ['-c',
+          'import os, redis; redis.Redis.from_url(os.environ["CAMPUS_REDIS_URL"], socket_connect_timeout=5, socket_timeout=5).ping()'] }}
+      when: christmas_role != 'game'
+      changed_when: false
+      no_log: true
+
+    - name: Check whether the existing PostgreSQL schema is current
+      ansible.builtin.command:
+        argv: "{{ christmas_unit_environment + ['manage.py', 'migrate', '--check', '--noinput'] }}"
+      when: christmas_role == 'service'
+      register: christmas_schema
+      changed_when: false
+      failed_when: christmas_schema.rc != 0 and not (christmas_apply_migrations | default(false) | bool)
+      no_log: true
+
+    - name: Apply reviewed migrations when explicitly requested
+      ansible.builtin.command:
+        argv: "{{ christmas_unit_environment + ['manage.py', 'migrate', '--noinput'] }}"
+      when:
+        - christmas_role == 'service'
+        - christmas_schema.rc != 0
+        - christmas_apply_migrations | default(false) | bool
+      no_log: true
+
+    - name: Install application systemd units
+      ansible.builtin.template:
+        src: templates/christmas.service.j2
+        dest: "/etc/systemd/system/christmas-{{ item.name }}.service"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: "{{ christmas_units }}"
+      notify: Restart application
+
+    - name: Allow the deploy account to restart its app unit
+      ansible.builtin.copy:
+        content: "{{ ansible_user }} ALL=(root) NOPASSWD: /usr/bin/systemctl restart {{ christmas_main_unit }}\n"
+        dest: /etc/sudoers.d/christmas-deploy
+        owner: root
+        group: root
+        mode: "0440"
+        validate: "/usr/sbin/visudo -cf %s"
+
+    - name: Configure the LAN frontend and game reverse proxy
+      ansible.builtin.template:
+        src: templates/christmas.nginx.conf.j2
+        dest: /etc/nginx/conf.d/christmas.conf
+        owner: root
+        group: root
+        mode: "0644"
+      when: christmas_role == 'service'
+      notify: Reload nginx
+
+    - name: Validate nginx configuration before reloading
+      ansible.builtin.command: /usr/sbin/nginx -t
+      when: christmas_role == 'service'
+      changed_when: false
+
+    - name: Apply pending service changes
+      ansible.builtin.meta: flush_handlers
+
+    - name: Enable and start the app units
+      ansible.builtin.systemd_service:
+        name: "christmas-{{ item.name }}.service"
+        enabled: true
+        state: started
+        daemon_reload: true
+      loop: "{{ christmas_units }}"
+
+    - name: Enable and start the LAN reverse proxy
+      ansible.builtin.systemd_service:
+        name: nginx
+        enabled: true
+        state: started
+      when: christmas_role == 'service'
+
+    - name: Wait for movement and game processes to listen
+      ansible.builtin.wait_for:
+        host: "{{ ansible_host }}"
+        port: "{{ 14046 if christmas_role == 'game' else 14030 }}"
+        timeout: 30
+      when: christmas_role != 'service'
+
+    - name: Check frontend health through the LAN proxy
+      ansible.builtin.uri:
+        url: "{{ christmas_public_origin }}/health/"
+      when: christmas_role == 'service'
+      register: christmas_health
+      until: christmas_health.status == 200
+      retries: 5
+      delay: 2
+
+  handlers:
+    - name: Restart application
+      ansible.builtin.systemd_service:
+        name: "{{ christmas_main_unit }}"
+        daemon_reload: true
+        state: restarted
+
+    - name: Reload nginx
+      ansible.builtin.systemd_service:
+        name: nginx
+        enabled: true
+        state: reloaded
