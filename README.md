@@ -67,7 +67,7 @@ docker compose up -d db
 ## 검증
 
 ```sh
-node --test frontend/tests/christmas-public.test.cjs frontend/minigames/hideout/tests/integration.test.cjs
+node --test frontend/tests/christmas-public.test.cjs frontend/tests/gift-market.test.cjs frontend/minigames/hideout/tests/integration.test.cjs
 .venv\Scripts\python backend/manage.py test campus.test_christmas_public points event_inventory gift_market --noinput
 ```
 

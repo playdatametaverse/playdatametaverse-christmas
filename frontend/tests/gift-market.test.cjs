@@ -7,18 +7,19 @@ const sale=(id,state)=>({order:{request_uuid:id,product_code:'NOTE',unit_qty:1,s
 const settle=()=>new Promise(resolve=>setTimeout(resolve,20));
 
 function page(answer,stored={}){
-  const node=()=>({children:[],textContent:'',disabled:false,open:false,setAttribute(){},append(...rows){this.children.push(...rows);},
+  const node=()=>({children:[],contains:()=>true,focus(){},textContent:'',disabled:false,open:false,setAttribute(){},append(...rows){this.children.push(...rows);},
     showModal(){this.open=true;},close(){this.open=false;}});
   const ids={marketDialog:node(),marketProducts:node(),marketStatus:node(),marketClose:node(),marketBalance:node(),mapInventory:node()},held={NOTE:node(),BIG_SNOWBALL:node()};
   ids.mapInventory.querySelector=selector=>held[selector.match(/=(\w+)/)[1]];
-  const calls=[],window={addEventListener(){},dispatchEvent(){}};
-  vm.runInNewContext(source,{window,crypto,AbortController,CustomEvent:class{},clearTimeout,setTimeout:(run,ms)=>setTimeout(run,ms===2000?0:ms).unref(),
+  const calls=[],handlers={},ticks=[],window={addEventListener(type,run){handlers[type]=run;},dispatchEvent(){}};
+  vm.runInNewContext(source,{window,crypto,AbortController,CustomEvent:class{},clearTimeout,setInterval:run=>ticks.push(run),setTimeout:(run,ms)=>setTimeout(run,ms===2000?0:ms).unref(),
     document:{cookie:'campus_csrftoken=t',getElementById:id=>ids[id],createElement:node},
     sessionStorage:{getItem:key=>stored[key]??null,setItem:(key,value)=>{stored[key]=value;},removeItem:key=>{delete stored[key];}},
     fetch:async(url,options)=>{const call={path:url.replace('/api/christmas/market/',''),method:options.method,body:options.body&&JSON.parse(options.body)};
       calls.push(call);const [status,data]=await answer(call,calls);return {status,json:async()=>data};}});
   const cards=()=>ids.marketProducts.children.map(({children})=>({button:children[4],reason:children[5].textContent}));
-  return {calls,cards,held,ids,stored,window};
+  handlers['campus:ready']();
+  return {calls,cards,held,ids,stored,window,handlers,tick:()=>ticks.forEach(run=>run())};
 }
 
 test('cards explain why a product cannot be bought',async()=>{
@@ -67,4 +68,36 @@ test('a slow older read cannot overwrite the counts after a purchase',async()=>{
   });await settle();
   view.window.CampusMarket.open();view.cards()[0].button.onclick();await settle();release();await settle();
   assert.equal(view.held.NOTE.textContent,'1장');
+});
+test('a gateway error is not taken as a failed purchase',async()=>{
+  let sent;
+  const view=page(async call=>{
+    if(call.method==='POST'){sent=call.body.request_uuid;return [502,{error:'bad_gateway'}];}
+    return [200,call.path===''?market(200,0,0):sale(sent,market(100,1,0))];
+  });await settle();
+  view.cards()[0].button.onclick();assert.ok(view.cards()[0].button.disabled);await settle();
+  assert.equal(view.held.NOTE.textContent,'1장');assert.equal(view.ids.marketStatus.textContent,'쪽지 1장 구매 완료');
+});
+test('trying again after an unanswered purchase reuses its number, a new purchase does not',async()=>{
+  let lost=true;const sent=[];
+  const view=page(async call=>{
+    if(call.method==='POST'){sent.push(call.body.request_uuid);if(lost)throw new Error('timeout');return [200,sale(call.body.request_uuid,market(300,1,0))];}
+    return call.path===''?[200,market(400,0,0)]:[404,{error:'order_not_found'}];
+  });await settle();
+  const {button}=view.cards()[0];
+  button.onclick();await settle();assert.ok(!button.disabled);
+  lost=false;button.onclick();await settle();button.onclick();await settle();
+  assert.equal(sent[1],sent[0]);assert.notEqual(sent[2],sent[0]);
+});
+test('an open window notices the opening time and a lifted freeze loads the counts',async()=>{
+  let state={...market(200,0,0),is_open:false};
+  const view=page(async()=>[200,state]);await settle();await view.window.CampusMarket.open();
+  assert.ok(view.cards()[0].button.disabled);state=market(200,0,0);view.tick();await settle();assert.ok(!view.cards()[0].button.disabled);
+  let frozen=true;const paused=page(async()=>frozen?[423,{error:'강의 중'}]:[200,market(200,3,0)]);await settle();
+  frozen=false;paused.handlers['campus:freeze']({detail:{blocking:false}});await settle();assert.equal(paused.held.NOTE.textContent,'3장');
+});
+test('a missing event is reported at once',async()=>{
+  const view=page(async call=>call.method==='POST'?[503,{error:'event_not_configured',message:'이벤트가 설정되지 않았습니다.'}]:[200,market(200,0,0)]);await settle();
+  view.cards()[0].button.onclick();await settle();
+  assert.equal(view.ids.marketStatus.textContent,'이벤트가 설정되지 않았습니다.');assert.ok(!view.cards()[0].button.disabled);
 });

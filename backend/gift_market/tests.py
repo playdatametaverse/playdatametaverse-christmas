@@ -7,8 +7,9 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from christmas.models import EventDefinition, Inventory, InventoryLedger, MarketOrder
+from christmas.models import EventDefinition, Inventory, InventoryLedger, MarketOrder, Participant
 from event_inventory.service import InventoryError, ensure_inventory
+from eventing.models import ClassGroup
 from points.models import PointLedger
 from points.service import grant_points, wallet_balance
 
@@ -95,6 +96,21 @@ class MarketTests(TestCase):
         self.buy(request_uuid=key)
         self.assertEqual(self.buy('BIG_SNOWBALL', key).json()['error'], 'request_conflict')
         self.assertEqual(self.state(), (900, 1, 0))
+
+    def test_first_note_moves_the_tutorial_on(self):
+        player = Participant.objects.create(event_id=EVENT, user=self.user, class_group=ClassGroup.objects.first(),
+                                            participant_role='STUDENT', role_source='COHORT', tutorial_step='GAME01_DONE')
+        step = lambda: Participant.objects.get(pk=player.pk).tutorial_step
+        self.buy()
+        self.assertEqual(step(), 'GAME01_DONE')
+        self.fund(300)
+        self.buy('BIG_SNOWBALL')
+        self.assertEqual(step(), 'GAME01_DONE')
+        self.buy()
+        self.assertEqual(step(), 'NOTE_BOUGHT')
+        self.buy()
+        self.assertEqual(list(MarketOrder.objects.filter(is_tutorial=True).values_list('product_code', 'status')),
+                         [('NOTE', 'SUCCEEDED')])
 
     def test_failed_delivery_cancels_payment_and_order(self):
         self.fund(100)

@@ -4,7 +4,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from campus.snow_arena import is_open
-from christmas.models import Inventory, MarketOrder
+from christmas.models import Inventory, MarketOrder, Participant
 from event_inventory.service import ITEMS, change_inventory, lock_inventory
 from points.service import PointError, lock_wallet, parse_uuid4, spend_points, wallet_balance
 
@@ -52,9 +52,13 @@ def purchase(user, product_code, request_uuid, received_at):
             reject_reason = MarketOrder.RejectReason.INSUFFICIENT_SHARD
         elif getattr(inventory, field) + product['unit_qty'] > limit:
             reject_reason = MarketOrder.RejectReason.LIMIT_EXCEEDED
+        # The first note moves the tutorial on; the wish tree accepts a first registration only after this (DB-07 5).
+        is_tutorial = reject_reason is None and product_code == 'NOTE' and bool(Participant.objects.filter(
+            event_id=inventory.event_id, user=user, tutorial_step=Participant.TutorialStep.GAME01_DONE,
+        ).update(tutorial_step=Participant.TutorialStep.NOTE_BOUGHT, updated_at=timezone.now()))
         order = MarketOrder.objects.create(
             inventory=inventory, request_uuid=request_uuid, product_code=product_code,
-            unit_qty=product['unit_qty'], price=product['price'], reject_reason=reject_reason,
+            unit_qty=product['unit_qty'], price=product['price'], is_tutorial=is_tutorial, reject_reason=reject_reason,
             status=MarketOrder.Status.REJECTED if reject_reason else MarketOrder.Status.SUCCEEDED,
             received_at=received_at, decided_at=timezone.now())
         if reject_reason is None:

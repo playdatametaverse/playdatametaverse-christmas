@@ -8,7 +8,7 @@
   const icons={NOTE:'📝',BIG_SNOWBALL:'❄️'},cards=new Map();
   const count=value=>value.toLocaleString('ko-KR');
   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-  let state=null,pending=sessionStorage.getItem(KEY),checking=false,version=0;
+  let state=null,pending=sessionStorage.getItem(KEY),checking=false,version=0,asked=null;
 
   function requestId(){
     if(crypto.randomUUID)return crypto.randomUUID();
@@ -73,20 +73,28 @@
   }
   function finish(data){
     pending=null;sessionStorage.removeItem(KEY);version++;
+    if(data.order)asked=null;
     if(data.products)state=data;
     render();
     const sold=data.order?.status==='SUCCEEDED'&&state.products.find(product=>product.product_code===data.order.product_code);
     say(sold?`${sold.name} ${data.order.unit_qty}${sold.unit} 구매 완료`:data.message||'구매하지 못했어요.');
     if(sold)window.dispatchEvent(new CustomEvent('campus:wallet'));
+    if(!dialog.open||dialog.contains(document.activeElement))return;
+    const button=cards.get(data.order?.product_code)?.button; // Disabling the pressed button dropped the focus.
+    (button&&!button.disabled?button:$('marketClose')).focus({preventScroll:true});
   }
   async function buy(code){
     const product=state.products.find(item=>item.product_code===code);
     if(pending||blocked(product))return;
-    pending=requestId();sessionStorage.setItem(KEY,pending);
-    render();say('구매하고 있어요…');
+    // Until an order is known for it, the same purchase keeps its number, so trying again cannot buy twice.
+    if(asked?.code!==code)asked={code,id:requestId()};
+    pending=asked.id;sessionStorage.setItem(KEY,pending);
+    checking=true;render();say('구매하고 있어요…');
     let answer=null;
     try{answer=await call('orders/',{product_code:code,request_uuid:pending});}catch{ /* The server may still have sold it. */ }
-    if(answer&&(answer.data.order||answer.code<500))finish(answer.data);else await check();
+    checking=false;
+    if(answer&&(answer.data.order||answer.code<500||answer.data.error==='event_not_configured'))finish(answer.data);
+    else await check();
   }
   async function check(){
     if(!pending)return;
@@ -104,7 +112,7 @@
     checking=false;
   }
   $('marketClose').onclick=()=>dialog.close();
-  window.addEventListener('campus:freeze',event=>{if(event.detail?.blocking!==false)dialog.close();});
+  window.addEventListener('campus:freeze',event=>{if(event.detail?.blocking!==false)dialog.close();else if(!state)refresh();});
   // Other features that use notes or snowballs dispatch this after a confirmed change.
   window.addEventListener('campus:inventory',()=>refresh());
   window.CampusMarket={
@@ -115,5 +123,8 @@
       await check();
     }
   };
-  refresh();check();
+  // The shop may open or close while the window is on screen.
+  setInterval(()=>{if(dialog.open&&state&&!state.is_open&&!pending)refresh();},10000);
+  refresh();
+  window.addEventListener('campus:ready',()=>check(),{once:true}); // The result is shown as a map notice.
 })();
