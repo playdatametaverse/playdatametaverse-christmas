@@ -11,7 +11,8 @@ from django.http import Http404
 from django.utils import timezone
 from .models import Subject, Difficulty, QuestionType, Question, LearningSession, SessionQuestion, UserAnswer
 from .content_catalog import get_learning_content
-from .point_integration import ensure_wallet, grant_answer_points
+from .point_integration import grant_answer_points
+from points.service import ensure_wallet
 from eventing.events import record_content_open
 from eventing.models import ContentItem, PlatformSession
 

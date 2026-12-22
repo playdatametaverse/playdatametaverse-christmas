@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "accounts.apps.AccountsConfig",
     "campus.apps.CampusConfig",
+    "points.apps.PointsConfig",
     "learning.apps.LearningConfig",
     "eventing.apps.EventingConfig",
     "community.apps.CommunityConfig",

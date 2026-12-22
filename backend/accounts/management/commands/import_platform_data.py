@@ -12,6 +12,10 @@ from django.core.management.color import no_style
 from django.db import connection, models, transaction
 from django.utils import timezone
 
+from learning.models import UserAnswer
+from learning.point_integration import REASON_CODE, answer_description
+from points.models import PointLedger
+
 
 class Command(BaseCommand):
     help = 'Import an export into a fresh PostgreSQL database. Default: validate and roll back. Source dump retains excluded records.'
@@ -117,6 +121,12 @@ class Command(BaseCommand):
                         pending.remove(Model); done.add(table); progress = True
                     if not progress:
                         raise ValueError('Unresolved table dependencies: ' + ', '.join(m._meta.db_table for m in pending))
+                # Dumps made before the points app do not say what each grant was for.
+                unlabeled = PointLedger.objects.filter(reason_code='')
+                for answer in UserAnswer.objects.filter(attempt_uuid__in=unlabeled.values('request_uuid')).select_related(
+                        'session_question__session'):
+                    unlabeled.filter(request_uuid=answer.attempt_uuid).update(
+                        reason_code=REASON_CODE, description=answer_description(answer))
                 Position = apps.get_model('accounts', 'Position')
                 for old_user, row in profiles.items():
                     if row.get('last_position') is not None:
