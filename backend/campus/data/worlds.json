@@ -13,7 +13,7 @@
       "rooms": [
         {
           "id": "left-top",
-          "name": "5·6·7 통합 강의실",
+          "name": "눈싸움장",
           "x": 30,
           "y": 36,
           "w": 450,
@@ -154,7 +154,7 @@
         },
         {
           "id": "office",
-          "name": "직원실",
+          "name": "직원실 게임존",
           "x": 2206.5,
           "y": 36,
           "w": 175.5,
@@ -179,8 +179,8 @@
           ]
         },
         {
-          "id": "stairs",
-          "name": "계단",
+          "id": "lift",
+          "name": "엔코아 18층 엘리베이터",
           "x": 2206.5,
           "y": 817.5,
           "w": 175.5,
@@ -194,48 +194,8 @@
           "labelY": 919.8
         },
         {
-          "id": "consult-b",
-          "name": "상담실 B",
-          "x": 2053.5,
-          "y": 946.5,
-          "w": 82.5,
-          "h": 130.5,
-          "floor": "orange",
-          "target": [
-            2073,
-            1048.5
-          ],
-          "photo": "assets/consult.png",
-          "description": "사진의 주황색 벽을 반영한 상담실 B입니다. 작은 상담 테이블, 의자, PC 모니터를 배치했습니다.",
-          "tags": [
-            "주황색 벽",
-            "상담 테이블",
-            "PC 모니터"
-          ]
-        },
-        {
-          "id": "consult-a",
-          "name": "상담실 A",
-          "x": 2136,
-          "y": 946.5,
-          "w": 72,
-          "h": 130.5,
-          "floor": "yellow",
-          "target": [
-            2155.5,
-            1048.5
-          ],
-          "photo": "assets/consult.png",
-          "description": "사진의 노란색 벽을 반영한 상담실 A입니다. 상담 테이블과 의자, PC 모니터가 있는 밝은 공간입니다.",
-          "tags": [
-            "노란색 벽",
-            "상담 테이블",
-            "PC 모니터"
-          ]
-        },
-        {
           "id": "meeting-l2-a",
-          "name": "회의공간 1",
+          "name": "몸 녹이는 방",
           "x": 580.5,
           "y": 637.5,
           "w": 211.5,
@@ -248,7 +208,7 @@
         },
         {
           "id": "meeting-l2-b",
-          "name": "회의공간 2",
+          "name": "눈 뭉치는 방",
           "x": 580.5,
           "y": 796.5,
           "w": 211.5,
@@ -290,33 +250,8 @@
         1998.75,
         910.5
       ],
-      "portals": [
-        {
-          "x": 2218.5,
-          "y": 829.5,
-          "w": 150,
-          "h": 25.2,
-          "objectId": "campus-roof-stairs"
-        }
-      ],
+      "portals": [],
       "objects": [
-        {
-          "id": "extinguisher-meeting2",
-          "type": "fire-extinguisher",
-          "name": "소화기 · 옥상 이동",
-          "toFloor": "rooftop",
-          "arrival": [
-            145,
-            1610
-          ],
-          "confirmTransfer": true,
-          "footprint": {
-            "x": 487.5,
-            "y": 912,
-            "w": 24,
-            "h": 33
-          }
-        },
         {
           "id": "object-384",
           "type": "glass-wall",
@@ -352,23 +287,6 @@
           }
         },
         {
-          "id": "campus-roof-stairs",
-          "type": "stairs",
-          "name": "옥상으로 올라가기",
-          "toFloor": "rooftop",
-          "arrival": [
-            2325,
-            1565
-          ],
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 2218.5,
-            "y": 829.5,
-            "w": 150,
-            "h": 105
-          }
-        },
-        {
           "id": "class3-4-noticeboard",
           "type": "noticeboard",
           "name": "PLAYDATA 대형 게시판",
@@ -383,193 +301,6 @@
             "y": 40.5,
             "w": 510,
             "h": 1.5
-          }
-        },
-        {
-          "id": "reference-campus-0",
-          "type": "rug",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 45,
-            "y": 56,
-            "w": 420,
-            "h": 1053.5
-          }
-        },
-        {
-          "id": "reference-campus-1",
-          "type": "winter-reference-sign",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 55,
-            "y": 52,
-            "w": 400,
-            "h": 8
-          }
-        },
-        {
-          "id": "reference-campus-2",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 190,
-            "y": 160,
-            "w": 170,
-            "h": 66
-          }
-        },
-        {
-          "id": "reference-campus-4",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 90,
-            "y": 260,
-            "w": 46,
-            "h": 46
-          }
-        },
-        {
-          "id": "reference-campus-7",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 390,
-            "y": 310,
-            "w": 46,
-            "h": 46
-          }
-        },
-        {
-          "id": "reference-campus-8",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 48,
-            "y": 64,
-            "w": 72,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-campus-9",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 380,
-            "y": 64,
-            "w": 72,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-campus-10",
-          "type": "winter-ribbon-lamp",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 46,
-            "y": 127,
-            "w": 10,
-            "h": 10
-          }
-        },
-        {
-          "id": "reference-campus-11",
-          "type": "winter-ribbon-lamp",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 454,
-            "y": 127,
-            "w": 10,
-            "h": 10
-          }
-        },
-        {
-          "id": "reference-campus-17",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 190,
-            "y": 430,
-            "w": 170,
-            "h": 66
-          }
-        },
-        {
-          "id": "reference-campus-19",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 90,
-            "y": 600,
-            "w": 46,
-            "h": 46
-          }
-        },
-        {
-          "id": "reference-campus-22",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 390,
-            "y": 690,
-            "w": 46,
-            "h": 46
-          }
-        },
-        {
-          "id": "reference-campus-32",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 190,
-            "y": 700,
-            "w": 170,
-            "h": 66
-          }
-        },
-        {
-          "id": "reference-campus-33",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 190,
-            "y": 970,
-            "w": 170,
-            "h": 66
-          }
-        },
-        {
-          "id": "reference-campus-34",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 90,
-            "y": 940,
-            "w": 46,
-            "h": 46
-          }
-        },
-        {
-          "id": "reference-campus-37",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 390,
-            "y": 1000,
-            "w": 46,
-            "h": 46
-          }
-        },
-        {
-          "id": "reference-campus-42",
-          "type": "winter-light-rail",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 45,
-            "y": 1114.5,
-            "w": 420,
-            "h": 4
           }
         },
         {
@@ -760,28 +491,6 @@
           }
         },
         {
-          "id": "reference-campus-110",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 2271.5,
-            "y": 565.5,
-            "w": 46,
-            "h": 46
-          }
-        },
-        {
-          "id": "reference-campus-111",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 2226.5,
-            "y": 772.5,
-            "w": 135.5,
-            "h": 24
-          }
-        },
-        {
           "id": "reference-campus-140",
           "type": "winter-art",
           "confirmTransfer": false,
@@ -851,255 +560,6 @@
           }
         },
         {
-          "id": "sql-exterior-rug",
-          "type": "rug",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 807,
-            "y": 573.5,
-            "w": 275.5,
-            "h": 353
-          }
-        },
-        {
-          "id": "sql-exterior-sign",
-          "type": "wall-sign",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 797,
-            "y": 632.25,
-            "w": 3,
-            "h": 235.5
-          }
-        },
-        {
-          "id": "sql-exterior-bench-0",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 892.75,
-            "y": 668.5,
-            "w": 103.7,
-            "h": 40.26
-          }
-        },
-        {
-          "id": "sql-exterior-bench-1",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 892.75,
-            "y": 828.5,
-            "w": 103.7,
-            "h": 40.26
-          }
-        },
-        {
-          "id": "sql-exterior-learning-0",
-          "type": "rug",
-          "name": "SQL 객관식",
-          "action": "learning",
-          "contentType": "sql_multiple_choice",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 817,
-            "y": 892.5,
-            "w": 45,
-            "h": 35
-          }
-        },
-        {
-          "id": "sql-exterior-learning-1",
-          "type": "rug",
-          "name": "SQL 코드 빈칸 채우기",
-          "action": "learning",
-          "contentType": "sql_fill_blank",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1027.5,
-            "y": 892.5,
-            "w": 45,
-            "h": 35
-          }
-        },
-        {
-          "id": "sql-exterior-rail",
-          "type": "winter-light-rail",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 807,
-            "y": 931.5,
-            "w": 275.5,
-            "h": 4
-          }
-        },
-        {
-          "id": "cs-exterior-rug",
-          "type": "rug",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1112.5,
-            "y": 573.5,
-            "w": 275.5,
-            "h": 353
-          }
-        },
-        {
-          "id": "cs-exterior-sign",
-          "type": "wall-sign",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1102.5,
-            "y": 632.25,
-            "w": 3,
-            "h": 235.5
-          }
-        },
-        {
-          "id": "cs-exterior-bench-0",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1198.25,
-            "y": 668.5,
-            "w": 103.7,
-            "h": 40.26
-          }
-        },
-        {
-          "id": "cs-exterior-bench-1",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1198.25,
-            "y": 828.5,
-            "w": 103.7,
-            "h": 40.26
-          }
-        },
-        {
-          "id": "cs-exterior-learning-0",
-          "type": "rug",
-          "name": "CS 객관식",
-          "action": "learning",
-          "contentType": "cs_multiple_choice",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1122.5,
-            "y": 892.5,
-            "w": 45,
-            "h": 35
-          }
-        },
-        {
-          "id": "cs-exterior-learning-1",
-          "type": "rug",
-          "name": "CS 개념 빈칸 채우기",
-          "action": "learning",
-          "contentType": "cs_fill_blank",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1333,
-            "y": 892.5,
-            "w": 45,
-            "h": 35
-          }
-        },
-        {
-          "id": "cs-exterior-rail",
-          "type": "winter-light-rail",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1112.5,
-            "y": 931.5,
-            "w": 275.5,
-            "h": 4
-          }
-        },
-        {
-          "id": "python-exterior-rug",
-          "type": "rug",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1418,
-            "y": 573.5,
-            "w": 275.5,
-            "h": 353
-          }
-        },
-        {
-          "id": "python-exterior-sign",
-          "type": "wall-sign",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1408,
-            "y": 632.25,
-            "w": 3,
-            "h": 235.5
-          }
-        },
-        {
-          "id": "python-exterior-bench-0",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1503.75,
-            "y": 668.5,
-            "w": 103.7,
-            "h": 40.26
-          }
-        },
-        {
-          "id": "python-exterior-bench-1",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1503.75,
-            "y": 828.5,
-            "w": 103.7,
-            "h": 40.26
-          }
-        },
-        {
-          "id": "python-exterior-learning-0",
-          "type": "rug",
-          "name": "Python 객관식",
-          "action": "learning",
-          "contentType": "python_multiple_choice",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1428,
-            "y": 892.5,
-            "w": 45,
-            "h": 35
-          }
-        },
-        {
-          "id": "python-exterior-learning-1",
-          "type": "rug",
-          "name": "Python 코드 빈칸 채우기",
-          "action": "learning",
-          "contentType": "python_fill_blank",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1638.5,
-            "y": 892.5,
-            "w": 45,
-            "h": 35
-          }
-        },
-        {
-          "id": "python-exterior-rail",
-          "type": "winter-light-rail",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1418,
-            "y": 931.5,
-            "w": 275.5,
-            "h": 4
-          }
-        },
-        {
           "id": "christmas-signature-tree",
           "type": "winter-art",
           "name": "크리스마스 소원 트리",
@@ -1140,50 +600,6 @@
           "footprint": {
             "x": 1550,
             "y": 225,
-            "w": 22,
-            "h": 22
-          }
-        },
-        {
-          "id": "christmas-vignette-campus-4",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 105,
-            "y": 420,
-            "w": 22,
-            "h": 22
-          }
-        },
-        {
-          "id": "christmas-vignette-campus-5",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 330,
-            "y": 560,
-            "w": 22,
-            "h": 22
-          }
-        },
-        {
-          "id": "christmas-vignette-campus-6",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 82,
-            "y": 800,
-            "w": 22,
-            "h": 22
-          }
-        },
-        {
-          "id": "christmas-vignette-campus-7",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 310,
-            "y": 880,
             "w": 22,
             "h": 22
           }
@@ -1677,30 +1093,6 @@
           }
         },
         {
-          "id": "christmas-wall-garland-campus-19-0",
-          "type": "christmas-wall-garland",
-          "name": "벽걸이 크리스마스 가랜드",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 2212.5,
-            "y": 44,
-            "w": 1,
-            "h": 189.25
-          }
-        },
-        {
-          "id": "christmas-wall-garland-campus-19-1",
-          "type": "christmas-wall-garland",
-          "name": "벽걸이 크리스마스 가랜드",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 2212.5,
-            "y": 233.25,
-            "w": 1,
-            "h": 189.25
-          }
-        },
-        {
           "id": "christmas-wall-garland-campus-20-0",
           "type": "christmas-wall-garland",
           "name": "벽걸이 크리스마스 가랜드",
@@ -1720,18 +1112,6 @@
           "footprint": {
             "x": 2214.5,
             "y": 526.5,
-            "w": 159.5,
-            "h": 1
-          }
-        },
-        {
-          "id": "christmas-wall-garland-campus-24-0",
-          "type": "christmas-wall-garland",
-          "name": "벽걸이 크리스마스 가랜드",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 2214.5,
-            "y": 823.5,
             "w": 159.5,
             "h": 1
           }
@@ -1827,37 +1207,19 @@
           }
         },
         {
-          "id": "manager-songhee",
+          "id": "manager-yebin-arena",
           "type": "winter-manager",
-          "name": "송희 매니저님",
+          "name": "예빈 매니저님",
           "action": "manager_greet",
           "confirmTransfer": false,
           "interactionPoint": [
-            685,
-            770
+            843,
+            427
           ],
-          "interactionRadius": 65,
+          "interactionRadius": 54,
           "footprint": {
-            "x": 676,
-            "y": 713,
-            "w": 18,
-            "h": 14
-          }
-        },
-        {
-          "id": "manager-huiae",
-          "type": "winter-manager",
-          "name": "희애 매니저님",
-          "action": "manager_greet",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            1160,
-            520
-          ],
-          "interactionRadius": 65,
-          "footprint": {
-            "x": 1151,
-            "y": 463,
+            "x": 834,
+            "y": 420,
             "w": 18,
             "h": 14
           }
@@ -1871,6 +1233,488 @@
             "y": 846,
             "w": 100,
             "h": 30
+          }
+        },
+        {
+          "id": "arcade-1",
+          "type": "winter-arcade",
+          "name": "01 뒤섞인 트리 장식",
+          "confirmTransfer": false,
+          "interactionRadius": 51,
+          "footprint": {
+            "x": 2211.5,
+            "y": 346,
+            "w": 56,
+            "h": 62
+          }
+        },
+        {
+          "id": "arcade-2",
+          "type": "winter-arcade",
+          "name": "02 산타의 선물 분류",
+          "confirmTransfer": false,
+          "interactionRadius": 51,
+          "footprint": {
+            "x": 2211.5,
+            "y": 275,
+            "w": 56,
+            "h": 62
+          }
+        },
+        {
+          "id": "arcade-3",
+          "type": "winter-arcade",
+          "name": "03 루돌프의 선물 배달",
+          "confirmTransfer": false,
+          "interactionRadius": 51,
+          "footprint": {
+            "x": 2211.5,
+            "y": 204,
+            "w": 56,
+            "h": 62
+          }
+        },
+        {
+          "id": "arcade-4",
+          "type": "winter-arcade",
+          "name": "04 얼어붙은 선물상자",
+          "confirmTransfer": false,
+          "interactionRadius": 51,
+          "footprint": {
+            "x": 2211.5,
+            "y": 133,
+            "w": 56,
+            "h": 62
+          }
+        },
+        {
+          "id": "arcade-5",
+          "type": "winter-arcade",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 2211.5,
+            "y": 62,
+            "w": 56,
+            "h": 62
+          }
+        },
+        {
+          "id": "lift",
+          "type": "winter-lift",
+          "name": "엔코아 18층 엘리베이터",
+          "confirmTransfer": false,
+          "interactionRadius": 13,
+          "footprint": {
+            "x": 2262,
+            "y": 818,
+            "w": 76,
+            "h": 12
+          }
+        },
+        {
+          "id": "bull",
+          "type": "winter-target",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 2100,
+            "y": 78,
+            "w": 26,
+            "h": 6
+          }
+        },
+        {
+          "id": "photo",
+          "type": "winter-photo",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 2269,
+            "y": 632,
+            "w": 54,
+            "h": 54
+          }
+        },
+        {
+          "id": "manager-yebin",
+          "type": "winter-manager",
+          "name": "예빈 매니저님",
+          "action": "manager_greet",
+          "confirmTransfer": false,
+          "interactionPoint": [
+            1498.75,
+            658
+          ],
+          "interactionRadius": 53,
+          "footprint": {
+            "x": 1489.75,
+            "y": 651,
+            "w": 18,
+            "h": 14
+          }
+        },
+        {
+          "id": "Python-board",
+          "type": "winter-board",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 1416.75,
+            "y": 668,
+            "w": 10,
+            "h": 134
+          }
+        },
+        {
+          "id": "Python-teacher",
+          "type": "winter-desk",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 1439.75,
+            "y": 623,
+            "w": 42,
+            "h": 60
+          }
+        },
+        {
+          "id": "Python-desk-0",
+          "type": "winter-desk",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 1468.75,
+            "y": 794,
+            "w": 42,
+            "h": 60
+          }
+        },
+        {
+          "id": "Python-desk-1",
+          "type": "winter-desk",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 1572.75,
+            "y": 696,
+            "w": 42,
+            "h": 60
+          }
+        },
+        {
+          "id": "Python-desk-2",
+          "type": "winter-desk",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 1579.75,
+            "y": 843,
+            "w": 42,
+            "h": 60
+          }
+        },
+        {
+          "id": "manager-huiae",
+          "type": "winter-manager",
+          "name": "희애 매니저님",
+          "action": "manager_greet",
+          "confirmTransfer": false,
+          "interactionPoint": [
+            887.75,
+            658
+          ],
+          "interactionRadius": 53,
+          "footprint": {
+            "x": 878.75,
+            "y": 651,
+            "w": 18,
+            "h": 14
+          }
+        },
+        {
+          "id": "SQL-board",
+          "type": "winter-board",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 805.75,
+            "y": 668,
+            "w": 10,
+            "h": 134
+          }
+        },
+        {
+          "id": "SQL-teacher",
+          "type": "winter-desk",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 828.75,
+            "y": 623,
+            "w": 42,
+            "h": 60
+          }
+        },
+        {
+          "id": "SQL-desk-0",
+          "type": "winter-desk",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 857.75,
+            "y": 794,
+            "w": 42,
+            "h": 60
+          }
+        },
+        {
+          "id": "SQL-desk-1",
+          "type": "winter-desk",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 961.75,
+            "y": 696,
+            "w": 42,
+            "h": 60
+          }
+        },
+        {
+          "id": "SQL-desk-2",
+          "type": "winter-desk",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 968.75,
+            "y": 843,
+            "w": 42,
+            "h": 60
+          }
+        },
+        {
+          "id": "manager-jeonghun",
+          "type": "winter-manager",
+          "name": "정훈 매니저님",
+          "action": "manager_greet",
+          "confirmTransfer": false,
+          "interactionPoint": [
+            1193.25,
+            658
+          ],
+          "interactionRadius": 53,
+          "footprint": {
+            "x": 1184.25,
+            "y": 651,
+            "w": 18,
+            "h": 14
+          }
+        },
+        {
+          "id": "CS-board",
+          "type": "winter-board",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 1111.25,
+            "y": 668,
+            "w": 10,
+            "h": 134
+          }
+        },
+        {
+          "id": "CS-teacher",
+          "type": "winter-desk",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 1134.25,
+            "y": 623,
+            "w": 42,
+            "h": 60
+          }
+        },
+        {
+          "id": "CS-desk-0",
+          "type": "winter-desk",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 1163.25,
+            "y": 794,
+            "w": 42,
+            "h": 60
+          }
+        },
+        {
+          "id": "CS-desk-1",
+          "type": "winter-desk",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 1267.25,
+            "y": 696,
+            "w": 42,
+            "h": 60
+          }
+        },
+        {
+          "id": "CS-desk-2",
+          "type": "winter-desk",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 1274.25,
+            "y": 843,
+            "w": 42,
+            "h": 60
+          }
+        },
+        {
+          "id": "reference-campus-0",
+          "type": "rug",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 45,
+            "y": 56,
+            "w": 420,
+            "h": 1053.5
+          }
+        },
+        {
+          "id": "reference-campus-10",
+          "type": "winter-ribbon-lamp",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 46,
+            "y": 127,
+            "w": 10,
+            "h": 10
+          }
+        },
+        {
+          "id": "reference-campus-11",
+          "type": "winter-ribbon-lamp",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 454,
+            "y": 127,
+            "w": 10,
+            "h": 10
+          }
+        },
+        {
+          "id": "reference-campus-42",
+          "type": "winter-light-rail",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 45,
+            "y": 1114.5,
+            "w": 420,
+            "h": 4
+          }
+        },
+        {
+          "id": "sql-exterior-rug",
+          "type": "rug",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 807,
+            "y": 573.5,
+            "w": 275.5,
+            "h": 353
+          }
+        },
+        {
+          "id": "sql-exterior-rail",
+          "type": "winter-light-rail",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 807,
+            "y": 931.5,
+            "w": 275.5,
+            "h": 4
+          }
+        },
+        {
+          "id": "cs-exterior-rug",
+          "type": "rug",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 1112.5,
+            "y": 573.5,
+            "w": 275.5,
+            "h": 353
+          }
+        },
+        {
+          "id": "cs-exterior-rail",
+          "type": "winter-light-rail",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 1112.5,
+            "y": 931.5,
+            "w": 275.5,
+            "h": 4
+          }
+        },
+        {
+          "id": "python-exterior-rug",
+          "type": "rug",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 1418,
+            "y": 573.5,
+            "w": 275.5,
+            "h": 353
+          }
+        },
+        {
+          "id": "python-exterior-rail",
+          "type": "winter-light-rail",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 1418,
+            "y": 931.5,
+            "w": 275.5,
+            "h": 4
+          }
+        },
+        {
+          "id": "snow-rug",
+          "type": "rug",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 89,
+            "y": 197,
+            "w": 292,
+            "h": 868
+          }
+        },
+        {
+          "id": "arena-fire",
+          "type": "arena-fixture",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 699,
+            "y": 654,
+            "w": 32,
+            "h": 30
+          }
+        },
+        {
+          "id": "arena-pile",
+          "type": "arena-fixture",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 727,
+            "y": 815,
+            "w": 49,
+            "h": 113
+          }
+        },
+        {
+          "id": "arena-sign",
+          "type": "arena-fixture",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 39,
+            "y": 40,
+            "w": 420,
+            "h": 10
+          }
+        },
+        {
+          "id": "arena-snowman",
+          "type": "arena-fixture",
+          "confirmTransfer": false,
+          "footprint": {
+            "x": 211,
+            "y": 604,
+            "w": 48,
+            "h": 48
           }
         }
       ],
@@ -1934,42 +1778,7 @@
         {
           "x": 2053.5,
           "y": 946.5,
-          "w": 0,
-          "h": 0,
-          "pad": 5
-        },
-        {
-          "x": 2053.5,
-          "y": 946.5,
-          "w": 10.5,
-          "h": 0,
-          "pad": 5
-        },
-        {
-          "x": 2110.5,
-          "y": 946.5,
-          "w": 25.5,
-          "h": 0,
-          "pad": 5
-        },
-        {
-          "x": 2136,
-          "y": 946.5,
-          "w": 12,
-          "h": 0,
-          "pad": 5
-        },
-        {
-          "x": 2194.5,
-          "y": 946.5,
-          "w": 13.5,
-          "h": 0,
-          "pad": 5
-        },
-        {
-          "x": 2208,
-          "y": 946.5,
-          "w": 174,
+          "w": 328.5,
           "h": 0,
           "pad": 5
         },
@@ -2107,34 +1916,6 @@
           "pad": 5
         },
         {
-          "x": 2053.5,
-          "y": 946.5,
-          "w": 0,
-          "h": 130.5,
-          "pad": 5
-        },
-        {
-          "x": 2136,
-          "y": 946.5,
-          "w": 0,
-          "h": 130.5,
-          "pad": 5
-        },
-        {
-          "x": 2208,
-          "y": 946.5,
-          "w": 0,
-          "h": 130.5,
-          "pad": 5
-        },
-        {
-          "x": 2053.5,
-          "y": 1077,
-          "w": 154.5,
-          "h": 0,
-          "pad": 5
-        },
-        {
           "x": 1097.5,
           "y": 553.5,
           "w": 0,
@@ -2191,14 +1972,6 @@
           "pad": 5
         },
         {
-          "x": 487.5,
-          "y": 912,
-          "w": 24,
-          "h": 33,
-          "pad": 0,
-          "objectId": "extinguisher-meeting2"
-        },
-        {
           "x": 1923,
           "y": 945,
           "w": 42,
@@ -2213,350 +1986,6 @@
           "h": 4.5,
           "pad": 0,
           "objectId": "object-385"
-        },
-        {
-          "x": 119.277,
-          "y": 86.166,
-          "w": 198.96000000000004,
-          "h": 124.219,
-          "points": [
-            [
-              119.277,
-              166.501
-            ],
-            [
-              125.636,
-              103.74
-            ],
-            [
-              312.416,
-              86.166
-            ],
-            [
-              318.237,
-              167.117
-            ],
-            [
-              175.182,
-              210.385
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-campus-2"
-        },
-        {
-          "x": 55.969,
-          "y": 227.944,
-          "w": 60.675000000000004,
-          "h": 57.031000000000034,
-          "points": [
-            [
-              55.969,
-              281.038
-            ],
-            [
-              63.839,
-              233.839
-            ],
-            [
-              114.682,
-              227.944
-            ],
-            [
-              116.644,
-              284.975
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-campus-4"
-        },
-        {
-          "x": 355.969,
-          "y": 277.944,
-          "w": 60.67500000000001,
-          "h": 57.031000000000006,
-          "points": [
-            [
-              355.969,
-              331.038
-            ],
-            [
-              363.839,
-              283.839
-            ],
-            [
-              414.682,
-              277.944
-            ],
-            [
-              416.644,
-              334.975
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-campus-7"
-        },
-        {
-          "x": 41.87,
-          "y": 41.25,
-          "w": 59.839000000000006,
-          "h": 42.798,
-          "points": [
-            [
-              41.87,
-              84.048
-            ],
-            [
-              45.809,
-              61.758
-            ],
-            [
-              101.709,
-              41.25
-            ],
-            [
-              98.596,
-              66.647
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-campus-8"
-        },
-        {
-          "x": 373.87,
-          "y": 41.25,
-          "w": 59.839,
-          "h": 42.798,
-          "points": [
-            [
-              373.87,
-              84.048
-            ],
-            [
-              377.809,
-              61.758
-            ],
-            [
-              433.709,
-              41.25
-            ],
-            [
-              430.596,
-              66.647
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-campus-9"
-        },
-        {
-          "x": 46,
-          "y": 127,
-          "w": 10,
-          "h": 10,
-          "pad": 0,
-          "objectId": "reference-campus-10"
-        },
-        {
-          "x": 454,
-          "y": 127,
-          "w": 10,
-          "h": 10,
-          "pad": 0,
-          "objectId": "reference-campus-11"
-        },
-        {
-          "x": 119.277,
-          "y": 356.166,
-          "w": 198.96000000000004,
-          "h": 124.219,
-          "points": [
-            [
-              119.277,
-              436.501
-            ],
-            [
-              125.636,
-              373.74
-            ],
-            [
-              312.416,
-              356.166
-            ],
-            [
-              318.237,
-              437.117
-            ],
-            [
-              175.182,
-              480.385
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-campus-17"
-        },
-        {
-          "x": 55.969,
-          "y": 567.944,
-          "w": 60.675000000000004,
-          "h": 57.03100000000006,
-          "points": [
-            [
-              55.969,
-              621.038
-            ],
-            [
-              63.839,
-              573.839
-            ],
-            [
-              114.682,
-              567.944
-            ],
-            [
-              116.644,
-              624.975
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-campus-19"
-        },
-        {
-          "x": 355.969,
-          "y": 657.944,
-          "w": 60.67500000000001,
-          "h": 57.03100000000006,
-          "points": [
-            [
-              355.969,
-              711.038
-            ],
-            [
-              363.839,
-              663.839
-            ],
-            [
-              414.682,
-              657.944
-            ],
-            [
-              416.644,
-              714.975
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-campus-22"
-        },
-        {
-          "x": 119.277,
-          "y": 626.166,
-          "w": 198.96000000000004,
-          "h": 124.21899999999994,
-          "points": [
-            [
-              119.277,
-              706.501
-            ],
-            [
-              125.636,
-              643.74
-            ],
-            [
-              312.416,
-              626.166
-            ],
-            [
-              318.237,
-              707.117
-            ],
-            [
-              175.182,
-              750.385
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-campus-32"
-        },
-        {
-          "x": 119.277,
-          "y": 896.166,
-          "w": 198.96000000000004,
-          "h": 124.21899999999994,
-          "points": [
-            [
-              119.277,
-              976.501
-            ],
-            [
-              125.636,
-              913.74
-            ],
-            [
-              312.416,
-              896.166
-            ],
-            [
-              318.237,
-              977.117
-            ],
-            [
-              175.182,
-              1020.385
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-campus-33"
-        },
-        {
-          "x": 55.969,
-          "y": 907.944,
-          "w": 60.675000000000004,
-          "h": 57.03100000000006,
-          "points": [
-            [
-              55.969,
-              961.038
-            ],
-            [
-              63.839,
-              913.839
-            ],
-            [
-              114.682,
-              907.944
-            ],
-            [
-              116.644,
-              964.975
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-campus-34"
-        },
-        {
-          "x": 355.969,
-          "y": 967.944,
-          "w": 60.67500000000001,
-          "h": 57.03099999999995,
-          "points": [
-            [
-              355.969,
-              1021.038
-            ],
-            [
-              363.839,
-              973.839
-            ],
-            [
-              414.682,
-              967.944
-            ],
-            [
-              416.644,
-              1024.975
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-campus-37"
         },
         {
           "x": 817.969,
@@ -2909,58 +2338,6 @@
           "objectId": "reference-campus-103"
         },
         {
-          "x": 2237.469,
-          "y": 533.444,
-          "w": 60.67499999999973,
-          "h": 57.03100000000006,
-          "points": [
-            [
-              2237.469,
-              586.538
-            ],
-            [
-              2245.339,
-              539.339
-            ],
-            [
-              2296.182,
-              533.444
-            ],
-            [
-              2298.144,
-              590.475
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-campus-110"
-        },
-        {
-          "x": 2214.964,
-          "y": 719.102,
-          "w": 112.61400000000003,
-          "h": 80.54500000000007,
-          "points": [
-            [
-              2214.964,
-              799.647
-            ],
-            [
-              2222.377,
-              757.697
-            ],
-            [
-              2327.578,
-              719.102
-            ],
-            [
-              2321.719,
-              766.899
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-campus-111"
-        },
-        {
           "x": 1935,
           "y": 951.5,
           "w": 18,
@@ -3027,186 +2404,6 @@
           "objectId": "campus-guide-kkuwang"
         },
         {
-          "x": 849.609,
-          "y": 623.461,
-          "w": 121.36599999999999,
-          "h": 75.774,
-          "points": [
-            [
-              849.609,
-              672.466
-            ],
-            [
-              853.488,
-              634.181
-            ],
-            [
-              967.424,
-              623.461
-            ],
-            [
-              970.975,
-              672.841
-            ],
-            [
-              883.711,
-              699.235
-            ]
-          ],
-          "pad": 0,
-          "objectId": "sql-exterior-bench-0"
-        },
-        {
-          "x": 849.609,
-          "y": 783.461,
-          "w": 121.36599999999999,
-          "h": 75.774,
-          "points": [
-            [
-              849.609,
-              832.466
-            ],
-            [
-              853.488,
-              794.181
-            ],
-            [
-              967.424,
-              783.461
-            ],
-            [
-              970.975,
-              832.841
-            ],
-            [
-              883.711,
-              859.235
-            ]
-          ],
-          "pad": 0,
-          "objectId": "sql-exterior-bench-1"
-        },
-        {
-          "x": 1155.109,
-          "y": 623.461,
-          "w": 121.36599999999999,
-          "h": 75.774,
-          "points": [
-            [
-              1155.109,
-              672.466
-            ],
-            [
-              1158.988,
-              634.181
-            ],
-            [
-              1272.924,
-              623.461
-            ],
-            [
-              1276.475,
-              672.841
-            ],
-            [
-              1189.211,
-              699.235
-            ]
-          ],
-          "pad": 0,
-          "objectId": "cs-exterior-bench-0"
-        },
-        {
-          "x": 1155.109,
-          "y": 783.461,
-          "w": 121.36599999999999,
-          "h": 75.774,
-          "points": [
-            [
-              1155.109,
-              832.466
-            ],
-            [
-              1158.988,
-              794.181
-            ],
-            [
-              1272.924,
-              783.461
-            ],
-            [
-              1276.475,
-              832.841
-            ],
-            [
-              1189.211,
-              859.235
-            ]
-          ],
-          "pad": 0,
-          "objectId": "cs-exterior-bench-1"
-        },
-        {
-          "x": 1460.609,
-          "y": 623.461,
-          "w": 121.36599999999999,
-          "h": 75.774,
-          "points": [
-            [
-              1460.609,
-              672.466
-            ],
-            [
-              1464.488,
-              634.181
-            ],
-            [
-              1578.424,
-              623.461
-            ],
-            [
-              1581.975,
-              672.841
-            ],
-            [
-              1494.711,
-              699.235
-            ]
-          ],
-          "pad": 0,
-          "objectId": "python-exterior-bench-0"
-        },
-        {
-          "x": 1460.609,
-          "y": 783.461,
-          "w": 121.36599999999999,
-          "h": 75.774,
-          "points": [
-            [
-              1460.609,
-              832.466
-            ],
-            [
-              1464.488,
-              794.181
-            ],
-            [
-              1578.424,
-              783.461
-            ],
-            [
-              1581.975,
-              832.841
-            ],
-            [
-              1494.711,
-              859.235
-            ]
-          ],
-          "pad": 0,
-          "objectId": "python-exterior-bench-1"
-        },
-        {
           "x": 1340,
           "y": 235,
           "w": 65,
@@ -3223,20 +2420,12 @@
           "objectId": "manager-suhyeon"
         },
         {
-          "x": 676,
-          "y": 713,
+          "x": 834,
+          "y": 420,
           "w": 18,
           "h": 14,
           "pad": 0,
-          "objectId": "manager-songhee"
-        },
-        {
-          "x": 1151,
-          "y": 463,
-          "w": 18,
-          "h": 14,
-          "pad": 0,
-          "objectId": "manager-huiae"
+          "objectId": "manager-yebin-arena"
         },
         {
           "x": 2040,
@@ -3245,6186 +2434,278 @@
           "h": 30,
           "pad": 0,
           "objectId": "winter-info-counter"
-        }
-      ]
-    },
-    "rooftop": {
-      "id": "rooftop",
-      "name": "별빛 크리스마스 마켓 · 옥상",
-      "width": 2448,
-      "height": 1800,
-      "angle": 0.7853981633974483,
-      "tilt": 0.58,
-      "privateRoom": false,
-      "radius": 5.5,
-      "rooms": [
-        {
-          "id": "roof-plaza",
-          "name": "크리스마스 광장",
-          "x": 64,
-          "y": 64,
-          "w": 2320,
-          "h": 1672,
-          "target": [
-            1680,
-            1110
-          ],
-          "floor": "roof",
-          "label": false,
-          "description": "유튜브·심리 테스트·게임 부스 세 개를 바닥의 긴 방향을 따라 나란히 배치한 광장입니다. 분수 둘레의 원형 포장과 산책로, 벤치·꽃 화단을 갖춘 휴게 광장입니다. 입구 왼편의 광고·행사 게시판을 확인할 수 있습니다."
-        },
-        {
-          "id": "roof-upper",
-          "name": "크리스마스 워크숍",
-          "x": 90,
-          "y": 100,
-          "w": 920,
-          "h": 1510,
-          "target": [
-            350,
-            950
-          ],
-          "floor": "roof",
-          "labelX": 300,
-          "labelY": 970,
-          "description": "옥상 중앙 계단 위의 휴게 광장입니다. 아래쪽 광장과 길이를 맞췄고 유튜브·심리 테스트·게임 부스를 배치했습니다. 오른쪽 입구로 부스 안에 들어갈 수 있습니다.",
-          "tags": [
-            "휴게 광장",
-            "중앙 계단 연결"
-          ]
-        },
-        {
-          "id": "roof-terrace",
-          "name": "중앙 계단형 쉼터",
-          "x": 1044,
-          "y": 64,
-          "w": 360,
-          "h": 1672,
-          "target": [
-            1224,
-            950
-          ],
-          "floor": "roof",
-          "labelX": 1160,
-          "labelY": 590,
-          "description": "맵의 1/2 지점에 세로로 길게 놓은 여덟 단 쉼터입니다. 낮은 단과 난간을 따라 두 계단 통로로 오갈 수 있습니다.",
-          "tags": [
-            "중앙 1/2",
-            "세로 배치",
-            "낮은 8단 계단"
-          ]
-        },
-        {
-          "id": "festival-youtube",
-          "name": "01 유튜브 스튜디오",
-          "x": 420,
-          "y": 290,
-          "w": 290,
-          "h": 320,
-          "target": [
-            710,
-            437
-          ],
-          "floor": "roof",
-          "labelX": 670,
-          "labelY": 615,
-          "description": "영상 제작을 테마로 꾸민 열린 부스입니다. 카메라·삼각대, 마이크, 영상 편집 화면, 재생 버튼 기념패를 배치했습니다.",
-          "tags": [
-            "SECTION 01",
-            "YouTube",
-            "촬영 · 영상 편집"
-          ]
-        },
-        {
-          "id": "festival-instagram",
-          "name": "02 심리 테스트 존",
-          "x": 420,
-          "y": 750,
-          "w": 290,
-          "h": 320,
-          "target": [
-            710,
-            897
-          ],
-          "floor": "roof",
-          "labelX": 670,
-          "labelY": 1075,
-          "description": "성격과 기분을 알아보는 심리 테스트 공간입니다. 마음 유형 보드, 질문 키오스크, 감정 카드 진열대를 두고 부스 중앙에서 E를 누르면 심심테스트가 열립니다.",
-          "tags": [
-            "SECTION 02",
-            "심리 테스트",
-            "성격 · 감정 유형"
-          ]
-        },
-        {
-          "id": "festival-booth3",
-          "name": "03 게임 부스",
-          "x": 420,
-          "y": 1210,
-          "w": 290,
-          "h": 320,
-          "target": [
-            710,
-            1357
-          ],
-          "floor": "roof",
-          "labelX": 670,
-          "labelY": 1535,
-          "description": "아케이드 기기, 닌텐도 휴대용 콘솔과 스팀 게이밍 PC로 꾸민 게임 부스입니다. 중앙에서 E를 누르면 오목·테트리스·죽림고수·팔라독·솔리테어 등 16가지 게임 카드가 열리고, 선택한 게임을 같은 팝업에서 플레이할 수 있습니다.",
-          "tags": [
-            "SECTION 03",
-            "Nintendo · Steam",
-            "아케이드 · 게이밍 PC",
-            "오목 · 전쟁시대 · 아빠와 나 · 지뢰찾기"
-          ]
-        },
-        {
-          "id": "roof-stairs",
-          "name": "18층 연결 계단",
-          "x": 2220,
-          "y": 1550,
-          "w": 154,
-          "h": 174,
-          "target": [
-            2325,
-            1565
-          ],
-          "floor": "roof",
-          "labelX": 2300,
-          "labelY": 1545,
-          "description": "계단으로 들어가거나 가까이에서 E를 누르면 18층 캠퍼스로 내려갑니다."
-        }
-      ],
-      "spawn": [
-        2325,
-        1565
-      ],
-      "portals": [
-        {
-          "x": 2260,
-          "y": 1688,
-          "w": 100,
-          "h": 32,
-          "objectId": "roof-campus-stairs"
-        },
-        {
-          "x": 119,
-          "y": 1584,
-          "w": 52,
-          "h": 52,
-          "objectId": "roof-lounge2-portal"
-        }
-      ],
-      "objects": [
-        {
-          "id": "roof-ad-board",
-          "type": "plaza-display",
-          "name": "광고 · 행사 게시판",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1530,
-            "y": 1460,
-            "w": 24,
-            "h": 150
-          }
-        },
-        {
-          "id": "roof-campus-stairs",
-          "type": "stairs",
-          "name": "18층으로 내려가기",
-          "toFloor": "campus",
-          "arrival": [
-            2233.5,
-            912
-          ],
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 2260,
-            "y": 1610,
-            "w": 100,
-            "h": 110
-          }
-        },
-        {
-          "id": "festival-youtube-interaction",
-          "type": "booth-interaction",
-          "name": "유튜브 부스 안내",
-          "action": "booth",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            692,
-            437
-          ],
-          "footprint": {
-            "x": 680,
-            "y": 425,
-            "w": 24,
-            "h": 24
-          }
-        },
-        {
-          "id": "festival-instagram-interaction",
-          "type": "booth-interaction",
-          "name": "심리 테스트 존 안내",
-          "action": "booth",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            692,
-            897
-          ],
-          "footprint": {
-            "x": 680,
-            "y": 885,
-            "w": 24,
-            "h": 24
-          }
-        },
-        {
-          "id": "festival-booth3-interaction",
-          "type": "booth-interaction",
-          "name": "게임 선택",
-          "action": "booth",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            692,
-            1357
-          ],
-          "footprint": {
-            "x": 680,
-            "y": 1345,
-            "w": 24,
-            "h": 24
-          }
-        },
-        {
-          "id": "roof-lounge2-portal",
-          "type": "floor-portal",
-          "name": "18F 라운지 2로 이동",
-          "toFloor": "campus",
-          "arrival": [
-            529.5,
-            928.5
-          ],
-          "confirmTransfer": true,
-          "footprint": {
-            "x": 105,
-            "y": 1570,
-            "w": 80,
-            "h": 80
-          }
-        },
-        {
-          "id": "reference-rooftop-146",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 425,
-            "y": 320,
-            "w": 150,
-            "h": 260
-          }
-        },
-        {
-          "id": "reference-rooftop-147",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 400,
-            "y": 305,
-            "w": 24,
-            "h": 160
-          }
-        },
-        {
-          "id": "reference-rooftop-148",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 720,
-            "y": 345,
-            "w": 46,
-            "h": 46
-          }
-        },
-        {
-          "id": "reference-rooftop-150",
-          "type": "winter-ribbon-lamp",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 761,
-            "y": 446,
-            "w": 10,
-            "h": 10
-          }
-        },
-        {
-          "id": "reference-rooftop-151",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 425,
-            "y": 780,
-            "w": 150,
-            "h": 260
-          }
-        },
-        {
-          "id": "reference-rooftop-152",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 400,
-            "y": 765,
-            "w": 24,
-            "h": 160
-          }
-        },
-        {
-          "id": "reference-rooftop-155",
-          "type": "winter-ribbon-lamp",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 761,
-            "y": 906,
-            "w": 10,
-            "h": 10
-          }
-        },
-        {
-          "id": "reference-rooftop-156",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 425,
-            "y": 1240,
-            "w": 150,
-            "h": 260
-          }
-        },
-        {
-          "id": "reference-rooftop-157",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 400,
-            "y": 1225,
-            "w": 24,
-            "h": 160
-          }
-        },
-        {
-          "id": "reference-rooftop-159",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 720,
-            "y": 1465,
-            "w": 46,
-            "h": 46
-          }
-        },
-        {
-          "id": "reference-rooftop-160",
-          "type": "winter-ribbon-lamp",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 761,
-            "y": 1366,
-            "w": 10,
-            "h": 10
-          }
-        },
-        {
-          "id": "reference-rooftop-161",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1480,
-            "y": 240,
-            "w": 205,
-            "h": 115
-          }
-        },
-        {
-          "id": "reference-rooftop-162",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1575,
-            "y": 410,
-            "w": 46,
-            "h": 46
-          }
-        },
-        {
-          "id": "reference-rooftop-163",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1480,
-            "y": 195,
-            "w": 170,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-164",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1785,
-            "y": 240,
-            "w": 205,
-            "h": 115
-          }
-        },
-        {
-          "id": "reference-rooftop-165",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1880,
-            "y": 410,
-            "w": 46,
-            "h": 46
-          }
-        },
-        {
-          "id": "reference-rooftop-166",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1785,
-            "y": 195,
-            "w": 170,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-167",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 2090,
-            "y": 240,
-            "w": 205,
-            "h": 115
-          }
-        },
-        {
-          "id": "reference-rooftop-169",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 2090,
-            "y": 195,
-            "w": 170,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-170",
-          "type": "winter-reference-sign",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 400,
-            "y": 70,
-            "w": 840,
-            "h": 8
-          }
-        },
-        {
-          "id": "reference-rooftop-171",
-          "type": "winter-reference-sign",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1400,
-            "y": 70,
-            "w": 840,
-            "h": 8
-          }
-        },
-        {
-          "id": "reference-rooftop-172",
-          "type": "winter-chocolate-column",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 85,
-            "y": 76,
-            "w": 18,
-            "h": 18
-          }
-        },
-        {
-          "id": "reference-rooftop-173",
-          "type": "winter-chocolate-column",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 290,
-            "y": 76,
-            "w": 18,
-            "h": 18
-          }
-        },
-        {
-          "id": "reference-rooftop-174",
-          "type": "winter-chocolate-column",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 495,
-            "y": 76,
-            "w": 18,
-            "h": 18
-          }
-        },
-        {
-          "id": "reference-rooftop-175",
-          "type": "winter-chocolate-column",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 700,
-            "y": 76,
-            "w": 18,
-            "h": 18
-          }
-        },
-        {
-          "id": "reference-rooftop-176",
-          "type": "winter-chocolate-column",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 905,
-            "y": 76,
-            "w": 18,
-            "h": 18
-          }
-        },
-        {
-          "id": "reference-rooftop-177",
-          "type": "winter-chocolate-column",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1110,
-            "y": 76,
-            "w": 18,
-            "h": 18
-          }
-        },
-        {
-          "id": "reference-rooftop-178",
-          "type": "winter-chocolate-column",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1315,
-            "y": 76,
-            "w": 18,
-            "h": 18
-          }
-        },
-        {
-          "id": "reference-rooftop-179",
-          "type": "winter-chocolate-column",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1520,
-            "y": 76,
-            "w": 18,
-            "h": 18
-          }
-        },
-        {
-          "id": "reference-rooftop-180",
-          "type": "winter-chocolate-column",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1725,
-            "y": 76,
-            "w": 18,
-            "h": 18
-          }
-        },
-        {
-          "id": "reference-rooftop-181",
-          "type": "winter-chocolate-column",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1930,
-            "y": 76,
-            "w": 18,
-            "h": 18
-          }
-        },
-        {
-          "id": "reference-rooftop-182",
-          "type": "winter-chocolate-column",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 2135,
-            "y": 76,
-            "w": 18,
-            "h": 18
-          }
-        },
-        {
-          "id": "reference-rooftop-183",
-          "type": "winter-chocolate-column",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 2340,
-            "y": 76,
-            "w": 18,
-            "h": 18
-          }
-        },
-        {
-          "id": "reference-rooftop-224",
-          "type": "rug",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1485,
-            "y": 725,
-            "w": 480,
-            "h": 420
-          }
-        },
-        {
-          "id": "reference-rooftop-225",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1615,
-            "y": 845,
-            "w": 190,
-            "h": 130
-          }
-        },
-        {
-          "id": "reference-rooftop-226",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1485,
-            "y": 740,
-            "w": 130,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-227",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1830,
-            "y": 740,
-            "w": 130,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-228",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1485,
-            "y": 1110,
-            "w": 130,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-229",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1830,
-            "y": 1110,
-            "w": 130,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-230",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1480,
-            "y": 885,
-            "w": 46,
-            "h": 46
-          }
-        },
-        {
-          "id": "reference-rooftop-232",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 190,
-            "y": 390,
-            "w": 130,
-            "h": 115
-          }
-        },
-        {
-          "id": "reference-rooftop-233",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 190,
-            "y": 1050,
-            "w": 130,
-            "h": 115
-          }
-        },
-        {
-          "id": "reference-rooftop-234",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 2140,
-            "y": 900,
-            "w": 130,
-            "h": 115
-          }
-        },
-        {
-          "id": "reference-rooftop-236",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 130,
-            "y": 160,
-            "w": 24,
-            "h": 125
-          }
-        },
-        {
-          "id": "reference-rooftop-237",
-          "type": "winter-ribbon-lamp",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 132,
-            "y": 291,
-            "w": 10,
-            "h": 10
-          }
-        },
-        {
-          "id": "reference-rooftop-238",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 130,
-            "y": 340,
-            "w": 24,
-            "h": 125
-          }
-        },
-        {
-          "id": "reference-rooftop-239",
-          "type": "winter-ribbon-lamp",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 132,
-            "y": 471,
-            "w": 10,
-            "h": 10
-          }
-        },
-        {
-          "id": "reference-rooftop-240",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 130,
-            "y": 520,
-            "w": 24,
-            "h": 125
-          }
-        },
-        {
-          "id": "reference-rooftop-241",
-          "type": "winter-ribbon-lamp",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 132,
-            "y": 651,
-            "w": 10,
-            "h": 10
-          }
-        },
-        {
-          "id": "reference-rooftop-242",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 130,
-            "y": 700,
-            "w": 24,
-            "h": 125
-          }
-        },
-        {
-          "id": "reference-rooftop-243",
-          "type": "winter-ribbon-lamp",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 132,
-            "y": 831,
-            "w": 10,
-            "h": 10
-          }
-        },
-        {
-          "id": "reference-rooftop-244",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 130,
-            "y": 880,
-            "w": 24,
-            "h": 125
-          }
-        },
-        {
-          "id": "reference-rooftop-245",
-          "type": "winter-ribbon-lamp",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 132,
-            "y": 1011,
-            "w": 10,
-            "h": 10
-          }
-        },
-        {
-          "id": "reference-rooftop-246",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 130,
-            "y": 1060,
-            "w": 24,
-            "h": 125
-          }
-        },
-        {
-          "id": "reference-rooftop-247",
-          "type": "winter-ribbon-lamp",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 132,
-            "y": 1191,
-            "w": 10,
-            "h": 10
-          }
-        },
-        {
-          "id": "reference-rooftop-248",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 130,
-            "y": 1240,
-            "w": 24,
-            "h": 125
-          }
-        },
-        {
-          "id": "reference-rooftop-249",
-          "type": "winter-ribbon-lamp",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 132,
-            "y": 1371,
-            "w": 10,
-            "h": 10
-          }
-        },
-        {
-          "id": "reference-rooftop-250",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 130,
-            "y": 1420,
-            "w": 24,
-            "h": 125
-          }
-        },
-        {
-          "id": "reference-rooftop-251",
-          "type": "winter-ribbon-lamp",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 132,
-            "y": 1551,
-            "w": 10,
-            "h": 10
-          }
-        },
-        {
-          "id": "reference-rooftop-252",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 2350,
-            "y": 500,
-            "w": 24,
-            "h": 160
-          }
-        },
-        {
-          "id": "reference-rooftop-253",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 2350,
-            "y": 735,
-            "w": 24,
-            "h": 160
-          }
-        },
-        {
-          "id": "reference-rooftop-254",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 2350,
-            "y": 970,
-            "w": 24,
-            "h": 160
-          }
-        },
-        {
-          "id": "reference-rooftop-255",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 2350,
-            "y": 1205,
-            "w": 24,
-            "h": 160
-          }
-        },
-        {
-          "id": "reference-rooftop-257",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 280,
-            "y": 1690,
-            "w": 170,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-258",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 520,
-            "y": 1690,
-            "w": 170,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-259",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 760,
-            "y": 1690,
-            "w": 170,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-260",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1000,
-            "y": 1690,
-            "w": 170,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-262",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1480,
-            "y": 1690,
-            "w": 170,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-263",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1720,
-            "y": 1690,
-            "w": 170,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-266",
-          "type": "winter-ribbon-lamp",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1941,
-            "y": 1501,
-            "w": 10,
-            "h": 10
-          }
-        },
-        {
-          "id": "reference-rooftop-267",
-          "type": "winter-ribbon-lamp",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 2186,
-            "y": 1501,
-            "w": 10,
-            "h": 10
-          }
-        },
-        {
-          "id": "reference-rooftop-268",
-          "type": "winter-ribbon-lamp",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1496,
-            "y": 1241,
-            "w": 10,
-            "h": 10
-          }
-        },
-        {
-          "id": "reference-rooftop-269",
-          "type": "winter-ribbon-lamp",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1921,
-            "y": 1241,
-            "w": 10,
-            "h": 10
-          }
-        },
-        {
-          "id": "reference-rooftop-261",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1240,
-            "y": 1690,
-            "w": 170,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-184",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1055,
-            "y": 320,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-185",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1100,
-            "y": 320,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-186",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1145,
-            "y": 320,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-187",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1190,
-            "y": 320,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-188",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1235,
-            "y": 320,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-189",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1280,
-            "y": 320,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-190",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1325,
-            "y": 320,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-191",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1370,
-            "y": 320,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-192",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1055,
-            "y": 690,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-193",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1100,
-            "y": 690,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-194",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1145,
-            "y": 690,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-195",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1190,
-            "y": 690,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-196",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1235,
-            "y": 690,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-197",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1280,
-            "y": 690,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-198",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1325,
-            "y": 690,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-199",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1370,
-            "y": 690,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-200",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1055,
-            "y": 1060,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-201",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1100,
-            "y": 1060,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-202",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1145,
-            "y": 1060,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-203",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1190,
-            "y": 1060,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-204",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1235,
-            "y": 1060,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-205",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1280,
-            "y": 1060,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-206",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1325,
-            "y": 1060,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-207",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1370,
-            "y": 1060,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-208",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1055,
-            "y": 1430,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-209",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1100,
-            "y": 1430,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-210",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1145,
-            "y": 1430,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-211",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1190,
-            "y": 1430,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-212",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1235,
-            "y": 1430,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-213",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1280,
-            "y": 1430,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-214",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1325,
-            "y": 1430,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-215",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1370,
-            "y": 1430,
-            "w": 43,
-            "h": 24
-          }
-        },
-        {
-          "id": "reference-rooftop-265",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1980,
-            "y": 1535,
-            "w": 180,
-            "h": 30
-          }
-        },
-        {
-          "id": "reference-rooftop-220",
-          "type": "stair-handrail",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1044,
-            "y": 140,
-            "w": 360,
-            "h": 6
-          }
-        },
-        {
-          "id": "reference-rooftop-221",
-          "type": "stair-handrail",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1044,
-            "y": 285,
-            "w": 360,
-            "h": 6
-          }
-        },
-        {
-          "id": "reference-rooftop-222",
-          "type": "stair-handrail",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1044,
-            "y": 900,
-            "w": 360,
-            "h": 6
-          }
-        },
-        {
-          "id": "reference-rooftop-223",
-          "type": "stair-handrail",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1044,
-            "y": 1005,
-            "w": 360,
-            "h": 6
-          }
-        },
-        {
-          "id": "christmas-vignette-rooftop-12",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1840,
-            "y": 1030,
-            "w": 22,
-            "h": 22
-          }
-        },
-        {
-          "id": "christmas-vignette-rooftop-13",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1740,
-            "y": 1090,
-            "w": 22,
-            "h": 22
-          }
-        },
-        {
-          "id": "christmas-vignette-rooftop-14",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1510,
-            "y": 1020,
-            "w": 22,
-            "h": 22
-          }
-        },
-        {
-          "id": "christmas-vignette-rooftop-15",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 2170,
-            "y": 520,
-            "w": 22,
-            "h": 22
-          }
-        },
-        {
-          "id": "christmas-vignette-rooftop-16",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1840,
-            "y": 490,
-            "w": 22,
-            "h": 22
-          }
-        },
-        {
-          "id": "christmas-vignette-rooftop-17",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1550,
-            "y": 500,
-            "w": 22,
-            "h": 22
-          }
-        },
-        {
-          "id": "christmas-vignette-rooftop-18",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 285,
-            "y": 650,
-            "w": 22,
-            "h": 22
-          }
-        },
-        {
-          "id": "christmas-vignette-rooftop-19",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 285,
-            "y": 1120,
-            "w": 22,
-            "h": 22
-          }
-        },
-        {
-          "id": "christmas-vignette-rooftop-20",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1580,
-            "y": 1190,
-            "w": 22,
-            "h": 22
-          }
-        },
-        {
-          "id": "christmas-vignette-rooftop-21",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 780,
-            "y": 320,
-            "w": 22,
-            "h": 22
-          }
-        },
-        {
-          "id": "christmas-vignette-rooftop-22",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 780,
-            "y": 790,
-            "w": 22,
-            "h": 22
-          }
-        },
-        {
-          "id": "christmas-vignette-rooftop-23",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 785,
-            "y": 1300,
-            "w": 22,
-            "h": 22
-          }
-        },
-        {
-          "id": "christmas-vignette-rooftop-24",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 2160,
-            "y": 1390,
-            "w": 22,
-            "h": 22
-          }
-        },
-        {
-          "id": "christmas-vignette-rooftop-25",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 2030,
-            "y": 1390,
-            "w": 22,
-            "h": 22
-          }
-        },
-        {
-          "id": "christmas-vignette-rooftop-26",
-          "type": "winter-art",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1740,
-            "y": 1570,
-            "w": 22,
-            "h": 22
-          }
-        },
-        {
-          "id": "christmas-wall-garland-rooftop-0-0",
-          "type": "christmas-wall-garland",
-          "name": "벽걸이 크리스마스 가랜드",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 72,
-            "y": 70,
-            "w": 256,
-            "h": 1
-          }
-        },
-        {
-          "id": "christmas-wall-garland-rooftop-0-1",
-          "type": "christmas-wall-garland",
-          "name": "벽걸이 크리스마스 가랜드",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 328,
-            "y": 70,
-            "w": 256,
-            "h": 1
-          }
-        },
-        {
-          "id": "christmas-wall-garland-rooftop-0-2",
-          "type": "christmas-wall-garland",
-          "name": "벽걸이 크리스마스 가랜드",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 584,
-            "y": 70,
-            "w": 256,
-            "h": 1
-          }
-        },
-        {
-          "id": "christmas-wall-garland-rooftop-0-3",
-          "type": "christmas-wall-garland",
-          "name": "벽걸이 크리스마스 가랜드",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 840,
-            "y": 70,
-            "w": 256,
-            "h": 1
-          }
-        },
-        {
-          "id": "christmas-wall-garland-rooftop-0-4",
-          "type": "christmas-wall-garland",
-          "name": "벽걸이 크리스마스 가랜드",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1096,
-            "y": 70,
-            "w": 256,
-            "h": 1
-          }
-        },
-        {
-          "id": "christmas-wall-garland-rooftop-0-5",
-          "type": "christmas-wall-garland",
-          "name": "벽걸이 크리스마스 가랜드",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1352,
-            "y": 70,
-            "w": 256,
-            "h": 1
-          }
-        },
-        {
-          "id": "christmas-wall-garland-rooftop-0-6",
-          "type": "christmas-wall-garland",
-          "name": "벽걸이 크리스마스 가랜드",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1608,
-            "y": 70,
-            "w": 256,
-            "h": 1
-          }
-        },
-        {
-          "id": "christmas-wall-garland-rooftop-0-7",
-          "type": "christmas-wall-garland",
-          "name": "벽걸이 크리스마스 가랜드",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 1864,
-            "y": 70,
-            "w": 256,
-            "h": 1
-          }
-        },
-        {
-          "id": "christmas-wall-garland-rooftop-0-8",
-          "type": "christmas-wall-garland",
-          "name": "벽걸이 크리스마스 가랜드",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 2120,
-            "y": 70,
-            "w": 256,
-            "h": 1
-          }
-        },
-        {
-          "id": "christmas-hideout-entry",
-          "type": "winter-art",
-          "name": "성탄 광장의 숨은 손님 · 숨바꼭질",
-          "action": "christmas_hideout",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            2125,
-            1290
-          ],
-          "interactionRadius": 85,
-          "footprint": {
-            "x": 2070,
-            "y": 1190,
-            "w": 110,
-            "h": 65
-          }
-        },
-        {
-          "id": "manager-yebin",
-          "type": "winter-manager",
-          "name": "예빈 매니저님",
-          "action": "manager_greet",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            850,
-            700
-          ],
-          "interactionRadius": 65,
-          "footprint": {
-            "x": 841,
-            "y": 643,
-            "w": 18,
-            "h": 14
-          }
-        },
-        {
-          "id": "manager-jeonghun",
-          "type": "winter-manager",
-          "name": "정훈 매니저님",
-          "action": "manager_greet",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            1790,
-            1230
-          ],
-          "interactionRadius": 65,
-          "footprint": {
-            "x": 1781,
-            "y": 1173,
-            "w": 18,
-            "h": 14
-          }
-        }
-      ],
-      "colliders": [
-        {
-          "x": 64,
-          "y": 64,
-          "w": 2320,
-          "h": 0,
-          "pad": 5
-        },
-        {
-          "x": 2384,
-          "y": 64,
-          "w": 0,
-          "h": 1672,
-          "pad": 5
-        },
-        {
-          "x": 64,
-          "y": 1736,
-          "w": 2320,
-          "h": 0,
-          "pad": 5
-        },
-        {
-          "x": 64,
-          "y": 64,
-          "w": 0,
-          "h": 1672,
-          "pad": 5
-        },
-        {
-          "x": 2260,
-          "y": 1610,
-          "w": 4,
-          "h": 110,
-          "pad": 0
-        },
-        {
-          "x": 2356,
-          "y": 1610,
-          "w": 4,
-          "h": 110,
-          "pad": 0
         },
         {
-          "x": 1530,
-          "y": 1460,
-          "w": 24,
-          "h": 150,
+          "x": 2211.5,
+          "y": 346,
+          "w": 56,
+          "h": 62,
           "pad": 0,
-          "objectId": "roof-ad-board"
+          "objectId": "arcade-1"
         },
         {
-          "x": 323.098,
-          "y": 183.362,
-          "w": 165.671,
-          "h": 357.30500000000006,
+          "x": 2211.5,
+          "y": 275,
+          "w": 56,
+          "h": 62,
+          "pad": 0,
+          "objectId": "arcade-2"
+        },
+        {
+          "x": 2211.5,
+          "y": 204,
+          "w": 56,
+          "h": 62,
+          "pad": 0,
+          "objectId": "arcade-3"
+        },
+        {
+          "x": 2211.5,
+          "y": 133,
+          "w": 56,
+          "h": 62,
+          "pad": 0,
+          "objectId": "arcade-4"
+        },
+        {
+          "x": 2211.5,
+          "y": 62,
+          "w": 56,
+          "h": 62,
+          "pad": 0,
+          "objectId": "arcade-5"
+        },
+        {
+          "x": 2262,
+          "y": 818,
+          "w": 76,
+          "h": 12,
+          "pad": 0,
+          "objectId": "lift"
+        },
+        {
+          "x": 2100,
+          "y": 78,
+          "w": 26,
+          "h": 6,
+          "pad": 0,
+          "objectId": "bull"
+        },
+        {
+          "x": 2267,
+          "y": 630,
+          "w": 58,
+          "h": 58,
           "points": [
             [
-              488.769,
-              183.362
+              2267,
+              685
             ],
             [
-              364.387,
-              192.765
+              2270,
+              688
             ],
             [
-              323.098,
-              540.667
+              2325,
+              633
             ],
             [
-              461.393,
-              526.934
+              2322,
+              630
             ]
           ],
           "pad": 0,
-          "objectId": "reference-rooftop-146"
+          "objectId": "photo"
         },
         {
-          "x": 334.778,
-          "y": 291.378,
-          "w": 95.108,
-          "h": 132.976,
-          "points": [
-            [
-              429.886,
-              291.378
-            ],
-            [
-              380.351,
-              300.131
-            ],
-            [
-              334.778,
-              424.354
-            ],
-            [
-              391.216,
-              417.436
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-147"
-        },
-        {
-          "x": 685.969,
-          "y": 312.944,
-          "w": 60.674999999999955,
-          "h": 57.031000000000006,
-          "points": [
-            [
-              685.969,
-              366.038
-            ],
-            [
-              693.839,
-              318.839
-            ],
-            [
-              744.682,
-              312.944
-            ],
-            [
-              746.644,
-              369.975
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-148"
-        },
-        {
-          "x": 761,
-          "y": 446,
-          "w": 10,
-          "h": 10,
-          "pad": 0,
-          "objectId": "reference-rooftop-150"
-        },
-        {
-          "x": 323.098,
-          "y": 643.362,
-          "w": 165.671,
-          "h": 357.30500000000006,
-          "points": [
-            [
-              488.769,
-              643.362
-            ],
-            [
-              364.387,
-              652.765
-            ],
-            [
-              323.098,
-              1000.667
-            ],
-            [
-              461.393,
-              986.934
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-151"
-        },
-        {
-          "x": 334.778,
-          "y": 751.378,
-          "w": 95.108,
-          "h": 132.976,
-          "points": [
-            [
-              429.886,
-              751.378
-            ],
-            [
-              380.351,
-              760.131
-            ],
-            [
-              334.778,
-              884.354
-            ],
-            [
-              391.216,
-              877.436
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-152"
-        },
-        {
-          "x": 761,
-          "y": 906,
-          "w": 10,
-          "h": 10,
-          "pad": 0,
-          "objectId": "reference-rooftop-155"
-        },
-        {
-          "x": 323.098,
-          "y": 1103.362,
-          "w": 165.671,
-          "h": 357.30499999999984,
-          "points": [
-            [
-              488.769,
-              1103.362
-            ],
-            [
-              364.387,
-              1112.765
-            ],
-            [
-              323.098,
-              1460.667
-            ],
-            [
-              461.393,
-              1446.934
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-156"
-        },
-        {
-          "x": 334.778,
-          "y": 1211.378,
-          "w": 95.108,
-          "h": 132.9760000000001,
-          "points": [
-            [
-              429.886,
-              1211.378
-            ],
-            [
-              380.351,
-              1220.131
-            ],
-            [
-              334.778,
-              1344.354
-            ],
-            [
-              391.216,
-              1337.436
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-157"
-        },
-        {
-          "x": 685.969,
-          "y": 1432.944,
-          "w": 60.674999999999955,
-          "h": 57.03099999999995,
-          "points": [
-            [
-              685.969,
-              1486.038
-            ],
-            [
-              693.839,
-              1438.839
-            ],
-            [
-              744.682,
-              1432.944
-            ],
-            [
-              746.644,
-              1489.975
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-159"
-        },
-        {
-          "x": 761,
-          "y": 1366,
-          "w": 10,
-          "h": 10,
-          "pad": 0,
-          "objectId": "reference-rooftop-160"
-        },
-        {
-          "x": 1346.867,
-          "y": 141.168,
-          "w": 315.75700000000006,
-          "h": 146.40699999999998,
-          "points": [
-            [
-              1346.867,
-              287.575
-            ],
-            [
-              1355.176,
-              177.656
-            ],
-            [
-              1662.624,
-              141.168
-            ],
-            [
-              1650.488,
-              263.382
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-161"
-        },
-        {
-          "x": 1540.969,
-          "y": 377.944,
-          "w": 60.674999999999955,
-          "h": 57.031000000000006,
-          "points": [
-            [
-              1540.969,
-              431.038
-            ],
-            [
-              1548.839,
-              383.839
-            ],
-            [
-              1599.682,
-              377.944
-            ],
-            [
-              1601.644,
-              434.975
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-162"
-        },
-        {
-          "x": 1465.526,
-          "y": 124.951,
-          "w": 141.288,
-          "h": 101.05199999999999,
-          "points": [
-            [
-              1465.526,
-              226.003
-            ],
-            [
-              1474.827,
-              173.373
-            ],
-            [
-              1606.814,
-              124.951
-            ],
-            [
-              1599.463,
-              184.917
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-163"
-        },
-        {
-          "x": 1651.867,
-          "y": 141.168,
-          "w": 315.75700000000006,
-          "h": 146.40699999999998,
-          "points": [
-            [
-              1651.867,
-              287.575
-            ],
-            [
-              1660.176,
-              177.656
-            ],
-            [
-              1967.624,
-              141.168
-            ],
-            [
-              1955.488,
-              263.382
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-164"
-        },
-        {
-          "x": 1845.969,
-          "y": 377.944,
-          "w": 60.674999999999955,
-          "h": 57.031000000000006,
-          "points": [
-            [
-              1845.969,
-              431.038
-            ],
-            [
-              1853.839,
-              383.839
-            ],
-            [
-              1904.682,
-              377.944
-            ],
-            [
-              1906.644,
-              434.975
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-165"
-        },
-        {
-          "x": 1770.526,
-          "y": 124.951,
-          "w": 141.288,
-          "h": 101.05199999999999,
-          "points": [
-            [
-              1770.526,
-              226.003
-            ],
-            [
-              1779.827,
-              173.373
-            ],
-            [
-              1911.814,
-              124.951
-            ],
-            [
-              1904.463,
-              184.917
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-166"
-        },
-        {
-          "x": 1956.867,
-          "y": 141.168,
-          "w": 315.75699999999983,
-          "h": 146.40699999999998,
-          "points": [
-            [
-              1956.867,
-              287.575
-            ],
-            [
-              1965.176,
-              177.656
-            ],
-            [
-              2272.624,
-              141.168
-            ],
-            [
-              2260.488,
-              263.382
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-167"
-        },
-        {
-          "x": 2075.526,
-          "y": 124.951,
-          "w": 141.288,
-          "h": 101.05199999999999,
-          "points": [
-            [
-              2075.526,
-              226.003
-            ],
-            [
-              2084.827,
-              173.373
-            ],
-            [
-              2216.814,
-              124.951
-            ],
-            [
-              2209.463,
-              184.917
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-169"
-        },
-        {
-          "x": 1516.934,
-          "y": 716.934,
-          "w": 295.37799999999993,
-          "h": 295.37800000000004,
-          "points": [
-            [
-              1796.286,
-              732.96
-            ],
-            [
-              1812.312,
-              769.03
-            ],
-            [
-              1805.853,
-              819.653
-            ],
-            [
-              1777.893,
-              877.122
-            ],
-            [
-              1732.688,
-              932.688
-            ],
-            [
-              1677.122,
-              977.893
-            ],
-            [
-              1619.653,
-              1005.853
-            ],
-            [
-              1569.03,
-              1012.312
-            ],
-            [
-              1532.96,
-              996.286
-            ],
-            [
-              1516.934,
-              960.216
-            ],
-            [
-              1523.393,
-              909.593
-            ],
-            [
-              1551.353,
-              852.124
-            ],
-            [
-              1596.558,
-              796.558
-            ],
-            [
-              1652.124,
-              751.353
-            ],
-            [
-              1709.593,
-              723.393
-            ],
-            [
-              1760.216,
-              716.934
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-225"
-        },
-        {
-          "x": 1473.932,
-          "y": 689.257,
-          "w": 108.04299999999989,
-          "h": 77.27500000000009,
-          "points": [
-            [
-              1473.932,
-              766.532
-            ],
-            [
-              1481.044,
-              726.285
-            ],
-            [
-              1581.975,
-              689.257
-            ],
-            [
-              1576.354,
-              735.113
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-226"
-        },
-        {
-          "x": 1818.932,
-          "y": 689.257,
-          "w": 108.04299999999989,
-          "h": 77.27500000000009,
-          "points": [
-            [
-              1818.932,
-              766.532
-            ],
-            [
-              1826.044,
-              726.285
-            ],
-            [
-              1926.975,
-              689.257
-            ],
-            [
-              1921.354,
-              735.113
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-227"
-        },
-        {
-          "x": 1473.932,
-          "y": 1059.257,
-          "w": 108.04299999999989,
-          "h": 77.27499999999986,
-          "points": [
-            [
-              1473.932,
-              1136.532
-            ],
-            [
-              1481.044,
-              1096.285
-            ],
-            [
-              1581.975,
-              1059.257
-            ],
-            [
-              1576.354,
-              1105.113
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-228"
-        },
-        {
-          "x": 1818.932,
-          "y": 1059.257,
-          "w": 108.04299999999989,
-          "h": 77.27499999999986,
-          "points": [
-            [
-              1818.932,
-              1136.532
-            ],
-            [
-              1826.044,
-              1096.285
-            ],
-            [
-              1926.975,
-              1059.257
-            ],
-            [
-              1921.354,
-              1105.113
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-229"
-        },
-        {
-          "x": 1445.969,
-          "y": 852.944,
-          "w": 60.674999999999955,
-          "h": 57.03100000000006,
-          "points": [
-            [
-              1445.969,
-              906.038
-            ],
-            [
-              1453.839,
-              858.839
-            ],
-            [
-              1504.682,
-              852.944
-            ],
-            [
-              1506.644,
-              909.975
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-230"
-        },
-        {
-          "x": 157.174,
-          "y": 349.674,
-          "w": 138.07699999999997,
-          "h": 138.077,
-          "points": [
-            [
-              286.033,
-              358.891
-            ],
-            [
-              295.251,
-              377.215
-            ],
-            [
-              293.957,
-              401.857
-            ],
-            [
-              282.35,
-              429.065
-            ],
-            [
-              262.197,
-              454.697
-            ],
-            [
-              236.565,
-              474.85
-            ],
-            [
-              209.357,
-              486.457
-            ],
-            [
-              184.715,
-              487.751
-            ],
-            [
-              166.391,
-              478.533
-            ],
-            [
-              157.174,
-              460.209
-            ],
-            [
-              158.467,
-              435.567
-            ],
-            [
-              170.074,
-              408.359
-            ],
-            [
-              190.227,
-              382.727
-            ],
-            [
-              215.859,
-              362.574
-            ],
-            [
-              243.067,
-              350.967
-            ],
-            [
-              267.709,
-              349.674
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-232"
-        },
-        {
-          "x": 157.174,
-          "y": 1009.674,
-          "w": 138.07699999999997,
-          "h": 138.077,
-          "points": [
-            [
-              286.033,
-              1018.891
-            ],
-            [
-              295.251,
-              1037.215
-            ],
-            [
-              293.957,
-              1061.857
-            ],
-            [
-              282.35,
-              1089.065
-            ],
-            [
-              262.197,
-              1114.697
-            ],
-            [
-              236.565,
-              1134.85
-            ],
-            [
-              209.357,
-              1146.457
-            ],
-            [
-              184.715,
-              1147.751
-            ],
-            [
-              166.391,
-              1138.533
-            ],
-            [
-              157.174,
-              1120.209
-            ],
-            [
-              158.467,
-              1095.567
-            ],
-            [
-              170.074,
-              1068.359
-            ],
-            [
-              190.227,
-              1042.727
-            ],
-            [
-              215.859,
-              1022.574
-            ],
-            [
-              243.067,
-              1010.967
-            ],
-            [
-              267.709,
-              1009.674
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-233"
-        },
-        {
-          "x": 2107.174,
-          "y": 859.674,
-          "w": 138.07700000000023,
-          "h": 138.077,
-          "points": [
-            [
-              2236.033,
-              868.891
-            ],
-            [
-              2245.251,
-              887.215
-            ],
-            [
-              2243.957,
-              911.857
-            ],
-            [
-              2232.35,
-              939.065
-            ],
-            [
-              2212.197,
-              964.697
-            ],
-            [
-              2186.565,
-              984.85
-            ],
-            [
-              2159.357,
-              996.457
-            ],
-            [
-              2134.715,
-              997.751
-            ],
-            [
-              2116.391,
-              988.533
-            ],
-            [
-              2107.174,
-              970.209
-            ],
-            [
-              2108.467,
-              945.567
-            ],
-            [
-              2120.074,
-              918.359
-            ],
-            [
-              2140.227,
-              892.727
-            ],
-            [
-              2165.859,
-              872.574
-            ],
-            [
-              2193.067,
-              860.967
-            ],
-            [
-              2217.709,
-              859.674
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-234"
-        },
-        {
-          "x": 81.67,
-          "y": 149.358,
-          "w": 74.30300000000001,
-          "h": 103.887,
-          "points": [
-            [
-              155.973,
-              149.358
-            ],
-            [
-              117.274,
-              156.196
-            ],
-            [
-              81.67,
-              253.245
-            ],
-            [
-              125.763,
-              247.84
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-236"
-        },
-        {
-          "x": 132,
-          "y": 291,
-          "w": 10,
-          "h": 10,
-          "pad": 0,
-          "objectId": "reference-rooftop-237"
-        },
-        {
-          "x": 81.67,
-          "y": 329.358,
-          "w": 74.30300000000001,
-          "h": 103.887,
-          "points": [
-            [
-              155.973,
-              329.358
-            ],
-            [
-              117.274,
-              336.196
-            ],
-            [
-              81.67,
-              433.245
-            ],
-            [
-              125.763,
-              427.84
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-238"
-        },
-        {
-          "x": 132,
-          "y": 471,
-          "w": 10,
-          "h": 10,
-          "pad": 0,
-          "objectId": "reference-rooftop-239"
-        },
-        {
-          "x": 81.67,
-          "y": 509.358,
-          "w": 74.30300000000001,
-          "h": 103.887,
-          "points": [
-            [
-              155.973,
-              509.358
-            ],
-            [
-              117.274,
-              516.196
-            ],
-            [
-              81.67,
-              613.245
-            ],
-            [
-              125.763,
-              607.84
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-240"
-        },
-        {
-          "x": 132,
+          "x": 1489.75,
           "y": 651,
-          "w": 10,
-          "h": 10,
-          "pad": 0,
-          "objectId": "reference-rooftop-241"
-        },
-        {
-          "x": 81.67,
-          "y": 689.358,
-          "w": 74.30300000000001,
-          "h": 103.88700000000006,
-          "points": [
-            [
-              155.973,
-              689.358
-            ],
-            [
-              117.274,
-              696.196
-            ],
-            [
-              81.67,
-              793.245
-            ],
-            [
-              125.763,
-              787.84
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-242"
-        },
-        {
-          "x": 132,
-          "y": 831,
-          "w": 10,
-          "h": 10,
-          "pad": 0,
-          "objectId": "reference-rooftop-243"
-        },
-        {
-          "x": 81.67,
-          "y": 869.358,
-          "w": 74.30300000000001,
-          "h": 103.88700000000006,
-          "points": [
-            [
-              155.973,
-              869.358
-            ],
-            [
-              117.274,
-              876.196
-            ],
-            [
-              81.67,
-              973.245
-            ],
-            [
-              125.763,
-              967.84
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-244"
-        },
-        {
-          "x": 132,
-          "y": 1011,
-          "w": 10,
-          "h": 10,
-          "pad": 0,
-          "objectId": "reference-rooftop-245"
-        },
-        {
-          "x": 81.67,
-          "y": 1049.358,
-          "w": 74.30300000000001,
-          "h": 103.88699999999994,
-          "points": [
-            [
-              155.973,
-              1049.358
-            ],
-            [
-              117.274,
-              1056.196
-            ],
-            [
-              81.67,
-              1153.245
-            ],
-            [
-              125.763,
-              1147.84
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-246"
-        },
-        {
-          "x": 132,
-          "y": 1191,
-          "w": 10,
-          "h": 10,
-          "pad": 0,
-          "objectId": "reference-rooftop-247"
-        },
-        {
-          "x": 81.67,
-          "y": 1229.358,
-          "w": 74.30300000000001,
-          "h": 103.88699999999994,
-          "points": [
-            [
-              155.973,
-              1229.358
-            ],
-            [
-              117.274,
-              1236.196
-            ],
-            [
-              81.67,
-              1333.245
-            ],
-            [
-              125.763,
-              1327.84
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-248"
-        },
-        {
-          "x": 132,
-          "y": 1371,
-          "w": 10,
-          "h": 10,
-          "pad": 0,
-          "objectId": "reference-rooftop-249"
-        },
-        {
-          "x": 81.67,
-          "y": 1409.358,
-          "w": 74.30300000000001,
-          "h": 103.88699999999994,
-          "points": [
-            [
-              155.973,
-              1409.358
-            ],
-            [
-              117.274,
-              1416.196
-            ],
-            [
-              81.67,
-              1513.245
-            ],
-            [
-              125.763,
-              1507.84
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-250"
-        },
-        {
-          "x": 132,
-          "y": 1551,
-          "w": 10,
-          "h": 10,
-          "pad": 0,
-          "objectId": "reference-rooftop-251"
-        },
-        {
-          "x": 2284.778,
-          "y": 486.378,
-          "w": 95.10800000000017,
-          "h": 132.97600000000006,
-          "points": [
-            [
-              2379.886,
-              486.378
-            ],
-            [
-              2330.351,
-              495.131
-            ],
-            [
-              2284.778,
-              619.354
-            ],
-            [
-              2341.216,
-              612.436
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-252"
-        },
-        {
-          "x": 2284.778,
-          "y": 721.378,
-          "w": 95.10800000000017,
-          "h": 132.976,
-          "points": [
-            [
-              2379.886,
-              721.378
-            ],
-            [
-              2330.351,
-              730.131
-            ],
-            [
-              2284.778,
-              854.354
-            ],
-            [
-              2341.216,
-              847.436
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-253"
-        },
-        {
-          "x": 2284.778,
-          "y": 956.378,
-          "w": 95.10800000000017,
-          "h": 132.976,
-          "points": [
-            [
-              2379.886,
-              956.378
-            ],
-            [
-              2330.351,
-              965.131
-            ],
-            [
-              2284.778,
-              1089.354
-            ],
-            [
-              2341.216,
-              1082.436
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-254"
-        },
-        {
-          "x": 2284.778,
-          "y": 1191.378,
-          "w": 95.10800000000017,
-          "h": 132.9760000000001,
-          "points": [
-            [
-              2379.886,
-              1191.378
-            ],
-            [
-              2330.351,
-              1200.131
-            ],
-            [
-              2284.778,
-              1324.354
-            ],
-            [
-              2341.216,
-              1317.436
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-255"
-        },
-        {
-          "x": 265.526,
-          "y": 1619.951,
-          "w": 141.288,
-          "h": 101.05199999999991,
-          "points": [
-            [
-              265.526,
-              1721.003
-            ],
-            [
-              274.827,
-              1668.373
-            ],
-            [
-              406.814,
-              1619.951
-            ],
-            [
-              399.463,
-              1679.917
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-257"
-        },
-        {
-          "x": 505.526,
-          "y": 1619.951,
-          "w": 141.28799999999995,
-          "h": 101.05199999999991,
-          "points": [
-            [
-              505.526,
-              1721.003
-            ],
-            [
-              514.827,
-              1668.373
-            ],
-            [
-              646.814,
-              1619.951
-            ],
-            [
-              639.463,
-              1679.917
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-258"
-        },
-        {
-          "x": 745.526,
-          "y": 1619.951,
-          "w": 141.288,
-          "h": 101.05199999999991,
-          "points": [
-            [
-              745.526,
-              1721.003
-            ],
-            [
-              754.827,
-              1668.373
-            ],
-            [
-              886.814,
-              1619.951
-            ],
-            [
-              879.463,
-              1679.917
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-259"
-        },
-        {
-          "x": 985.526,
-          "y": 1619.951,
-          "w": 141.28800000000012,
-          "h": 101.05199999999991,
-          "points": [
-            [
-              985.526,
-              1721.003
-            ],
-            [
-              994.827,
-              1668.373
-            ],
-            [
-              1126.814,
-              1619.951
-            ],
-            [
-              1119.463,
-              1679.917
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-260"
-        },
-        {
-          "x": 1465.526,
-          "y": 1619.951,
-          "w": 141.288,
-          "h": 101.05199999999991,
-          "points": [
-            [
-              1465.526,
-              1721.003
-            ],
-            [
-              1474.827,
-              1668.373
-            ],
-            [
-              1606.814,
-              1619.951
-            ],
-            [
-              1599.463,
-              1679.917
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-262"
-        },
-        {
-          "x": 1705.526,
-          "y": 1619.951,
-          "w": 141.288,
-          "h": 101.05199999999991,
-          "points": [
-            [
-              1705.526,
-              1721.003
-            ],
-            [
-              1714.827,
-              1668.373
-            ],
-            [
-              1846.814,
-              1619.951
-            ],
-            [
-              1839.463,
-              1679.917
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-263"
-        },
-        {
-          "x": 1941,
-          "y": 1501,
-          "w": 10,
-          "h": 10,
-          "pad": 0,
-          "objectId": "reference-rooftop-266"
-        },
-        {
-          "x": 2186,
-          "y": 1501,
-          "w": 10,
-          "h": 10,
-          "pad": 0,
-          "objectId": "reference-rooftop-267"
-        },
-        {
-          "x": 1496,
-          "y": 1241,
-          "w": 10,
-          "h": 10,
-          "pad": 0,
-          "objectId": "reference-rooftop-268"
-        },
-        {
-          "x": 1921,
-          "y": 1241,
-          "w": 10,
-          "h": 10,
-          "pad": 0,
-          "objectId": "reference-rooftop-269"
-        },
-        {
-          "x": 1225.526,
-          "y": 1619.951,
-          "w": 141.288,
-          "h": 101.05199999999991,
-          "points": [
-            [
-              1225.526,
-              1721.003
-            ],
-            [
-              1234.827,
-              1668.373
-            ],
-            [
-              1366.814,
-              1619.951
-            ],
-            [
-              1359.463,
-              1679.917
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-261"
-        },
-        {
-          "x": 1051.339,
-          "y": 311.246,
-          "w": 35.73700000000008,
-          "h": 25.561000000000035,
-          "points": [
-            [
-              1051.339,
-              336.807
-            ],
-            [
-              1053.691,
-              323.494
-            ],
-            [
-              1087.076,
-              311.246
-            ],
-            [
-              1085.217,
-              326.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-184"
-        },
-        {
-          "x": 1096.339,
-          "y": 311.246,
-          "w": 35.73700000000008,
-          "h": 25.561000000000035,
-          "points": [
-            [
-              1096.339,
-              336.807
-            ],
-            [
-              1098.691,
-              323.494
-            ],
-            [
-              1132.076,
-              311.246
-            ],
-            [
-              1130.217,
-              326.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-185"
-        },
-        {
-          "x": 1141.339,
-          "y": 311.246,
-          "w": 35.73700000000008,
-          "h": 25.561000000000035,
-          "points": [
-            [
-              1141.339,
-              336.807
-            ],
-            [
-              1143.691,
-              323.494
-            ],
-            [
-              1177.076,
-              311.246
-            ],
-            [
-              1175.217,
-              326.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-186"
-        },
-        {
-          "x": 1186.339,
-          "y": 311.246,
-          "w": 35.73700000000008,
-          "h": 25.561000000000035,
-          "points": [
-            [
-              1186.339,
-              336.807
-            ],
-            [
-              1188.691,
-              323.494
-            ],
-            [
-              1222.076,
-              311.246
-            ],
-            [
-              1220.217,
-              326.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-187"
-        },
-        {
-          "x": 1231.339,
-          "y": 311.246,
-          "w": 35.73700000000008,
-          "h": 25.561000000000035,
-          "points": [
-            [
-              1231.339,
-              336.807
-            ],
-            [
-              1233.691,
-              323.494
-            ],
-            [
-              1267.076,
-              311.246
-            ],
-            [
-              1265.217,
-              326.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-188"
-        },
-        {
-          "x": 1276.339,
-          "y": 311.246,
-          "w": 35.73700000000008,
-          "h": 25.561000000000035,
-          "points": [
-            [
-              1276.339,
-              336.807
-            ],
-            [
-              1278.691,
-              323.494
-            ],
-            [
-              1312.076,
-              311.246
-            ],
-            [
-              1310.217,
-              326.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-189"
-        },
-        {
-          "x": 1321.339,
-          "y": 311.246,
-          "w": 35.73700000000008,
-          "h": 25.561000000000035,
-          "points": [
-            [
-              1321.339,
-              336.807
-            ],
-            [
-              1323.691,
-              323.494
-            ],
-            [
-              1357.076,
-              311.246
-            ],
-            [
-              1355.217,
-              326.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-190"
-        },
-        {
-          "x": 1366.339,
-          "y": 311.246,
-          "w": 35.73700000000008,
-          "h": 25.561000000000035,
-          "points": [
-            [
-              1366.339,
-              336.807
-            ],
-            [
-              1368.691,
-              323.494
-            ],
-            [
-              1402.076,
-              311.246
-            ],
-            [
-              1400.217,
-              326.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-191"
-        },
-        {
-          "x": 1051.339,
-          "y": 681.246,
-          "w": 35.73700000000008,
-          "h": 25.561000000000035,
-          "points": [
-            [
-              1051.339,
-              706.807
-            ],
-            [
-              1053.691,
-              693.494
-            ],
-            [
-              1087.076,
-              681.246
-            ],
-            [
-              1085.217,
-              696.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-192"
-        },
-        {
-          "x": 1096.339,
-          "y": 681.246,
-          "w": 35.73700000000008,
-          "h": 25.561000000000035,
-          "points": [
-            [
-              1096.339,
-              706.807
-            ],
-            [
-              1098.691,
-              693.494
-            ],
-            [
-              1132.076,
-              681.246
-            ],
-            [
-              1130.217,
-              696.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-193"
-        },
-        {
-          "x": 1141.339,
-          "y": 681.246,
-          "w": 35.73700000000008,
-          "h": 25.561000000000035,
-          "points": [
-            [
-              1141.339,
-              706.807
-            ],
-            [
-              1143.691,
-              693.494
-            ],
-            [
-              1177.076,
-              681.246
-            ],
-            [
-              1175.217,
-              696.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-194"
-        },
-        {
-          "x": 1186.339,
-          "y": 681.246,
-          "w": 35.73700000000008,
-          "h": 25.561000000000035,
-          "points": [
-            [
-              1186.339,
-              706.807
-            ],
-            [
-              1188.691,
-              693.494
-            ],
-            [
-              1222.076,
-              681.246
-            ],
-            [
-              1220.217,
-              696.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-195"
-        },
-        {
-          "x": 1231.339,
-          "y": 681.246,
-          "w": 35.73700000000008,
-          "h": 25.561000000000035,
-          "points": [
-            [
-              1231.339,
-              706.807
-            ],
-            [
-              1233.691,
-              693.494
-            ],
-            [
-              1267.076,
-              681.246
-            ],
-            [
-              1265.217,
-              696.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-196"
-        },
-        {
-          "x": 1276.339,
-          "y": 681.246,
-          "w": 35.73700000000008,
-          "h": 25.561000000000035,
-          "points": [
-            [
-              1276.339,
-              706.807
-            ],
-            [
-              1278.691,
-              693.494
-            ],
-            [
-              1312.076,
-              681.246
-            ],
-            [
-              1310.217,
-              696.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-197"
-        },
-        {
-          "x": 1321.339,
-          "y": 681.246,
-          "w": 35.73700000000008,
-          "h": 25.561000000000035,
-          "points": [
-            [
-              1321.339,
-              706.807
-            ],
-            [
-              1323.691,
-              693.494
-            ],
-            [
-              1357.076,
-              681.246
-            ],
-            [
-              1355.217,
-              696.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-198"
-        },
-        {
-          "x": 1366.339,
-          "y": 681.246,
-          "w": 35.73700000000008,
-          "h": 25.561000000000035,
-          "points": [
-            [
-              1366.339,
-              706.807
-            ],
-            [
-              1368.691,
-              693.494
-            ],
-            [
-              1402.076,
-              681.246
-            ],
-            [
-              1400.217,
-              696.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-199"
-        },
-        {
-          "x": 1051.339,
-          "y": 1051.246,
-          "w": 35.73700000000008,
-          "h": 25.560999999999922,
-          "points": [
-            [
-              1051.339,
-              1076.807
-            ],
-            [
-              1053.691,
-              1063.494
-            ],
-            [
-              1087.076,
-              1051.246
-            ],
-            [
-              1085.217,
-              1066.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-200"
-        },
-        {
-          "x": 1096.339,
-          "y": 1051.246,
-          "w": 35.73700000000008,
-          "h": 25.560999999999922,
-          "points": [
-            [
-              1096.339,
-              1076.807
-            ],
-            [
-              1098.691,
-              1063.494
-            ],
-            [
-              1132.076,
-              1051.246
-            ],
-            [
-              1130.217,
-              1066.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-201"
-        },
-        {
-          "x": 1141.339,
-          "y": 1051.246,
-          "w": 35.73700000000008,
-          "h": 25.560999999999922,
-          "points": [
-            [
-              1141.339,
-              1076.807
-            ],
-            [
-              1143.691,
-              1063.494
-            ],
-            [
-              1177.076,
-              1051.246
-            ],
-            [
-              1175.217,
-              1066.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-202"
-        },
-        {
-          "x": 1186.339,
-          "y": 1051.246,
-          "w": 35.73700000000008,
-          "h": 25.560999999999922,
-          "points": [
-            [
-              1186.339,
-              1076.807
-            ],
-            [
-              1188.691,
-              1063.494
-            ],
-            [
-              1222.076,
-              1051.246
-            ],
-            [
-              1220.217,
-              1066.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-203"
-        },
-        {
-          "x": 1231.339,
-          "y": 1051.246,
-          "w": 35.73700000000008,
-          "h": 25.560999999999922,
-          "points": [
-            [
-              1231.339,
-              1076.807
-            ],
-            [
-              1233.691,
-              1063.494
-            ],
-            [
-              1267.076,
-              1051.246
-            ],
-            [
-              1265.217,
-              1066.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-204"
-        },
-        {
-          "x": 1276.339,
-          "y": 1051.246,
-          "w": 35.73700000000008,
-          "h": 25.560999999999922,
-          "points": [
-            [
-              1276.339,
-              1076.807
-            ],
-            [
-              1278.691,
-              1063.494
-            ],
-            [
-              1312.076,
-              1051.246
-            ],
-            [
-              1310.217,
-              1066.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-205"
-        },
-        {
-          "x": 1321.339,
-          "y": 1051.246,
-          "w": 35.73700000000008,
-          "h": 25.560999999999922,
-          "points": [
-            [
-              1321.339,
-              1076.807
-            ],
-            [
-              1323.691,
-              1063.494
-            ],
-            [
-              1357.076,
-              1051.246
-            ],
-            [
-              1355.217,
-              1066.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-206"
-        },
-        {
-          "x": 1366.339,
-          "y": 1051.246,
-          "w": 35.73700000000008,
-          "h": 25.560999999999922,
-          "points": [
-            [
-              1366.339,
-              1076.807
-            ],
-            [
-              1368.691,
-              1063.494
-            ],
-            [
-              1402.076,
-              1051.246
-            ],
-            [
-              1400.217,
-              1066.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-207"
-        },
-        {
-          "x": 1051.339,
-          "y": 1421.246,
-          "w": 35.73700000000008,
-          "h": 25.560999999999922,
-          "points": [
-            [
-              1051.339,
-              1446.807
-            ],
-            [
-              1053.691,
-              1433.494
-            ],
-            [
-              1087.076,
-              1421.246
-            ],
-            [
-              1085.217,
-              1436.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-208"
-        },
-        {
-          "x": 1096.339,
-          "y": 1421.246,
-          "w": 35.73700000000008,
-          "h": 25.560999999999922,
-          "points": [
-            [
-              1096.339,
-              1446.807
-            ],
-            [
-              1098.691,
-              1433.494
-            ],
-            [
-              1132.076,
-              1421.246
-            ],
-            [
-              1130.217,
-              1436.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-209"
-        },
-        {
-          "x": 1141.339,
-          "y": 1421.246,
-          "w": 35.73700000000008,
-          "h": 25.560999999999922,
-          "points": [
-            [
-              1141.339,
-              1446.807
-            ],
-            [
-              1143.691,
-              1433.494
-            ],
-            [
-              1177.076,
-              1421.246
-            ],
-            [
-              1175.217,
-              1436.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-210"
-        },
-        {
-          "x": 1186.339,
-          "y": 1421.246,
-          "w": 35.73700000000008,
-          "h": 25.560999999999922,
-          "points": [
-            [
-              1186.339,
-              1446.807
-            ],
-            [
-              1188.691,
-              1433.494
-            ],
-            [
-              1222.076,
-              1421.246
-            ],
-            [
-              1220.217,
-              1436.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-211"
-        },
-        {
-          "x": 1231.339,
-          "y": 1421.246,
-          "w": 35.73700000000008,
-          "h": 25.560999999999922,
-          "points": [
-            [
-              1231.339,
-              1446.807
-            ],
-            [
-              1233.691,
-              1433.494
-            ],
-            [
-              1267.076,
-              1421.246
-            ],
-            [
-              1265.217,
-              1436.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-212"
-        },
-        {
-          "x": 1276.339,
-          "y": 1421.246,
-          "w": 35.73700000000008,
-          "h": 25.560999999999922,
-          "points": [
-            [
-              1276.339,
-              1446.807
-            ],
-            [
-              1278.691,
-              1433.494
-            ],
-            [
-              1312.076,
-              1421.246
-            ],
-            [
-              1310.217,
-              1436.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-213"
-        },
-        {
-          "x": 1321.339,
-          "y": 1421.246,
-          "w": 35.73700000000008,
-          "h": 25.560999999999922,
-          "points": [
-            [
-              1321.339,
-              1446.807
-            ],
-            [
-              1323.691,
-              1433.494
-            ],
-            [
-              1357.076,
-              1421.246
-            ],
-            [
-              1355.217,
-              1436.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-214"
-        },
-        {
-          "x": 1366.339,
-          "y": 1421.246,
-          "w": 35.73700000000008,
-          "h": 25.560999999999922,
-          "points": [
-            [
-              1366.339,
-              1446.807
-            ],
-            [
-              1368.691,
-              1433.494
-            ],
-            [
-              1402.076,
-              1421.246
-            ],
-            [
-              1400.217,
-              1436.414
-            ]
-          ],
-          "pad": 0,
-          "objectId": "reference-rooftop-215"
-        },
-        {
-          "x": 1980,
-          "y": 1535,
-          "w": 18,
-          "h": 30,
-          "pad": 0,
-          "objectId": "reference-rooftop-265"
-        },
-        {
-          "x": 2142,
-          "y": 1535,
-          "w": 18,
-          "h": 30,
-          "pad": 0,
-          "objectId": "reference-rooftop-265"
-        },
-        {
-          "x": 2070,
-          "y": 1190,
-          "w": 110,
-          "h": 65,
-          "pad": 0,
-          "objectId": "christmas-hideout-entry"
-        },
-        {
-          "x": 841,
-          "y": 643,
           "w": 18,
           "h": 14,
           "pad": 0,
           "objectId": "manager-yebin"
         },
         {
-          "x": 1781,
-          "y": 1173,
+          "x": 1416.75,
+          "y": 668,
+          "w": 10,
+          "h": 134,
+          "pad": 0,
+          "objectId": "Python-board"
+        },
+        {
+          "x": 1439.75,
+          "y": 623,
+          "w": 42,
+          "h": 60,
+          "pad": 0,
+          "objectId": "Python-teacher"
+        },
+        {
+          "x": 1468.75,
+          "y": 794,
+          "w": 42,
+          "h": 60,
+          "pad": 0,
+          "objectId": "Python-desk-0"
+        },
+        {
+          "x": 1572.75,
+          "y": 696,
+          "w": 42,
+          "h": 60,
+          "pad": 0,
+          "objectId": "Python-desk-1"
+        },
+        {
+          "x": 1579.75,
+          "y": 843,
+          "w": 42,
+          "h": 60,
+          "pad": 0,
+          "objectId": "Python-desk-2"
+        },
+        {
+          "x": 878.75,
+          "y": 651,
+          "w": 18,
+          "h": 14,
+          "pad": 0,
+          "objectId": "manager-huiae"
+        },
+        {
+          "x": 805.75,
+          "y": 668,
+          "w": 10,
+          "h": 134,
+          "pad": 0,
+          "objectId": "SQL-board"
+        },
+        {
+          "x": 828.75,
+          "y": 623,
+          "w": 42,
+          "h": 60,
+          "pad": 0,
+          "objectId": "SQL-teacher"
+        },
+        {
+          "x": 857.75,
+          "y": 794,
+          "w": 42,
+          "h": 60,
+          "pad": 0,
+          "objectId": "SQL-desk-0"
+        },
+        {
+          "x": 961.75,
+          "y": 696,
+          "w": 42,
+          "h": 60,
+          "pad": 0,
+          "objectId": "SQL-desk-1"
+        },
+        {
+          "x": 968.75,
+          "y": 843,
+          "w": 42,
+          "h": 60,
+          "pad": 0,
+          "objectId": "SQL-desk-2"
+        },
+        {
+          "x": 1184.25,
+          "y": 651,
           "w": 18,
           "h": 14,
           "pad": 0,
           "objectId": "manager-jeonghun"
+        },
+        {
+          "x": 1111.25,
+          "y": 668,
+          "w": 10,
+          "h": 134,
+          "pad": 0,
+          "objectId": "CS-board"
+        },
+        {
+          "x": 1134.25,
+          "y": 623,
+          "w": 42,
+          "h": 60,
+          "pad": 0,
+          "objectId": "CS-teacher"
+        },
+        {
+          "x": 1163.25,
+          "y": 794,
+          "w": 42,
+          "h": 60,
+          "pad": 0,
+          "objectId": "CS-desk-0"
+        },
+        {
+          "x": 1267.25,
+          "y": 696,
+          "w": 42,
+          "h": 60,
+          "pad": 0,
+          "objectId": "CS-desk-1"
+        },
+        {
+          "x": 1274.25,
+          "y": 843,
+          "w": 42,
+          "h": 60,
+          "pad": 0,
+          "objectId": "CS-desk-2"
+        },
+        {
+          "x": 46,
+          "y": 127,
+          "w": 10,
+          "h": 10,
+          "pad": 0,
+          "objectId": "reference-campus-10"
+        },
+        {
+          "x": 454,
+          "y": 127,
+          "w": 10,
+          "h": 10,
+          "pad": 0,
+          "objectId": "reference-campus-11"
+        },
+        {
+          "x": 699,
+          "y": 654,
+          "w": 32,
+          "h": 30,
+          "pad": 0,
+          "objectId": "arena-fire"
+        },
+        {
+          "x": 727,
+          "y": 815,
+          "w": 49,
+          "h": 113,
+          "pad": 0,
+          "objectId": "arena-pile"
+        },
+        {
+          "x": 211,
+          "y": 604,
+          "w": 48,
+          "h": 48,
+          "pad": 0,
+          "objectId": "arena-snowman"
         }
       ]
     }
   },
-  "classrooms": {
-    "python": {
-      "id": "python-classroom",
-      "name": "Python 학습교실",
-      "width": 640,
-      "height": 520,
-      "angle": 0,
-      "tilt": 0.9,
-      "privateRoom": true,
-      "radius": 7,
-      "rooms": [
-        {
-          "id": "python-room",
-          "x": 15,
-          "y": 15,
-          "w": 610,
-          "h": 490,
-          "floor": "wood",
-          "name": "Python 학습교실",
-          "label": false
-        }
-      ],
-      "spawn": [
-        320,
-        455
-      ],
-      "portals": [],
-      "objects": [
-        {
-          "id": "python-board",
-          "type": "board",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 210,
-            "y": 28,
-            "w": 220,
-            "h": 12
-          }
-        },
-        {
-          "id": "teacher-desk",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 270,
-            "y": 83,
-            "w": 100,
-            "h": 42
-          }
-        },
-        {
-          "id": "teacher-laptop",
-          "type": "laptop",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 305,
-            "y": 94,
-            "w": 30,
-            "h": 20
-          }
-        },
-        {
-          "id": "student-0-0",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 80,
-            "y": 170,
-            "w": 70,
-            "h": 36
-          }
-        },
-        {
-          "id": "python_multiple_choice",
-          "type": "monitor",
-          "name": "Python 객관식",
-          "action": "learning",
-          "contentType": "multiple_choice",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            115,
-            218
-          ],
-          "footprint": {
-            "x": 100,
-            "y": 176,
-            "w": 27,
-            "h": 16
-          }
-        },
-        {
-          "id": "student-0-0-chair",
-          "type": "chair",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 102,
-            "y": 228,
-            "w": 23,
-            "h": 22
-          }
-        },
-        {
-          "id": "student-0-0-second",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 180,
-            "y": 170,
-            "w": 70,
-            "h": 36
-          }
-        },
-        {
-          "id": "student-0-0-second-monitor",
-          "type": "monitor",
-          "name": "Python 객관식",
-          "action": "learning",
-          "contentType": "multiple_choice",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            215,
-            218
-          ],
-          "footprint": {
-            "x": 200,
-            "y": 176,
-            "w": 27,
-            "h": 16
-          }
-        },
-        {
-          "id": "student-0-0-second-chair",
-          "type": "chair",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 202,
-            "y": 228,
-            "w": 23,
-            "h": 22
-          }
-        },
-        {
-          "id": "student-0-1",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 80,
-            "y": 300,
-            "w": 70,
-            "h": 36
-          }
-        },
-        {
-          "id": "student-0-1-monitor",
-          "type": "monitor",
-          "name": "Python 객관식",
-          "action": "learning",
-          "contentType": "multiple_choice",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            115,
-            348
-          ],
-          "footprint": {
-            "x": 100,
-            "y": 306,
-            "w": 27,
-            "h": 16
-          }
-        },
-        {
-          "id": "student-0-1-chair",
-          "type": "chair",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 102,
-            "y": 358,
-            "w": 23,
-            "h": 22
-          }
-        },
-        {
-          "id": "student-0-1-second",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 180,
-            "y": 300,
-            "w": 70,
-            "h": 36
-          }
-        },
-        {
-          "id": "student-0-1-second-monitor",
-          "type": "monitor",
-          "name": "Python 객관식",
-          "action": "learning",
-          "contentType": "multiple_choice",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            215,
-            348
-          ],
-          "footprint": {
-            "x": 200,
-            "y": 306,
-            "w": 27,
-            "h": 16
-          }
-        },
-        {
-          "id": "student-0-1-second-chair",
-          "type": "chair",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 202,
-            "y": 358,
-            "w": 23,
-            "h": 22
-          }
-        },
-        {
-          "id": "student-1-0",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 400,
-            "y": 170,
-            "w": 70,
-            "h": 36
-          }
-        },
-        {
-          "id": "python_fill_blank",
-          "type": "monitor",
-          "name": "코드 빈칸 채우기",
-          "action": "learning",
-          "contentType": "fill_blank",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            435,
-            218
-          ],
-          "footprint": {
-            "x": 420,
-            "y": 176,
-            "w": 27,
-            "h": 16
-          }
-        },
-        {
-          "id": "student-1-0-chair",
-          "type": "chair",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 422,
-            "y": 228,
-            "w": 23,
-            "h": 22
-          }
-        },
-        {
-          "id": "student-1-0-second",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 500,
-            "y": 170,
-            "w": 70,
-            "h": 36
-          }
-        },
-        {
-          "id": "student-1-0-second-monitor",
-          "type": "monitor",
-          "name": "코드 빈칸 채우기",
-          "action": "learning",
-          "contentType": "fill_blank",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            535,
-            218
-          ],
-          "footprint": {
-            "x": 520,
-            "y": 176,
-            "w": 27,
-            "h": 16
-          }
-        },
-        {
-          "id": "student-1-0-second-chair",
-          "type": "chair",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 522,
-            "y": 228,
-            "w": 23,
-            "h": 22
-          }
-        },
-        {
-          "id": "student-1-1",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 400,
-            "y": 300,
-            "w": 70,
-            "h": 36
-          }
-        },
-        {
-          "id": "student-1-1-monitor",
-          "type": "monitor",
-          "name": "코드 빈칸 채우기",
-          "action": "learning",
-          "contentType": "fill_blank",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            435,
-            348
-          ],
-          "footprint": {
-            "x": 420,
-            "y": 306,
-            "w": 27,
-            "h": 16
-          }
-        },
-        {
-          "id": "student-1-1-chair",
-          "type": "chair",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 422,
-            "y": 358,
-            "w": 23,
-            "h": 22
-          }
-        },
-        {
-          "id": "student-1-1-second",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 500,
-            "y": 300,
-            "w": 70,
-            "h": 36
-          }
-        },
-        {
-          "id": "student-1-1-second-monitor",
-          "type": "monitor",
-          "name": "코드 빈칸 채우기",
-          "action": "learning",
-          "contentType": "fill_blank",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            535,
-            348
-          ],
-          "footprint": {
-            "x": 520,
-            "y": 306,
-            "w": 27,
-            "h": 16
-          }
-        },
-        {
-          "id": "student-1-1-second-chair",
-          "type": "chair",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 522,
-            "y": 358,
-            "w": 23,
-            "h": 22
-          }
-        },
-        {
-          "id": "entry-threshold",
-          "type": "door-threshold",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 280,
-            "y": 493,
-            "w": 80,
-            "h": 12
-          }
-        },
-        {
-          "id": "entry-left-post",
-          "type": "door-post",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 274,
-            "y": 493,
-            "w": 6,
-            "h": 12
-          }
-        },
-        {
-          "id": "entry-right-post",
-          "type": "door-post",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 360,
-            "y": 493,
-            "w": 6,
-            "h": 12
-          }
-        },
-        {
-          "id": "books-left",
-          "type": "bookshelf",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 30,
-            "y": 30,
-            "w": 95,
-            "h": 22
-          }
-        },
-        {
-          "id": "books-right",
-          "type": "bookshelf",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 515,
-            "y": 30,
-            "w": 95,
-            "h": 22
-          }
-        },
-        {
-          "id": "plant-0",
-          "type": "plant",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 30,
-            "y": 78,
-            "w": 28,
-            "h": 28
-          }
-        },
-        {
-          "id": "plant-1",
-          "type": "plant",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 580,
-            "y": 78,
-            "w": 28,
-            "h": 28
-          }
-        },
-        {
-          "id": "plant-2",
-          "type": "plant",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 30,
-            "y": 450,
-            "w": 28,
-            "h": 28
-          }
-        },
-        {
-          "id": "plant-3",
-          "type": "plant",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 580,
-            "y": 450,
-            "w": 28,
-            "h": 28
-          }
-        }
-      ],
-      "colliders": [
-        {
-          "x": 210,
-          "y": 28,
-          "w": 220,
-          "h": 12,
-          "pad": 0,
-          "objectId": "python-board"
-        },
-        {
-          "x": 270,
-          "y": 83,
-          "w": 100,
-          "h": 42,
-          "pad": 0,
-          "objectId": "teacher-desk"
-        },
-        {
-          "x": 80,
-          "y": 170,
-          "w": 70,
-          "h": 36,
-          "pad": 0,
-          "objectId": "student-0-0"
-        },
-        {
-          "x": 180,
-          "y": 170,
-          "w": 70,
-          "h": 36,
-          "pad": 0,
-          "objectId": "student-0-0-second"
-        },
-        {
-          "x": 80,
-          "y": 300,
-          "w": 70,
-          "h": 36,
-          "pad": 0,
-          "objectId": "student-0-1"
-        },
-        {
-          "x": 180,
-          "y": 300,
-          "w": 70,
-          "h": 36,
-          "pad": 0,
-          "objectId": "student-0-1-second"
-        },
-        {
-          "x": 400,
-          "y": 170,
-          "w": 70,
-          "h": 36,
-          "pad": 0,
-          "objectId": "student-1-0"
-        },
-        {
-          "x": 500,
-          "y": 170,
-          "w": 70,
-          "h": 36,
-          "pad": 0,
-          "objectId": "student-1-0-second"
-        },
-        {
-          "x": 400,
-          "y": 300,
-          "w": 70,
-          "h": 36,
-          "pad": 0,
-          "objectId": "student-1-1"
-        },
-        {
-          "x": 500,
-          "y": 300,
-          "w": 70,
-          "h": 36,
-          "pad": 0,
-          "objectId": "student-1-1-second"
-        },
-        {
-          "x": 274,
-          "y": 493,
-          "w": 6,
-          "h": 12,
-          "pad": 0,
-          "objectId": "entry-left-post"
-        },
-        {
-          "x": 360,
-          "y": 493,
-          "w": 6,
-          "h": 12,
-          "pad": 0,
-          "objectId": "entry-right-post"
-        },
-        {
-          "x": 30,
-          "y": 30,
-          "w": 95,
-          "h": 22,
-          "pad": 0,
-          "objectId": "books-left"
-        },
-        {
-          "x": 515,
-          "y": 30,
-          "w": 95,
-          "h": 22,
-          "pad": 0,
-          "objectId": "books-right"
-        },
-        {
-          "x": 30,
-          "y": 78,
-          "w": 28,
-          "h": 28,
-          "pad": 0,
-          "objectId": "plant-0"
-        },
-        {
-          "x": 580,
-          "y": 78,
-          "w": 28,
-          "h": 28,
-          "pad": 0,
-          "objectId": "plant-1"
-        },
-        {
-          "x": 30,
-          "y": 450,
-          "w": 28,
-          "h": 28,
-          "pad": 0,
-          "objectId": "plant-2"
-        },
-        {
-          "x": 580,
-          "y": 450,
-          "w": 28,
-          "h": 28,
-          "pad": 0,
-          "objectId": "plant-3"
-        }
-      ],
-      "exit": {
-        "id": "classroom-exit",
-        "name": "메타버스로 나가기",
-        "interactionPoint": [
-          320,
-          480
-        ]
-      }
-    },
-    "sql": {
-      "id": "sql-classroom",
-      "name": "SQL 학습교실",
-      "width": 640,
-      "height": 520,
-      "angle": 0,
-      "tilt": 0.9,
-      "privateRoom": true,
-      "radius": 7,
-      "rooms": [
-        {
-          "id": "sql-room",
-          "x": 15,
-          "y": 15,
-          "w": 610,
-          "h": 490,
-          "floor": "wood",
-          "name": "SQL 학습교실",
-          "label": false
-        }
-      ],
-      "spawn": [
-        320,
-        455
-      ],
-      "portals": [],
-      "objects": [
-        {
-          "id": "sql-board",
-          "type": "board",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 210,
-            "y": 28,
-            "w": 220,
-            "h": 12
-          }
-        },
-        {
-          "id": "teacher-desk",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 270,
-            "y": 83,
-            "w": 100,
-            "h": 42
-          }
-        },
-        {
-          "id": "teacher-laptop",
-          "type": "laptop",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 305,
-            "y": 94,
-            "w": 30,
-            "h": 20
-          }
-        },
-        {
-          "id": "student-0-0",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 80,
-            "y": 170,
-            "w": 70,
-            "h": 36
-          }
-        },
-        {
-          "id": "sql_multiple_choice",
-          "type": "monitor",
-          "name": "SQL 객관식",
-          "action": "learning",
-          "contentType": "multiple_choice",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            115,
-            218
-          ],
-          "footprint": {
-            "x": 100,
-            "y": 176,
-            "w": 27,
-            "h": 16
-          }
-        },
-        {
-          "id": "student-0-0-chair",
-          "type": "chair",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 102,
-            "y": 228,
-            "w": 23,
-            "h": 22
-          }
-        },
-        {
-          "id": "student-0-0-second",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 180,
-            "y": 170,
-            "w": 70,
-            "h": 36
-          }
-        },
-        {
-          "id": "sql_student-0-0-second-monitor",
-          "type": "monitor",
-          "name": "SQL 객관식",
-          "action": "learning",
-          "contentType": "multiple_choice",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            215,
-            218
-          ],
-          "footprint": {
-            "x": 200,
-            "y": 176,
-            "w": 27,
-            "h": 16
-          }
-        },
-        {
-          "id": "student-0-0-second-chair",
-          "type": "chair",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 202,
-            "y": 228,
-            "w": 23,
-            "h": 22
-          }
-        },
-        {
-          "id": "student-0-1",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 80,
-            "y": 300,
-            "w": 70,
-            "h": 36
-          }
-        },
-        {
-          "id": "sql_student-0-1-monitor",
-          "type": "monitor",
-          "name": "SQL 객관식",
-          "action": "learning",
-          "contentType": "multiple_choice",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            115,
-            348
-          ],
-          "footprint": {
-            "x": 100,
-            "y": 306,
-            "w": 27,
-            "h": 16
-          }
-        },
-        {
-          "id": "student-0-1-chair",
-          "type": "chair",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 102,
-            "y": 358,
-            "w": 23,
-            "h": 22
-          }
-        },
-        {
-          "id": "student-0-1-second",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 180,
-            "y": 300,
-            "w": 70,
-            "h": 36
-          }
-        },
-        {
-          "id": "sql_student-0-1-second-monitor",
-          "type": "monitor",
-          "name": "SQL 객관식",
-          "action": "learning",
-          "contentType": "multiple_choice",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            215,
-            348
-          ],
-          "footprint": {
-            "x": 200,
-            "y": 306,
-            "w": 27,
-            "h": 16
-          }
-        },
-        {
-          "id": "student-0-1-second-chair",
-          "type": "chair",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 202,
-            "y": 358,
-            "w": 23,
-            "h": 22
-          }
-        },
-        {
-          "id": "student-1-0",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 400,
-            "y": 170,
-            "w": 70,
-            "h": 36
-          }
-        },
-        {
-          "id": "sql_fill_blank",
-          "type": "monitor",
-          "name": "SQL 코드 빈칸 채우기",
-          "action": "learning",
-          "contentType": "fill_blank",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            435,
-            218
-          ],
-          "footprint": {
-            "x": 420,
-            "y": 176,
-            "w": 27,
-            "h": 16
-          }
-        },
-        {
-          "id": "student-1-0-chair",
-          "type": "chair",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 422,
-            "y": 228,
-            "w": 23,
-            "h": 22
-          }
-        },
-        {
-          "id": "student-1-0-second",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 500,
-            "y": 170,
-            "w": 70,
-            "h": 36
-          }
-        },
-        {
-          "id": "sql_student-1-0-second-monitor",
-          "type": "monitor",
-          "name": "SQL 코드 빈칸 채우기",
-          "action": "learning",
-          "contentType": "fill_blank",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            535,
-            218
-          ],
-          "footprint": {
-            "x": 520,
-            "y": 176,
-            "w": 27,
-            "h": 16
-          }
-        },
-        {
-          "id": "student-1-0-second-chair",
-          "type": "chair",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 522,
-            "y": 228,
-            "w": 23,
-            "h": 22
-          }
-        },
-        {
-          "id": "student-1-1",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 400,
-            "y": 300,
-            "w": 70,
-            "h": 36
-          }
-        },
-        {
-          "id": "sql_student-1-1-monitor",
-          "type": "monitor",
-          "name": "SQL 코드 빈칸 채우기",
-          "action": "learning",
-          "contentType": "fill_blank",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            435,
-            348
-          ],
-          "footprint": {
-            "x": 420,
-            "y": 306,
-            "w": 27,
-            "h": 16
-          }
-        },
-        {
-          "id": "student-1-1-chair",
-          "type": "chair",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 422,
-            "y": 358,
-            "w": 23,
-            "h": 22
-          }
-        },
-        {
-          "id": "student-1-1-second",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 500,
-            "y": 300,
-            "w": 70,
-            "h": 36
-          }
-        },
-        {
-          "id": "sql_student-1-1-second-monitor",
-          "type": "monitor",
-          "name": "SQL 코드 빈칸 채우기",
-          "action": "learning",
-          "contentType": "fill_blank",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            535,
-            348
-          ],
-          "footprint": {
-            "x": 520,
-            "y": 306,
-            "w": 27,
-            "h": 16
-          }
-        },
-        {
-          "id": "student-1-1-second-chair",
-          "type": "chair",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 522,
-            "y": 358,
-            "w": 23,
-            "h": 22
-          }
-        },
-        {
-          "id": "entry-threshold",
-          "type": "door-threshold",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 280,
-            "y": 493,
-            "w": 80,
-            "h": 12
-          }
-        },
-        {
-          "id": "entry-left-post",
-          "type": "door-post",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 274,
-            "y": 493,
-            "w": 6,
-            "h": 12
-          }
-        },
-        {
-          "id": "entry-right-post",
-          "type": "door-post",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 360,
-            "y": 493,
-            "w": 6,
-            "h": 12
-          }
-        },
-        {
-          "id": "books-left",
-          "type": "bookshelf",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 30,
-            "y": 30,
-            "w": 95,
-            "h": 22
-          }
-        },
-        {
-          "id": "books-right",
-          "type": "bookshelf",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 515,
-            "y": 30,
-            "w": 95,
-            "h": 22
-          }
-        },
-        {
-          "id": "plant-0",
-          "type": "plant",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 30,
-            "y": 78,
-            "w": 28,
-            "h": 28
-          }
-        },
-        {
-          "id": "plant-1",
-          "type": "plant",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 580,
-            "y": 78,
-            "w": 28,
-            "h": 28
-          }
-        },
-        {
-          "id": "plant-2",
-          "type": "plant",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 30,
-            "y": 450,
-            "w": 28,
-            "h": 28
-          }
-        },
-        {
-          "id": "plant-3",
-          "type": "plant",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 580,
-            "y": 450,
-            "w": 28,
-            "h": 28
-          }
-        }
-      ],
-      "colliders": [
-        {
-          "x": 210,
-          "y": 28,
-          "w": 220,
-          "h": 12,
-          "pad": 0,
-          "objectId": "sql-board"
-        },
-        {
-          "x": 270,
-          "y": 83,
-          "w": 100,
-          "h": 42,
-          "pad": 0,
-          "objectId": "teacher-desk"
-        },
-        {
-          "x": 80,
-          "y": 170,
-          "w": 70,
-          "h": 36,
-          "pad": 0,
-          "objectId": "student-0-0"
-        },
-        {
-          "x": 180,
-          "y": 170,
-          "w": 70,
-          "h": 36,
-          "pad": 0,
-          "objectId": "student-0-0-second"
-        },
-        {
-          "x": 80,
-          "y": 300,
-          "w": 70,
-          "h": 36,
-          "pad": 0,
-          "objectId": "student-0-1"
-        },
-        {
-          "x": 180,
-          "y": 300,
-          "w": 70,
-          "h": 36,
-          "pad": 0,
-          "objectId": "student-0-1-second"
-        },
-        {
-          "x": 400,
-          "y": 170,
-          "w": 70,
-          "h": 36,
-          "pad": 0,
-          "objectId": "student-1-0"
-        },
-        {
-          "x": 500,
-          "y": 170,
-          "w": 70,
-          "h": 36,
-          "pad": 0,
-          "objectId": "student-1-0-second"
-        },
-        {
-          "x": 400,
-          "y": 300,
-          "w": 70,
-          "h": 36,
-          "pad": 0,
-          "objectId": "student-1-1"
-        },
-        {
-          "x": 500,
-          "y": 300,
-          "w": 70,
-          "h": 36,
-          "pad": 0,
-          "objectId": "student-1-1-second"
-        },
-        {
-          "x": 274,
-          "y": 493,
-          "w": 6,
-          "h": 12,
-          "pad": 0,
-          "objectId": "entry-left-post"
-        },
-        {
-          "x": 360,
-          "y": 493,
-          "w": 6,
-          "h": 12,
-          "pad": 0,
-          "objectId": "entry-right-post"
-        },
-        {
-          "x": 30,
-          "y": 30,
-          "w": 95,
-          "h": 22,
-          "pad": 0,
-          "objectId": "books-left"
-        },
-        {
-          "x": 515,
-          "y": 30,
-          "w": 95,
-          "h": 22,
-          "pad": 0,
-          "objectId": "books-right"
-        },
-        {
-          "x": 30,
-          "y": 78,
-          "w": 28,
-          "h": 28,
-          "pad": 0,
-          "objectId": "plant-0"
-        },
-        {
-          "x": 580,
-          "y": 78,
-          "w": 28,
-          "h": 28,
-          "pad": 0,
-          "objectId": "plant-1"
-        },
-        {
-          "x": 30,
-          "y": 450,
-          "w": 28,
-          "h": 28,
-          "pad": 0,
-          "objectId": "plant-2"
-        },
-        {
-          "x": 580,
-          "y": 450,
-          "w": 28,
-          "h": 28,
-          "pad": 0,
-          "objectId": "plant-3"
-        }
-      ],
-      "exit": {
-        "id": "classroom-exit",
-        "name": "메타버스로 나가기",
-        "interactionPoint": [
-          320,
-          480
-        ]
-      }
-    },
-    "cs": {
-      "id": "cs-classroom",
-      "name": "CS 학습교실",
-      "width": 640,
-      "height": 520,
-      "angle": 0,
-      "tilt": 0.9,
-      "privateRoom": true,
-      "radius": 7,
-      "rooms": [
-        {
-          "id": "cs-room",
-          "x": 15,
-          "y": 15,
-          "w": 610,
-          "h": 490,
-          "floor": "wood",
-          "name": "CS 학습교실",
-          "label": false
-        }
-      ],
-      "spawn": [
-        320,
-        455
-      ],
-      "portals": [],
-      "objects": [
-        {
-          "id": "cs-board",
-          "type": "board",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 210,
-            "y": 28,
-            "w": 220,
-            "h": 12
-          }
-        },
-        {
-          "id": "teacher-desk",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 270,
-            "y": 83,
-            "w": 100,
-            "h": 42
-          }
-        },
-        {
-          "id": "teacher-laptop",
-          "type": "laptop",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 305,
-            "y": 94,
-            "w": 30,
-            "h": 20
-          }
-        },
-        {
-          "id": "student-0-0",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 80,
-            "y": 170,
-            "w": 70,
-            "h": 36
-          }
-        },
-        {
-          "id": "cs_multiple_choice",
-          "type": "monitor",
-          "name": "CS 객관식",
-          "action": "learning",
-          "contentType": "multiple_choice",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            115,
-            218
-          ],
-          "footprint": {
-            "x": 100,
-            "y": 176,
-            "w": 27,
-            "h": 16
-          }
-        },
-        {
-          "id": "student-0-0-chair",
-          "type": "chair",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 102,
-            "y": 228,
-            "w": 23,
-            "h": 22
-          }
-        },
-        {
-          "id": "student-0-0-second",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 180,
-            "y": 170,
-            "w": 70,
-            "h": 36
-          }
-        },
-        {
-          "id": "cs_student-0-0-second-monitor",
-          "type": "monitor",
-          "name": "CS 객관식",
-          "action": "learning",
-          "contentType": "multiple_choice",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            215,
-            218
-          ],
-          "footprint": {
-            "x": 200,
-            "y": 176,
-            "w": 27,
-            "h": 16
-          }
-        },
-        {
-          "id": "student-0-0-second-chair",
-          "type": "chair",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 202,
-            "y": 228,
-            "w": 23,
-            "h": 22
-          }
-        },
-        {
-          "id": "student-0-1",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 80,
-            "y": 300,
-            "w": 70,
-            "h": 36
-          }
-        },
-        {
-          "id": "cs_student-0-1-monitor",
-          "type": "monitor",
-          "name": "CS 객관식",
-          "action": "learning",
-          "contentType": "multiple_choice",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            115,
-            348
-          ],
-          "footprint": {
-            "x": 100,
-            "y": 306,
-            "w": 27,
-            "h": 16
-          }
-        },
-        {
-          "id": "student-0-1-chair",
-          "type": "chair",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 102,
-            "y": 358,
-            "w": 23,
-            "h": 22
-          }
-        },
-        {
-          "id": "student-0-1-second",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 180,
-            "y": 300,
-            "w": 70,
-            "h": 36
-          }
-        },
-        {
-          "id": "cs_student-0-1-second-monitor",
-          "type": "monitor",
-          "name": "CS 객관식",
-          "action": "learning",
-          "contentType": "multiple_choice",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            215,
-            348
-          ],
-          "footprint": {
-            "x": 200,
-            "y": 306,
-            "w": 27,
-            "h": 16
-          }
-        },
-        {
-          "id": "student-0-1-second-chair",
-          "type": "chair",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 202,
-            "y": 358,
-            "w": 23,
-            "h": 22
-          }
-        },
-        {
-          "id": "student-1-0",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 400,
-            "y": 170,
-            "w": 70,
-            "h": 36
-          }
-        },
-        {
-          "id": "cs_fill_blank",
-          "type": "monitor",
-          "name": "CS 개념 빈칸 채우기",
-          "action": "learning",
-          "contentType": "fill_blank",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            435,
-            218
-          ],
-          "footprint": {
-            "x": 420,
-            "y": 176,
-            "w": 27,
-            "h": 16
-          }
-        },
-        {
-          "id": "student-1-0-chair",
-          "type": "chair",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 422,
-            "y": 228,
-            "w": 23,
-            "h": 22
-          }
-        },
-        {
-          "id": "student-1-0-second",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 500,
-            "y": 170,
-            "w": 70,
-            "h": 36
-          }
-        },
-        {
-          "id": "cs_student-1-0-second-monitor",
-          "type": "monitor",
-          "name": "CS 개념 빈칸 채우기",
-          "action": "learning",
-          "contentType": "fill_blank",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            535,
-            218
-          ],
-          "footprint": {
-            "x": 520,
-            "y": 176,
-            "w": 27,
-            "h": 16
-          }
-        },
-        {
-          "id": "student-1-0-second-chair",
-          "type": "chair",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 522,
-            "y": 228,
-            "w": 23,
-            "h": 22
-          }
-        },
-        {
-          "id": "student-1-1",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 400,
-            "y": 300,
-            "w": 70,
-            "h": 36
-          }
-        },
-        {
-          "id": "cs_student-1-1-monitor",
-          "type": "monitor",
-          "name": "CS 개념 빈칸 채우기",
-          "action": "learning",
-          "contentType": "fill_blank",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            435,
-            348
-          ],
-          "footprint": {
-            "x": 420,
-            "y": 306,
-            "w": 27,
-            "h": 16
-          }
-        },
-        {
-          "id": "student-1-1-chair",
-          "type": "chair",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 422,
-            "y": 358,
-            "w": 23,
-            "h": 22
-          }
-        },
-        {
-          "id": "student-1-1-second",
-          "type": "desk",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 500,
-            "y": 300,
-            "w": 70,
-            "h": 36
-          }
-        },
-        {
-          "id": "cs_student-1-1-second-monitor",
-          "type": "monitor",
-          "name": "CS 개념 빈칸 채우기",
-          "action": "learning",
-          "contentType": "fill_blank",
-          "confirmTransfer": false,
-          "interactionPoint": [
-            535,
-            348
-          ],
-          "footprint": {
-            "x": 520,
-            "y": 306,
-            "w": 27,
-            "h": 16
-          }
-        },
-        {
-          "id": "student-1-1-second-chair",
-          "type": "chair",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 522,
-            "y": 358,
-            "w": 23,
-            "h": 22
-          }
-        },
-        {
-          "id": "entry-threshold",
-          "type": "door-threshold",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 280,
-            "y": 493,
-            "w": 80,
-            "h": 12
-          }
-        },
-        {
-          "id": "entry-left-post",
-          "type": "door-post",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 274,
-            "y": 493,
-            "w": 6,
-            "h": 12
-          }
-        },
-        {
-          "id": "entry-right-post",
-          "type": "door-post",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 360,
-            "y": 493,
-            "w": 6,
-            "h": 12
-          }
-        },
-        {
-          "id": "books-left",
-          "type": "bookshelf",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 30,
-            "y": 30,
-            "w": 95,
-            "h": 22
-          }
-        },
-        {
-          "id": "books-right",
-          "type": "bookshelf",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 515,
-            "y": 30,
-            "w": 95,
-            "h": 22
-          }
-        },
-        {
-          "id": "plant-0",
-          "type": "plant",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 30,
-            "y": 78,
-            "w": 28,
-            "h": 28
-          }
-        },
-        {
-          "id": "plant-1",
-          "type": "plant",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 580,
-            "y": 78,
-            "w": 28,
-            "h": 28
-          }
-        },
-        {
-          "id": "plant-2",
-          "type": "plant",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 30,
-            "y": 450,
-            "w": 28,
-            "h": 28
-          }
-        },
-        {
-          "id": "plant-3",
-          "type": "plant",
-          "confirmTransfer": false,
-          "footprint": {
-            "x": 580,
-            "y": 450,
-            "w": 28,
-            "h": 28
-          }
-        }
-      ],
-      "colliders": [
-        {
-          "x": 210,
-          "y": 28,
-          "w": 220,
-          "h": 12,
-          "pad": 0,
-          "objectId": "cs-board"
-        },
-        {
-          "x": 270,
-          "y": 83,
-          "w": 100,
-          "h": 42,
-          "pad": 0,
-          "objectId": "teacher-desk"
-        },
-        {
-          "x": 80,
-          "y": 170,
-          "w": 70,
-          "h": 36,
-          "pad": 0,
-          "objectId": "student-0-0"
-        },
-        {
-          "x": 180,
-          "y": 170,
-          "w": 70,
-          "h": 36,
-          "pad": 0,
-          "objectId": "student-0-0-second"
-        },
-        {
-          "x": 80,
-          "y": 300,
-          "w": 70,
-          "h": 36,
-          "pad": 0,
-          "objectId": "student-0-1"
-        },
-        {
-          "x": 180,
-          "y": 300,
-          "w": 70,
-          "h": 36,
-          "pad": 0,
-          "objectId": "student-0-1-second"
-        },
-        {
-          "x": 400,
-          "y": 170,
-          "w": 70,
-          "h": 36,
-          "pad": 0,
-          "objectId": "student-1-0"
-        },
-        {
-          "x": 500,
-          "y": 170,
-          "w": 70,
-          "h": 36,
-          "pad": 0,
-          "objectId": "student-1-0-second"
-        },
-        {
-          "x": 400,
-          "y": 300,
-          "w": 70,
-          "h": 36,
-          "pad": 0,
-          "objectId": "student-1-1"
-        },
-        {
-          "x": 500,
-          "y": 300,
-          "w": 70,
-          "h": 36,
-          "pad": 0,
-          "objectId": "student-1-1-second"
-        },
-        {
-          "x": 274,
-          "y": 493,
-          "w": 6,
-          "h": 12,
-          "pad": 0,
-          "objectId": "entry-left-post"
-        },
-        {
-          "x": 360,
-          "y": 493,
-          "w": 6,
-          "h": 12,
-          "pad": 0,
-          "objectId": "entry-right-post"
-        },
-        {
-          "x": 30,
-          "y": 30,
-          "w": 95,
-          "h": 22,
-          "pad": 0,
-          "objectId": "books-left"
-        },
-        {
-          "x": 515,
-          "y": 30,
-          "w": 95,
-          "h": 22,
-          "pad": 0,
-          "objectId": "books-right"
-        },
-        {
-          "x": 30,
-          "y": 78,
-          "w": 28,
-          "h": 28,
-          "pad": 0,
-          "objectId": "plant-0"
-        },
-        {
-          "x": 580,
-          "y": 78,
-          "w": 28,
-          "h": 28,
-          "pad": 0,
-          "objectId": "plant-1"
-        },
-        {
-          "x": 30,
-          "y": 450,
-          "w": 28,
-          "h": 28,
-          "pad": 0,
-          "objectId": "plant-2"
-        },
-        {
-          "x": 580,
-          "y": 450,
-          "w": 28,
-          "h": 28,
-          "pad": 0,
-          "objectId": "plant-3"
-        }
-      ],
-      "exit": {
-        "id": "classroom-exit",
-        "name": "메타버스로 나가기",
-        "interactionPoint": [
-          320,
-          480
-        ]
-      }
-    }
-  },
-  "gates": [
-    {
-      "subject": "python",
-      "room": {
-        "id": "class1",
-        "name": "Python 학습교실",
-        "x": 1403,
-        "y": 553.5,
-        "w": 305.5,
-        "h": 393,
-        "floor": "class",
-        "target": [
-          1555.75,
-          589.5
-        ],
-        "front": "bottom",
-        "description": "크리스마스 Python 학습교실",
-        "label": false,
-        "info": false,
-        "photo": false
-      },
-      "left": 1523.5,
-      "right": 1588,
-      "y": 553.5
-    },
-    {
-      "subject": "sql",
-      "room": {
-        "id": "class2",
-        "name": "SQL 학습교실",
-        "x": 792,
-        "y": 553.5,
-        "w": 305.5,
-        "h": 393,
-        "floor": "class",
-        "target": [
-          944.75,
-          589.5
-        ],
-        "front": "bottom",
-        "description": "크리스마스 SQL 학습교실",
-        "label": false,
-        "info": false,
-        "photo": false
-      },
-      "left": 912.5,
-      "right": 977,
-      "y": 553.5
-    },
-    {
-      "subject": "cs",
-      "room": {
-        "id": "class-cs",
-        "name": "CS 학습교실",
-        "x": 1097.5,
-        "y": 553.5,
-        "w": 305.5,
-        "h": 393,
-        "floor": "class",
-        "target": [
-          1250.25,
-          589.5
-        ],
-        "front": "bottom",
-        "description": "크리스마스 CS 학습교실",
-        "label": false,
-        "info": false,
-        "photo": false
-      },
-      "left": 1218,
-      "right": 1282.5,
-      "y": 553.5
-    }
-  ],
+  "classrooms": {},
+  "gates": [],
   "avatarColors": {
     "male-1": "#4e9b91",
     "male-2": "#8a78bb",

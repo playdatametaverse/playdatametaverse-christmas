@@ -434,6 +434,12 @@
       try{paintFurniture({...o,...o.drawing,drawing:null},base);}finally{drawing=previous;}
     }
     function paintFurniture(o,base=0) {
+      if(o.type==='winter-board'){
+        verticalPanel(o.x+9,o.y,o.h,60,10,'#90522e','y');
+        verticalPanel(o.x+10,o.y+4,o.h-8,52,14,'#14483b','y',o.subject+' 랭킹','#ffe5ab');
+        return;
+      }
+      if(window.paintWinterFixture?.(o,g,p))return;
       if(o.type==='guard-sandbag'){
         const q=p(o.x+o.w/2,o.y+o.h/2,base);g.save();g.translate(q.x,q.y);
         g.fillStyle='#42262466';g.beginPath();g.ellipse(0,1,19,7,0,0,Math.PI*2);g.fill();
@@ -917,6 +923,7 @@
       }
       g.restore();
     }
+    if(D.id==='campus'&&winterSeason)window.paintArena(g,p,'ground');
     D.paintFloor?.({g,P});
     function cacheSprite(o,paint,isWall=false) {
       const r=footprint(o),area=o,corners=[[area.x-12,area.y-12],[area.x+area.w+12,area.y-12],[area.x+area.w+12,area.y+area.h+12],[area.x-12,area.y+area.h+12]].map(([x,y])=>p(x,y));

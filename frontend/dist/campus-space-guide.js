@@ -2,10 +2,10 @@
 (()=>{
  'use strict';
  const destinations=[
-  {id:'campus-gallery',floor:'campus',label:'스위트 갤러리',detail:'18층 · 5·6·7 통합 아틀리에 앞'},
+  {id:'campus-gallery',floor:'campus',label:'윈터 선물 갤러리',detail:'18층 · 눈싸움장 앞'},
   {id:'campus-market',floor:'campus',label:'기프트 마켓',detail:'18층 · 라운지 1'},
-  {id:'roof-workshop',floor:'rooftop',label:'초콜릿 워크숍',detail:'옥상 · 왼쪽 부스 구역'},
-  {id:'roof-plaza',floor:'rooftop',label:'초콜릿 광장',detail:'옥상 · 중앙 조형물 앞'},
+  {id:'campus-office',floor:'campus',label:'직원실 게임존',detail:'18층 · 게임기 앞'},
+  {id:'campus-tree',floor:'campus',label:'소원 트리',detail:'18층 · 시그니처 홀'},
  ];
  window.CampusSpaceGuide={create({onSelect=()=>{},onOpen=()=>{},isBlocked=()=>false,focusMap=()=>{}}={}){
   const toggle=document.getElementById('campusNavToggle'),panel=document.getElementById('campusSpaceGuide'),nav=document.getElementById('roomNav');
@@ -15,7 +15,7 @@
   function flip(){if(panel.hidden)open();else close({focus:true});}
   function setRoom(){for(const button of nav.querySelectorAll('[data-destination]'))button.classList.toggle('on-floor',button.dataset.floor===floor);}
   function setWorld(data){floor=data.id;setRoom();}
-  for(const [name,groupFloor] of [['18층','campus'],['옥상','rooftop']]){
+  for(const [name,groupFloor] of [['18층','campus']]){
    const group=document.createElement('div');group.className='nav-group-label';group.textContent=name;nav.append(group);
    for(const destination of destinations.filter(item=>item.floor===groupFloor)){
     const button=document.createElement('button');button.type='button';button.className='room-nav-button quick-travel-button';button.dataset.destination=destination.id;button.dataset.floor=destination.floor;

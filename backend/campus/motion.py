@@ -18,8 +18,8 @@ QUICK_TRAVEL_COOLDOWN = 5.0
 QUICK_TRAVEL_DESTINATIONS = {
     'campus-gallery': ('campus', 640, 480),
     'campus-market': ('campus', 1950, 580),
-    'roof-workshop': ('rooftop', 820, 825),
-    'roof-plaza': ('rooftop', 1850, 1180),
+    'campus-office': ('campus', 2300, 443),
+    'campus-tree': ('campus', 1380, 350),
 }
 
 class ControlError(ValueError):
@@ -103,6 +103,10 @@ class World:
         return pose['moving']
 
     def distance(self, obj, pose):
+        if obj['type']=='winter-lift' and not (2262<=pose['x']<=2338 and pose['y']>=830):
+            return math.inf
+        if obj['type']=='winter-arcade' and (pose['x']<2267.5 or abs(pose['y']-obj['footprint']['y']-31)>35):
+            return math.inf
         if obj.get('action') == 'booth':
             return 0 if inside(obj.get('footprint', {}), pose['x'], pose['y']) else math.inf
         if obj.get('interactionPoint'):
