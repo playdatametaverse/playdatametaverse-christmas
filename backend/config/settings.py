@@ -1,6 +1,5 @@
 """Local Django settings for the campus map and user accounts."""
 import os
-from datetime import datetime
 from pathlib import Path
 from uuid import UUID
 
@@ -76,10 +75,6 @@ _event_id = os.environ.get("SNOW_ARENA_EVENT_UUID", "").strip()
 SNOW_ARENA_EVENT_UUID = UUID(_event_id) if _event_id else None
 # 기프트 마켓과 같은 시즌을 사용한다. 기준 데이터와 공통 보유품 서비스 준비 후 활성화한다.
 WISH_TREE_GATEWAY = "wish_tree.gateway.ChristmasGateway" if os.environ.get("WISH_TREE_ENABLED") == "1" else None
-SNOW_ARENA_WINDOWS = (
-    (datetime.fromisoformat("2026-12-22T15:00+09:00"), datetime.fromisoformat("2026-12-22T18:00+09:00")),
-    (datetime.fromisoformat("2026-12-23T09:00+09:00"), datetime.fromisoformat("2026-12-24T18:00+09:00")),
-)
 
 CAMPUS_REDIS_URL = os.environ.get("CAMPUS_REDIS_URL", "").strip()
 CAMPUS_MOVEMENT_REDIS_URL = os.environ.get("CAMPUS_MOVEMENT_REDIS_URL", "").strip() or CAMPUS_REDIS_URL
