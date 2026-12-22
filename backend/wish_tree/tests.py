@@ -1,0 +1,365 @@
+"""05 §00.7 and 10 T07. No real event account or wallet is required."""
+import json
+from dataclasses import replace
+from datetime import timedelta
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+from uuid import uuid4
+
+from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.utils.timezone import now
+
+from . import urls
+from .domain import Problem, signature, text
+from .models import Note, Receipt, Report
+from .ports import Context, RewardDelayed
+from .services import Tree
+
+
+class CharacterLimitTests(SimpleTestCase):
+    def test_combined_characters_at_body_and_report_limits(self):
+        for unit in ("🙂‍↔️", "🙂‍↕️", "👨‍👩‍👧‍👦", "👍🏽", "🇰🇷", "1️⃣", "e\u0301", "ｶﾞ", "한"):
+            with self.subTest(unit=unit):
+                self.assertEqual(text(unit * 50, "body", 50, 1000), unit * 50)
+                with self.assertRaises(Problem):
+                    text(unit * 51, "body", 50, 1000)
+                if len(unit) <= 4:
+                    self.assertEqual(text(unit * 100, "reason_text", 100, 400), unit * 100)
+                    with self.assertRaises(Problem):
+                        text(unit * 100 + "!", "reason_text", 100, 400)
+
+    def test_nickname_width(self):
+        for unit in ("🙂‍↔️", "👨‍👩‍👧‍👦", "🇰🇷", "1️⃣", "가", "カ", "ｶ", "ｶﾞ", "ー", "漢"):
+            with self.subTest(unit=unit):
+                self.assertEqual(signature(unit * 6), unit * 6)
+                with self.assertRaises(Problem):
+                    signature(unit * 6 + "a")
+                with self.assertRaises(Problem):
+                    signature(unit * 7)
+        for value in ("겨울 Day!🎄1", "e\u0301" * 12, "^$!&. A1bcDE"):
+            self.assertEqual(signature(value), value)
+            with self.assertRaises(Problem):
+                signature(value + "!")
+
+    def test_joiners_do_not_merge_arbitrary_characters(self):
+        for value in ("a\u200db", "🙂\u200da", "🙂\u200d\u200d🙂", "🇰🇷🇯🇵"):
+            with self.subTest(value=value), self.assertRaises(Problem):
+                text(value, "body", 1, 1000)
+
+
+class ModerationTests(TestCase):
+    def setUp(self):
+        self.user = uuid4()
+        self.tree = uuid4()
+        self.note = Note.objects.create(
+            tree=self.tree, author=self.user, request_uuid=uuid4(),
+            topic_code="WISH", page_no=1, slot_no=1,
+            body="따뜻한 겨울 보내세요.", nickname="눈꽃",
+        )
+        self.author = self.service(self.user)
+        self.ops = self.service(uuid4(), operator=True)
+
+    def service(self, user, *, operator=False, can_read=True):
+        received = now()
+        gateway = Mock()
+        gateway.participant.return_value = (can_read, "COMPLETED" if can_read else "NOTE_BOUGHT")
+        ctx = Context(user, self.tree, True, operator, received - timedelta(hours=1), received + timedelta(hours=1))
+        return Tree(ctx, gateway, received)
+
+    def test_author_cannot_delete_even_with_note_id(self):
+        request = RequestFactory().delete(f"/notes/{self.note.pk}/")
+        request.user = SimpleNamespace(pk=self.user, is_authenticated=True)
+        self.assertEqual(urls.note(request, uid=self.note.pk).status_code, 405)
+        with self.assertRaisesRegex(Problem, "OPERATOR_REQUIRED"):
+            self.author.change(self.note.pk, "DELETE", "0")
+        self.note.refresh_from_db()
+        self.assertEqual(self.note.visibility, "PUBLIC")
+        self.assertFalse(self.note.history.exists())
+
+    def test_operator_queries_reject_participants_even_with_an_id(self):
+        self.author.report(self.note.pk, "본인 신고")
+        for fn in (lambda: self.author.cases(None, 20), lambda: self.author.review(self.note.pk),
+                   lambda: self.author.reported_body(self.note.pk)):
+            with self.assertRaisesRegex(Problem, "OPERATOR_REQUIRED"):
+                fn()
+
+    def test_reported_body_requires_separate_approval_and_current_public_report(self):
+        uid = self.note.pk
+        ctx = replace(self.ops.ctx, can_read_reported_body=True)
+        reader = Tree(ctx, self.ops.gateway, self.ops.received)
+        with self.assertRaisesRegex(Problem, "NOTE_NOT_FOUND"):
+            reader.reported_body(uid)
+        self.author.report(uid, "확인 요청")
+        with self.assertRaisesRegex(Problem, "BODY_ACCESS_REQUIRED"):
+            self.ops.reported_body(uid)
+        other = Tree(replace(ctx, tree=uuid4()), reader.gateway, reader.received)
+        with self.assertRaisesRegex(Problem, "NOTE_NOT_FOUND"):
+            other.reported_body(uid)
+        review = reader.review(uid)
+        self.assertTrue(review["can_read_reported_body"])
+        self.assertFalse({"author", "nickname", "body"} & review.keys())
+        self.assertEqual(reader.reported_body(uid), {"note_uuid": uid, "body": self.note.body})
+        for action, version in (("HIDE", "0"), ("DELETE", "1")):
+            self.ops.change(uid, action, version)
+            self.assertNotIn("can_read_reported_body", reader.review(uid))
+            with self.assertRaisesRegex(Problem, "NOTE_NOT_FOUND"):
+                reader.reported_body(uid)
+
+    def test_ops_body_checks_session_and_permissions_again_on_each_request(self):
+        uid = self.note.pk
+        self.author.report(uid, "검토")
+        request = RequestFactory().get(f"/ops/notes/{uid}/body/")
+        request.user = SimpleNamespace(pk=self.ops.ctx.user, is_authenticated=False, is_active=True)
+        self.assertEqual(urls.reported_body(request, uid=uid).status_code, 401)
+        request.user.is_authenticated = True
+        request.user.is_active = False
+        self.assertEqual(urls.reported_body(request, uid=uid).status_code, 403)
+        request.user.is_active = True
+        with self.settings(WISH_TREE_GATEWAY="test.Provider"), patch.object(urls, "import_string") as factory:
+            gateway = factory.return_value.return_value
+            gateway.context.return_value = replace(self.ops.ctx, can_read_reported_body=True)
+            response = urls.reported_body(request, uid=uid)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("no-store", response["Cache-Control"])
+            self.assertEqual(json.loads(response.content), {"note_uuid": str(uid), "body": self.note.body})
+            gateway.context.return_value = self.ops.ctx
+            self.assertEqual(urls.reported_body(request, uid=uid).status_code, 403)
+            gateway.context.return_value = replace(self.ops.ctx, operator=False, can_read_reported_body=True)
+            self.assertEqual(urls.reported_body(request, uid=uid).status_code, 403)
+
+    def test_stale_review_does_not_overwrite_newer_decision(self):
+        uid = self.note.pk
+        self.author.report(uid, "검토 요청")
+        version = self.ops.review(uid)["version"]
+        self.ops.change(uid, "HIDE", version)
+        with self.assertRaisesRegex(Problem, "VERSION_CONFLICT"):
+            self.ops.change(uid, "DELETE", version)
+        self.assertEqual(self.ops.review(uid)["visibility"], "HIDDEN")
+        self.assertEqual(self.note.history.count(), 1)
+
+    def test_old_heart_request_does_not_reapply_cancelled_heart(self):
+        uid = self.note.pk
+        self.author.heart(uid, True, 1)
+        self.author.heart(uid, False, 2)
+        other = self.service(uuid4())
+        other.heart(uid, True, 1)
+        state = self.author.heart(uid, True, 1)
+        self.assertEqual(state, {"is_on": False, "action_seq": 2, "heart_count": 1})
+        self.assertEqual(other.page("WISH", 1)["items"][0]["heart_count"], 1)
+
+    def test_self_report_is_a_review_request_and_is_idempotent(self):
+        uid = self.note.pk
+        self.author.report(uid, "본인 검토 요청")
+        self.author.report(uid, "중복 요청")
+        self.assertEqual(Report.objects.get(note_id=uid).reason_text, "본인 검토 요청")
+        self.assertTrue(self.author.detail(uid)["reported_by_me"])
+        self.assertEqual(self.ops.review(uid)["visibility"], "PUBLIC")
+        self.ops.change(uid, "HIDE", "0")
+        self.ops.change(uid, "REPUBLISH", "1")
+        self.author.report(uid, "재공개 이후")
+        self.assertEqual(self.note.reports.count(), 1)
+
+    def test_report_does_not_reveal_identity_or_auto_hide(self):
+        uid = self.note.pk
+        for _ in range(3):
+            self.service(uuid4()).report(uid, "검토 부탁드립니다")
+        review = self.ops.review(uid)
+        self.assertEqual(review["visibility"], "PUBLIC")
+        self.assertEqual(set(review), {"note_uuid", "visibility", "version", "history", "reports"})
+        self.assertEqual(len(review["reports"]), 3)
+        for report in review["reports"]:
+            self.assertEqual(set(report), {"report_uuid", "reason_text", "created_at"})
+
+    def test_operator_only_deletion_records_actor_and_keeps_participation(self):
+        uid = self.note.pk
+        self.ops.change(uid, "DELETE", "0")
+        with self.assertRaisesRegex(Problem, "NOTE_NOT_FOUND"):
+            self.author.detail(uid)
+        self.assertEqual(self.ops.review(uid)["history"][0]["actor_type"], "OPERATOR")
+        metrics = self.ops.metrics([self.user])
+        self.assertEqual((metrics["registrations"], metrics["public"]), (1, 0))
+
+    def test_operator_role_alone_does_not_grant_participant_read_access(self):
+        ops = self.service(uuid4(), operator=True, can_read=False)
+        with self.assertRaisesRegex(Problem, "FIRST_NOTE_REQUIRED"):
+            ops.detail(self.note.pk)
+        self.assertNotIn("body", ops.review(self.note.pk))
+
+    def test_cutoff_blocks_new_participant_actions_but_preserves_moderation(self):
+        after = Tree(self.author.ctx, self.author.gateway, self.author.ctx.closes_at)
+        with self.assertRaisesRegex(Problem, "WINDOW_CLOSED"):
+            after.heart(self.note.pk, True, 1)
+        with self.assertRaisesRegex(Problem, "WINDOW_CLOSED"):
+            after.report(self.note.pk, "검토 요청")
+        self.assertFalse(self.note.hearts.exists())
+        self.assertFalse(self.note.reports.exists())
+        ops = Tree(self.ops.ctx, self.ops.gateway, self.ops.ctx.closes_at)
+        self.assertEqual(ops.change(self.note.pk, "HIDE", "0")["visibility"], "HIDDEN")
+
+    def test_occupied_slot_does_not_overwrite_or_republish(self):
+        self.ops.change(self.note.pk, "HIDE", "0")
+        replacement = Note.objects.create(
+            tree=self.tree, author=uuid4(), request_uuid=uuid4(), topic_code="WISH",
+            page_no=1, slot_no=1, body="새 쪽지",
+        )
+        with self.assertRaisesRegex(Problem, "SLOT_OCCUPIED"):
+            self.ops.change(self.note.pk, "REPUBLISH", "1")
+        self.note.refresh_from_db()
+        self.assertEqual(self.note.visibility, "HIDDEN")
+        self.assertEqual(self.note.history.count(), 1)
+        self.assertEqual(self.author.page("WISH", 1)["items"][0]["note_uuid"], replacement.pk)
+
+
+class RegistrationTests(TestCase):
+    def setUp(self):
+        received = now()
+        self.ctx = Context(uuid4(), uuid4(), True, False, received - timedelta(hours=1),
+                           received + timedelta(hours=1))
+        self.gateway = Mock()
+        self.gateway.wallet.return_value = dict(note_count=1, shard_balance=0, snowball_count=0,
+                                                snowball_reserve=0, updated_at=received)
+        self.gateway.participant.return_value = (False, "NOTE_BOUGHT")
+        self.gateway.reward_status.return_value = "DONE"
+        self.service = Tree(self.ctx, self.gateway, received)
+        self.entry = dict(request_uuid=str(uuid4()), body="첫 소원", page_no=1, topic_code="WISH")
+
+    def test_first_topic_only_and_no_read_until_first_registration(self):
+        rejected = self.service.register(dict(self.entry, topic_code="CHEER"))
+        self.assertEqual(rejected["result_code"], "FIRST_TOPIC_ONLY")
+        self.assertFalse(Note.objects.exists())
+        self.gateway.consume_note.assert_not_called()
+        self.gateway.complete_first_note.assert_not_called()
+        self.gateway.grant_reward.assert_not_called()
+        with self.assertRaisesRegex(Problem, "FIRST_NOTE_REQUIRED"):
+            self.service.detail(uuid4())
+
+    def test_pre_cutoff_receipt_can_be_replayed_after_close(self):
+        last = Tree(self.ctx, self.gateway, self.ctx.closes_at - timedelta(microseconds=1))
+        first = last.register(self.entry)
+        after = Tree(self.ctx, self.gateway, self.ctx.closes_at)
+        self.assertEqual(after.register(self.entry), first)
+        self.assertEqual(after.result(first["request_uuid"]), first)
+        with self.assertRaisesRegex(Problem, "REQUEST_MISMATCH"):
+            after.register(dict(self.entry, body="다른 글"))
+        second = after.register(dict(self.entry, request_uuid=str(uuid4())))
+        self.assertEqual(second["result_code"], "WINDOW_CLOSED")
+        self.assertEqual(Note.objects.count(), 1)
+        self.gateway.consume_note.assert_called_once()
+        self.gateway.complete_first_note.assert_called_once()
+        self.gateway.grant_reward.assert_called_once()
+
+    def test_full_page_does_not_consume_or_auto_advance(self):
+        Note.objects.bulk_create([
+            Note(tree=self.ctx.tree, author=uuid4(), request_uuid=uuid4(), topic_code="WISH",
+                 body="기존 소원", page_no=1, slot_no=slot) for slot in range(1, 31)
+        ])
+        self.assertEqual(self.service.register(self.entry)["result_code"], "PAGE_FULL")
+        self.gateway.consume_note.assert_not_called()
+        page = self.service.page("WISH", None)
+        self.assertTrue(page["has_next"])
+        self.assertEqual(page["page_no"], 1)
+        self.assertEqual(set(page["items"][0]), {"note_uuid", "slot_no", "heart_count"})
+        second = self.service.register(dict(self.entry, request_uuid=str(uuid4()), page_no=2))
+        self.assertEqual(second["slot_no"], 1)
+        self.assertEqual(self.service.page("WISH", None)["page_no"], 2)
+        self.gateway.consume_note.assert_called_once()
+
+    def test_rejected_request_does_not_become_a_sale_after_purchase(self):
+        self.gateway.wallet.return_value["note_count"] = 0
+        result = self.service.register(self.entry)
+        self.assertEqual(result["result_code"], "NO_PAPER")
+        self.gateway.wallet.return_value["note_count"] = 1
+        self.assertEqual(self.service.register(self.entry)["result_code"], "NO_PAPER")
+        self.gateway.consume_note.assert_not_called()
+        self.assertFalse(Note.objects.exists())
+        self.service.register(dict(self.entry, request_uuid=str(uuid4())))
+        self.gateway.consume_note.assert_called_once()
+
+    def test_failed_consumption_rolls_back_note_and_allows_same_request_retry(self):
+        self.gateway.consume_note.side_effect = TimeoutError()
+        with self.assertRaises(TimeoutError):
+            self.service.register(self.entry)
+        self.assertFalse(Note.objects.exists())
+        self.assertFalse(Receipt.objects.exists())
+        self.gateway.complete_first_note.assert_not_called()
+        self.gateway.consume_note.side_effect = None
+        self.assertEqual(self.service.register(self.entry)["status"], "DONE")
+        self.assertEqual(Note.objects.count(), 1)
+
+    def test_delayed_reward_does_not_consume_or_complete_twice(self):
+        self.gateway.grant_reward.side_effect = RewardDelayed()
+        self.gateway.reward_status.return_value = "PENDING"
+        first = self.service.register(self.entry)
+        self.assertEqual(first["reward_status"], "PENDING")
+        self.gateway.reward_status.return_value = "DONE"
+        retry = self.service.register(self.entry)
+        self.assertEqual(retry["note_uuid"], first["note_uuid"])
+        self.assertEqual(retry["reward_status"], "DONE")
+        self.gateway.consume_note.assert_called_once()
+        self.gateway.complete_first_note.assert_called_once()
+        self.gateway.grant_reward.assert_called_once()
+        self.gateway.queue_reward.assert_called_once()
+
+
+class ParticipationTests(TestCase):
+    def setUp(self):
+        self.start = now()
+        self.end = self.start + timedelta(hours=1)
+        self.tree = uuid4()
+        self.student, self.manager, self.instructor, self.test = (uuid4() for _ in range(4))
+        self.ctx = Context(uuid4(), self.tree, True, True, self.start, self.end)
+        self.service = Tree(self.ctx, Mock(), self.start)
+        self.args = dict(phase="MAIN", windows=[(self.start, self.end)], student_total=4,
+                         roles={self.student: "STUDENT", self.manager: "MANAGER",
+                                self.instructor: "INSTRUCTOR", self.test: "STUDENT"},
+                         test_accounts={self.test}, excluded_notes=set())
+
+    def record(self, user, slot, received, visibility="PUBLIC", *, confirmed=True):
+        note = Note.objects.create(tree=self.tree, author=user, request_uuid=uuid4(),
+                                   topic_code="WISH", page_no=1, slot_no=slot, body="소원",
+                                   visibility=visibility)
+        if confirmed:
+            Receipt.objects.create(tree=self.tree, user=user, request_uuid=note.request_uuid,
+                                   received_at=received, fingerprint="test", note=note, code="REGISTERED")
+        return note
+
+    def test_counts_confirmed_notes_by_role_without_disclosing_authors(self):
+        self.record(self.student, 1, self.start, "DELETED")
+        self.record(self.student, 2, self.start)
+        self.record(self.manager, 3, self.start, "HIDDEN")
+        self.record(self.instructor, 4, self.start)
+        self.record(self.test, 5, self.start)
+        self.record(self.student, 6, self.start, confirmed=False)
+        self.args["excluded_notes"].add(self.record(self.student, 7, self.start).pk)
+        self.record(self.student, 8, self.end)
+        rows = self.service.participation(**self.args)
+        self.assertEqual(rows["STUDENT"], dict(registrations=2, authors=1, repeat_authors=1,
+                                               average=2, public=1, rate_pct=25.0))
+        self.assertEqual(rows["MANAGER"]["authors"], 1)
+        self.assertEqual(rows["MANAGER"]["public"], 0)
+        self.assertEqual(rows["INSTRUCTOR"]["registrations"], 1)
+        self.assertIsNone(rows["INSTRUCTOR"]["rate_pct"])
+
+    def test_phase_uses_receipt_time_and_deduplicates_across_windows(self):
+        earlier = self.start - timedelta(hours=1)
+        self.record(self.student, 1, earlier)
+        self.record(self.student, 2, self.start)
+        self.args.update(phase="PRE_OPEN", windows=[(earlier, self.start)])
+        pre = self.service.participation(**self.args)["STUDENT"]
+        self.assertEqual(pre["registrations"], 1)
+        self.assertIsNone(pre["rate_pct"])
+        self.args["windows"].append((self.start, self.end))
+        together = self.service.participation(**self.args)["STUDENT"]
+        self.assertEqual((together["authors"], together["repeat_authors"]), (1, 1))
+
+    def test_no_denominator_or_window_and_non_operator(self):
+        self.args["student_total"] = 0
+        row = self.service.participation(**self.args)["STUDENT"]
+        self.assertIsNone(row["average"])
+        self.assertIsNone(row["rate_pct"])
+        self.args["windows"] = []
+        with self.assertRaisesRegex(Problem, "INVALID_INPUT"):
+            self.service.participation(**self.args)
+        ctx = Context(self.student, self.tree, True, False, self.start, self.end)
+        with self.assertRaisesRegex(Problem, "OPERATOR_REQUIRED"):
+            Tree(ctx, Mock(), self.start).participation(**self.args)

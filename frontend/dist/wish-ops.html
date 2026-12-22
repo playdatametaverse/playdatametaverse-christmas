@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>소원트리 신고 관리</title>
+<link rel="icon" href="assets/logo.png">
+<style>
+*{box-sizing:border-box}
+body{margin:5vh auto;width:min(92%,980px);background:#f6f4eb;color:#163932;font:16px/1.6 system-ui}
+header,.actions,.summary{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+header,.summary{justify-content:space-between}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(23px,4vw,30px)}
+h2{font-size:19px}
+h3{font-size:16px;margin-top:22px}
+#status{min-height:2.8em;padding:6px 0;color:#37544d}
+#status.error{color:#942335}
+main{display:grid;grid-template-columns:2fr 3fr;gap:20px;align-items:start}
+section{padding:22px;background:white;border-radius:14px;min-width:0}
+button{cursor:pointer;background:#134b42;color:white;border:0;border-radius:8px;padding:10px 15px;font:inherit}
+button:focus-visible{outline:3px solid #bc7919;outline-offset:3px}
+button.danger{background:#962535}
+button:disabled{opacity:.6;cursor:wait}
+#list{margin:14px -4px;max-height:62vh;overflow:auto;padding:4px}
+#list button{display:block;width:100%;text-align:left;background:#f0f5f2;color:#163932}
+#list button+button{margin-top:8px}
+#list button:hover{background:#dcebe4}
+#list button[aria-current=true]{background:#134b42;color:white}
+#list time{display:block;font-size:14px}
+#review{overflow-wrap:anywhere}
+#review p{white-space:pre-wrap}
+#review article{padding:12px 0;border-bottom:1px solid #dae2dd}
+#review time,#review small{color:#526b63;font-size:14px}
+#review small{display:block}
+.actions{margin-top:22px}
+#original{background:#fff5d9;padding:14px;border-radius:8px;margin-bottom:10px}
+@media(max-width:680px){
+ body{margin:20px auto;font-size:15px}
+ main{grid-template-columns:1fr;gap:14px}
+ section{padding:16px}
+ #list{max-height:27vh}
+}
+</style>
+</head>
+<body>
+<header><h1>소원트리 신고 관리</h1><button id="refresh">최신 목록</button></header>
+<p id="status" role="status"></p>
+<main>
+<section aria-label="신고 목록">
+  <h2>최근 신고순</h2>
+  <div id="list"></div>
+  <button id="more" hidden>다음 신고</button>
+</section>
+<section id="review" aria-label="신고 상세">검토할 신고를 선택해 주세요.</section>
+</main>
+<script src="wish-ops.js"></script>
+</body>
+</html>

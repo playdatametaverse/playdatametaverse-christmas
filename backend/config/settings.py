@@ -35,6 +35,7 @@ CSRF_TRUSTED_ORIGINS = [
 ]
 
 INSTALLED_APPS = [
+    "wish_tree",
     "campus_control.apps.CampusControlConfig",
     "direct_messages.apps.DirectMessagesConfig",
     "daphne",
