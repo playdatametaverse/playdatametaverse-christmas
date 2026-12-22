@@ -4,7 +4,7 @@ import os
 from functools import wraps
 from django.core.exceptions import ValidationError
 from django.db import OperationalError
-from django.db.models import Sum, Count
+from django.db.models import Sum, Count, Q
 from django.http import JsonResponse, Http404
 from config.presentation import presentation_response as render
 from django.contrib.auth.decorators import login_required
@@ -12,7 +12,8 @@ from django.views.decorators.http import require_GET
 from django.views.decorators.csrf import ensure_csrf_cookie
 from . import services
 from points.models import PointLedger
-from points.service import wallet_balance
+from points.service import PointError, wallet_balance
+from .point_integration import REASON_CODE, SET_REASON, pending_amount
 from .point_policy import points_for
 from eventing.events import SESSION_KEY
 
@@ -41,7 +42,7 @@ def endpoint(method):
                 return JsonResponse({'error': 'authentication_required'}, status=401)
             try:
                 return view(request, *args, **kwargs)
-            except services.LearningError as error:
+            except (services.LearningError, PointError) as error:
                 return JsonResponse({'error': error.code, 'message': str(error)}, status=error.status)
             except ValidationError as error:
                 return JsonResponse({'error': 'validation_error', 'message': '; '.join(error.messages)}, status=400)
@@ -90,8 +91,12 @@ def session_data(session):
     data['pass_threshold'] = 7
     correct_answers = [answer for item in items for answer in item.answers.all() if answer.is_correct]
     quoted = [answer.response_snapshot.get('points', {}).get('quoted_points') for answer in correct_answers]
-    paid = PointLedger.objects.filter(profile__user=session.user, request_uuid__in=[a.attempt_uuid for a in correct_answers]).aggregate(total=Sum('delta'), count=Count('pk'))
+    paid = PointLedger.objects.filter(profile__user=session.user, delta__gt=0).filter(
+        Q(reason_code=REASON_CODE, request_uuid__in=[a.attempt_uuid for a in correct_answers]) |
+        Q(reason_code=SET_REASON, request_uuid=session.settlement_uuid)
+    ).aggregate(total=Sum('delta'), count=Count('pk'))
     data['points_summary'] = {'status': 'connected', 'eligible_count': correct,
+                              'pending_total': 0 if session.completed_at else pending_amount(correct_answers),
                               'quoted_total': sum(quoted) if all(isinstance(value, int) for value in quoted) else None,
                               'granted_total': paid['total'] or 0, 'granted_count': paid['count'],
                               'unpaid_legacy_count': sum(a.response_snapshot.get('points', {}).get('status', 'not_connected') == 'not_connected' for a in correct_answers),
