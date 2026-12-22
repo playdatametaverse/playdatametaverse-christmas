@@ -12,7 +12,19 @@
       </div>
       <p id="loading-message" class="loading-message" role="status" aria-live="polite" hidden></p>
 
-      <section id="home-screen" hidden><h2 id="home-title" tabindex="-1">Python Learning Room</h2></section>
+      <section id="home-screen" hidden aria-labelledby="home-title">
+        <h2 id="home-title" tabindex="-1">어떤 문제를 풀어볼까요?</h2>
+        <div class="study-options">
+          <button type="button" data-study-type="multiple_choice">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="11" y="9" width="42" height="50" rx="7" fill="#fffaf0"/><rect x="22" y="5" width="20" height="9" rx="4" fill="#ffd483"/><path d="m18 25 3 3 6-7m-9 16 3 3 6-7m6-8h11m-11 12h11M19 49h25"/></svg>
+            <strong>객관식</strong><small>보기에서 정답 고르기</small>
+          </button>
+          <button type="button" data-study-type="fill_blank">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="13" width="40" height="45" rx="6" fill="#fffaf0"/><path d="M17 25h11M17 34h6M17 49h22"/><path d="m28 42 3-11L53 7l8 8-22 24Z" fill="#ffd483"/><path d="m31 31 8 8m9-26 8 8"/></svg>
+            <strong>주관식</strong><small>빈칸에 정답 입력하기</small>
+          </button>
+        </div>
+      </section>
 
       <section id="difficulty-screen" class="screen panel" aria-labelledby="difficulty-title" hidden>
         <p class="eyebrow">YOUR NEXT STEP</p><h2 id="difficulty-title" tabindex="-1"></h2><p class="panel-description">나에게 맞는 난이도를 선택하세요.</p>

@@ -404,19 +404,35 @@
   });
 
   panel.addEventListener('cancel', event => { event.preventDefault(); requestHome(); });
+  const subjects={python:'Python',sql:'SQL',cs:'CS'};
+  $('home-screen').addEventListener('click',event=>{
+    const button=event.target.closest('[data-study-type]');
+    if(button)window.CampusLearning.open(button.dataset.studyType,state.subject);
+  });
   window.CampusLearning = {
+    choose(subject) {
+      if(state.busy || panel.open || !Object.hasOwn(subjects,subject))return;
+      state.subject=subject;
+      clearError();
+      const title=subjects[subject]+' 학습교실';
+      panel.setAttribute('aria-label',title);
+      panel.showModal();
+      showScreen('home','home-title');
+      $('popup-title').textContent=title;
+    },
     get blocking() { return panel.open; },
     open(type, subject='python') {
-      if (!Object.hasOwn(labels, type) || !['python','sql','cs'].includes(subject) || state.busy || panel.open) return;
+      if (!Object.hasOwn(labels, type) || !['python','sql','cs'].includes(subject) || state.busy || (panel.open && state.screen!=='home')) return;
       state.subject=subject;
-      const display={python:'Python',sql:'SQL',cs:'CS'}[subject];
-      labels.multiple_choice=`${display} 객관식`;labels.fill_blank=subject==='cs'?'CS 개념 빈칸 채우기':subject==='sql'?'SQL 코드 빈칸 채우기':'코드 빈칸 채우기';
+      const display=subjects[subject];
+      labels.multiple_choice=`${display} 객관식`;labels.fill_blank=display+' 주관식';
       const descriptions=$('difficulty-screen').querySelectorAll('.difficulty-option small');
       const texts={python:['Python 기본 문법','자료구조와 함수','심화 Python'],sql:['SQL 기본 문법','조회와 집계','심화 SQL'],cs:['컴퓨터 기초 개념','시스템 동작 원리','설계와 성능 분석']}[subject];
       descriptions.forEach((node,index)=>{node.textContent=texts[index];});
       if(!window.CampusClassroomMap)document.title=`${display} Learning Room`;
       panel.setAttribute('aria-label',`${display} 학습 패널`);
-      panel.showModal(); showDifficulty(type);
+      if(!panel.open)panel.showModal();
+      showDifficulty(type);
       const prepare = () => run('로그인과 진행 상태를 확인하는 중...',async()=>{
         await fetchCsrf();
         const content = await post('content-open/', {subject, question_type:type});
