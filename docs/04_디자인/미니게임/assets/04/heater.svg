@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="engine" viewBox="0 0 720 400" preserveAspectRatio="none" aria-hidden="true">
+<path d="M0 256H720" stroke="#9a6049" stroke-width="20"/>
+<path d="M0 253H720" stroke="#d58e66" stroke-width="11"/>
+<path d="M218 169Q220 152 240 152H480Q500 152 502 169L542 410H178Z" fill="#b75d41" stroke="#863f32" stroke-width="5"/>
+<rect x="208" y="144" width="304" height="35" rx="12" fill="#864538"/>
+<rect x="217" y="144" width="286" height="23" rx="9" fill="#efb478"/>
+<rect x="249" y="148" width="222" height="15" rx="7" fill="#633b34"/>
+<rect x="249" y="148" width="222" height="15" rx="7" fill="#ffad29" style="opacity:var(--heat,0)"/>
+<circle cx="360" cy="299" r="94" fill="#814737" stroke="#e29b69" stroke-width="5"/>
+<path d="M241 299A119 106 0 0 1 479 299" stroke="#683930" stroke-width="22" fill="none" stroke-linecap="round"/>
+<path id="heatBar" d="M241 299A119 106 0 0 1 479 299" pathLength="100" stroke-dasharray="0 100" stroke="#ffbd32" stroke-width="15" fill="none" stroke-linecap="round"/>
+<g fill="#f6c488"><circle cx="236" cy="335" r="6"/><circle cx="484" cy="335" r="6"/></g></svg>
