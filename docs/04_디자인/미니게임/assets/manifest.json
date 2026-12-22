@@ -1,0 +1,632 @@
+{
+  "version": 1,
+  "assetRoot": "./",
+  "map": {
+    "canvasPx": [
+      440,
+      440
+    ],
+    "anchorPx": [
+      284,
+      328
+    ],
+    "drawSize": [
+      110,
+      110
+    ],
+    "drawOffset": [
+      -71,
+      -82
+    ],
+    "collisionSize": [
+      62,
+      56
+    ],
+    "height": 36
+  },
+  "cabinets": [
+    {
+      "id": "01",
+      "name": "뒤섞인 트리 장식",
+      "interactive": true,
+      "image": "cabinets/01.png",
+      "monitor": {
+        "png": "monitors/01-star.png",
+        "svg": "monitors/01-star.svg"
+      },
+      "game": {
+        "id": "01",
+        "seconds": 30,
+        "frame": "01/frame.png",
+        "background": "01/background.png",
+        "sprites": [
+          "01/bell.png",
+          "01/present.png",
+          "01/ribbon.png",
+          "01/star.png",
+          "01/stocking.png",
+          "01/tree.png",
+          "shared/trophy.png",
+          "shared/clock.png"
+        ]
+      }
+    },
+    {
+      "id": "02",
+      "name": "산타의 선물 분류",
+      "interactive": true,
+      "image": "cabinets/02.png",
+      "monitor": {
+        "png": "monitors/02-gift.png",
+        "svg": "monitors/02-gift.svg"
+      },
+      "game": {
+        "id": "02",
+        "seconds": 20,
+        "frame": "02/frame.png",
+        "background": "02/background.png",
+        "sprites": [
+          "02/base-blue.png",
+          "02/base-green.png",
+          "02/base-red.png",
+          "02/bin-blue.png",
+          "02/bin-green.png",
+          "02/bin-red.png",
+          "02/gift-blue.png",
+          "02/gift-green.png",
+          "02/gift-red.png",
+          "shared/trophy.png",
+          "shared/clock.png"
+        ]
+      }
+    },
+    {
+      "id": "03",
+      "name": "루돌프의 선물 배달",
+      "interactive": true,
+      "image": "cabinets/03.png",
+      "monitor": {
+        "png": "monitors/03-rudolph.png",
+        "svg": "monitors/03-rudolph.svg"
+      },
+      "game": {
+        "id": "03",
+        "seconds": 30,
+        "frame": "03/frame.png",
+        "background": "03/background.png",
+        "sprites": [
+          "03/house.png",
+          "03/pine.png",
+          "03/rudolph.png",
+          "shared/trophy.png",
+          "shared/clock.png",
+          "shared/gift.png"
+        ]
+      }
+    },
+    {
+      "id": "04",
+      "name": "얼어붙은 선물상자",
+      "interactive": true,
+      "image": "cabinets/04.png",
+      "monitor": {
+        "png": "monitors/04-ice.png",
+        "svg": "monitors/04-ice.svg"
+      },
+      "game": {
+        "id": "04",
+        "seconds": 10,
+        "frame": "04/frame.png",
+        "background": "04/background.png",
+        "sprites": [
+          "04/cracks.png",
+          "04/crank.png",
+          "04/heater.png",
+          "04/turn-guide.png",
+          "shared/clock.png",
+          "shared/gift.png",
+          "shared/ice.png"
+        ]
+      }
+    },
+    {
+      "id": "05",
+      "name": "수리중",
+      "interactive": false,
+      "image": "cabinets/05.png",
+      "monitor": null,
+      "game": null
+    }
+  ],
+  "files": {
+    "01/background.png": {
+      "bytes": 754971,
+      "sha256": "ab719123ac01e154d663ad25107efbfc51d7db25d588b5611d0c78737f600c44",
+      "sizePx": [
+        789,
+        494
+      ]
+    },
+    "01/bell.png": {
+      "bytes": 4949,
+      "sha256": "b98297b20f21f9b69047195050aaba5b641f52bbedac7ef343aa9d9c0c7fda37",
+      "sizePx": [
+        256,
+        256
+      ]
+    },
+    "01/bell.svg": {
+      "bytes": 364,
+      "sha256": "3ed5591377b2ecdf5a0e5b1647b34f8bab17aa9471a45ee0d3e9fca99285be7f",
+      "viewBox": "0 0 100 100"
+    },
+    "01/frame.png": {
+      "bytes": 1639694,
+      "sha256": "7a44943befa7cfa1d287000f9f10f9ea594e3c817b2451b1851bb5e2612885a2",
+      "sizePx": [
+        1290,
+        860
+      ]
+    },
+    "01/present.png": {
+      "bytes": 5096,
+      "sha256": "e24500d9ab669a01d1609a377c71ff796ef93a2691f587f1ad5ca38ef3bab098",
+      "sizePx": [
+        256,
+        256
+      ]
+    },
+    "01/present.svg": {
+      "bytes": 508,
+      "sha256": "f5bc2f09ac18c7a5f20b1f65f43dcddc9852348f2312d7b93c35d650fc4d13cc",
+      "viewBox": "0 0 100 100"
+    },
+    "01/ribbon.png": {
+      "bytes": 6530,
+      "sha256": "1d4c3c408b81bb1a7e62ab11fb5ca73e945eb12503f13786c0f663c98dc1e1ec",
+      "sizePx": [
+        256,
+        256
+      ]
+    },
+    "01/ribbon.svg": {
+      "bytes": 492,
+      "sha256": "8f59fc3cd3dc9f3f23c2615caae078b19d67a02bab6cf590fe5b57a0693be1c4",
+      "viewBox": "0 0 100 100"
+    },
+    "01/star.png": {
+      "bytes": 4561,
+      "sha256": "81fcd32e5f528a7850e2aff28b00ea5c6bc5ab9b4e24a6c2c33915153da39f9d",
+      "sizePx": [
+        256,
+        256
+      ]
+    },
+    "01/star.svg": {
+      "bytes": 264,
+      "sha256": "ee62c2e65676778498a3d27f9cfe82657a8c9a658fa517a247e0254d50c9854a",
+      "viewBox": "0 0 100 100"
+    },
+    "01/stocking.png": {
+      "bytes": 4849,
+      "sha256": "e2b59d6a4e1817b9622d5acfd9bdd8025d0e863f880daac56293684f909e6e7d",
+      "sizePx": [
+        256,
+        256
+      ]
+    },
+    "01/stocking.svg": {
+      "bytes": 382,
+      "sha256": "a2346f48ba995932d2462475aaf8b9b05af13bc5336fec488ef4d80c74d8f23a",
+      "viewBox": "0 0 100 100"
+    },
+    "01/tree.png": {
+      "bytes": 4842,
+      "sha256": "13d802a0ca8d9e7cc290d9e2f56d9aa91b1289fb11a7c6829f9fb5f6bff7b2b1",
+      "sizePx": [
+        256,
+        256
+      ]
+    },
+    "01/tree.svg": {
+      "bytes": 320,
+      "sha256": "862d3a7aa5dfebb0a1d27b790318a9da5ac8a37f7a1342b5875cc6e6252d1ed1",
+      "viewBox": "0 0 100 100"
+    },
+    "02/background.png": {
+      "bytes": 765612,
+      "sha256": "5aa94a7548b2e0cda6dcfa8b9e2c2ad7503bd557a67a05988a17776c23e1c8f6",
+      "sizePx": [
+        789,
+        494
+      ]
+    },
+    "02/base-blue.png": {
+      "bytes": 5122,
+      "sha256": "c0b4cca7b490fa787e8c2ca2b195258e8d9abe151985dba54d6563b17cfc8660",
+      "sizePx": [
+        256,
+        256
+      ]
+    },
+    "02/base-blue.svg": {
+      "bytes": 508,
+      "sha256": "ac2b4deebae8fc9a3bd5fa4c05db014594e93859a5fcb869785f36c9cdfa2c8e",
+      "viewBox": "0 0 100 100"
+    },
+    "02/base-green.png": {
+      "bytes": 5085,
+      "sha256": "4a0b2c7b5aa268e4b6c3dde5ad7ef4a6163af9369f9de07f82adacad4e7e9fb7",
+      "sizePx": [
+        256,
+        256
+      ]
+    },
+    "02/base-green.svg": {
+      "bytes": 508,
+      "sha256": "f4f8f6fa465c040fe65858202d52a1814f26fca35c25989325f82f2089b54ae1",
+      "viewBox": "0 0 100 100"
+    },
+    "02/base-red.png": {
+      "bytes": 5054,
+      "sha256": "c2b9792fca57af1ac3f5b3a155c79a02b0175eedee3491dbec4e93ec6598618c",
+      "sizePx": [
+        256,
+        256
+      ]
+    },
+    "02/base-red.svg": {
+      "bytes": 508,
+      "sha256": "1ce183d3faa567b9cca9033417664bbab0ee16877535db82b9993c94d7de97a1",
+      "viewBox": "0 0 100 100"
+    },
+    "02/bin-blue.png": {
+      "bytes": 6041,
+      "sha256": "7639f8f36366f7a8e7bf74cc47a69b5b5cb7a14840ba92c8e3f68cf3c4096a46",
+      "sizePx": [
+        338,
+        260
+      ]
+    },
+    "02/bin-blue.svg": {
+      "bytes": 651,
+      "sha256": "24522c3ca0a7b6fc85fd8b8917c7615df5c2115f5a7eb28e6fbea68501726988",
+      "viewBox": "0 0 130 100"
+    },
+    "02/bin-green.png": {
+      "bytes": 4824,
+      "sha256": "f84194cfe96204c3a260ce5f13df9396a9397992c1ba4febe5070714ef88ac8b",
+      "sizePx": [
+        338,
+        260
+      ]
+    },
+    "02/bin-green.svg": {
+      "bytes": 666,
+      "sha256": "26bb326a52cbc89c3d7307fc865ad7768583f4e46841d2dd243f3e686432f78e",
+      "viewBox": "0 0 130 100"
+    },
+    "02/bin-red.png": {
+      "bytes": 5917,
+      "sha256": "3e860df1196310c0052986000b4139b9c7846731d923faacca626f99a93f7cb0",
+      "sizePx": [
+        338,
+        260
+      ]
+    },
+    "02/bin-red.svg": {
+      "bytes": 681,
+      "sha256": "8b689222416300b01eb8f688844fb754fc5faab2a79225c13552c6eeee1577e5",
+      "viewBox": "0 0 130 100"
+    },
+    "02/frame.png": {
+      "bytes": 1627333,
+      "sha256": "e6400338ff8dd65cfe0842ba181659d78f4cf19d597759af95609b41af2672a3",
+      "sizePx": [
+        1290,
+        860
+      ]
+    },
+    "02/gift-blue.png": {
+      "bytes": 7321,
+      "sha256": "033f44b5be29cb45bc8d9014dda37fcc234574013e70dec5a7e14a5ff518cf26",
+      "sizePx": [
+        256,
+        256
+      ]
+    },
+    "02/gift-blue.svg": {
+      "bytes": 645,
+      "sha256": "dad777a72e8d01fb999fd3cc5bba03c66475ef2d0f84a0fcd519779dec3fa51c",
+      "viewBox": "0 0 100 100"
+    },
+    "02/gift-green.png": {
+      "bytes": 6661,
+      "sha256": "95c4d4b6933191ca78824520f5527a4ece335a71e1e2e55c1227de2877969a5c",
+      "sizePx": [
+        256,
+        256
+      ]
+    },
+    "02/gift-green.svg": {
+      "bytes": 662,
+      "sha256": "0fd9bc29b71a78822e004166ea412d1526d804350257352755131565bab4bb33",
+      "viewBox": "0 0 100 100"
+    },
+    "02/gift-red.png": {
+      "bytes": 7216,
+      "sha256": "9346beb6296dde425867acd7c12f513a2a5735623fb24dcc9f0c4901a037f365",
+      "sizePx": [
+        256,
+        256
+      ]
+    },
+    "02/gift-red.svg": {
+      "bytes": 666,
+      "sha256": "24a63a1f079cb14b9272c9a44a078e95fe900647f621885f305a6b427823f501",
+      "viewBox": "0 0 100 100"
+    },
+    "03/background.png": {
+      "bytes": 736763,
+      "sha256": "40775ca820752b6e2da739dfdbd287abeaa829bcb773087630b8d00230e056db",
+      "sizePx": [
+        789,
+        494
+      ]
+    },
+    "03/frame.png": {
+      "bytes": 1632143,
+      "sha256": "6ae4faf0dc62e4ec4e469e389c0a52ea4eb51617e95fbb44714ec4994839b959",
+      "sizePx": [
+        1290,
+        860
+      ]
+    },
+    "03/house.png": {
+      "bytes": 7615,
+      "sha256": "2c0fe0cd029ea468a684a8b567581ee2bcd94129789f1ce305d6663cbe56a701",
+      "sizePx": [
+        256,
+        256
+      ]
+    },
+    "03/house.svg": {
+      "bytes": 716,
+      "sha256": "2484887efcad5c8f6cb19e26d111432c5dcd40caecf6e1712e62d60a315b75b7",
+      "viewBox": "0 0 100 100"
+    },
+    "03/pine.png": {
+      "bytes": 8268,
+      "sha256": "56eb722fb89975161983e68174d64691fc6eaf505a99cc243c0d6c8be948e8d2",
+      "sizePx": [
+        256,
+        256
+      ]
+    },
+    "03/pine.svg": {
+      "bytes": 549,
+      "sha256": "217242b99ff65293487059a7fa90b39527977f614f30d6107f72a1a3f1bf4f31",
+      "viewBox": "0 0 100 100"
+    },
+    "03/rudolph.png": {
+      "bytes": 12328,
+      "sha256": "81e0e98c0dff3a0273321ec593782b1185445ae6c51382f9e581e4a3b10ea8d0",
+      "sizePx": [
+        256,
+        256
+      ]
+    },
+    "03/rudolph.svg": {
+      "bytes": 1141,
+      "sha256": "f6aaa3e3831c87141810663ad2882d97776ce0c646f229f4646395a3b00dbc16",
+      "viewBox": "0 0 100 100"
+    },
+    "04/background.png": {
+      "bytes": 709902,
+      "sha256": "c9e55cbbae32318b67e3c8fe83f41b3d685d77e170e743ea07c00be3dce1c77b",
+      "sizePx": [
+        789,
+        494
+      ]
+    },
+    "04/cracks.png": {
+      "bytes": 5962,
+      "sha256": "1ff4bb8f7dd814143f350f5fd9c21a78f3a7df766c55fdc32f0fdd549e581afd",
+      "sizePx": [
+        256,
+        256
+      ]
+    },
+    "04/cracks.svg": {
+      "bytes": 253,
+      "sha256": "6fc95317966c22d4c22e82565ecba2c601920f83e6c3b4193b06cab1503f273e",
+      "viewBox": "0 0 200 200"
+    },
+    "04/crank.png": {
+      "bytes": 5346,
+      "sha256": "5587badab986bffa4091244ac5f3914f2c06b3976e298c9e9f2fa504dae93e48",
+      "sizePx": [
+        260,
+        260
+      ]
+    },
+    "04/frame.png": {
+      "bytes": 1566269,
+      "sha256": "0834eb28a264c652329ed96826531f3e4a756294dd21a4821d6de8632973f100",
+      "sizePx": [
+        1290,
+        860
+      ]
+    },
+    "04/heater.png": {
+      "bytes": 21676,
+      "sha256": "c8c9037c95c78938e7a921e29613f97ab51beb1b0e8446521df48f794fcaf4e2",
+      "sizePx": [
+        720,
+        400
+      ]
+    },
+    "04/heater.svg": {
+      "bytes": 1129,
+      "sha256": "8935d299b74efbb8402454609f5997a9459abb748fd90849a4c933674ff74b83",
+      "viewBox": "0 0 720 400"
+    },
+    "04/turn-guide.png": {
+      "bytes": 4007,
+      "sha256": "12248477499a877edbca69dbe8392581181c1ef77d60e63d358127f6285827ef",
+      "sizePx": [
+        256,
+        256
+      ]
+    },
+    "04/turn-guide.svg": {
+      "bytes": 300,
+      "sha256": "e8b5973c6506619e47693e4c4aab218622d32c34637583f9353735b3f88a0b2c",
+      "viewBox": "0 0 200 200"
+    },
+    "cabinets/01.png": {
+      "bytes": 49840,
+      "sha256": "72ea074f36607de482affb735c33d655f40cdd919f719abdf1332db0bd1aa4dd",
+      "sizePx": [
+        440,
+        440
+      ]
+    },
+    "cabinets/02.png": {
+      "bytes": 54754,
+      "sha256": "5bf8c0ded8faaf11154fd163f48b34737fc1121a1886538ac02bdf9b6f175eb6",
+      "sizePx": [
+        440,
+        440
+      ]
+    },
+    "cabinets/03.png": {
+      "bytes": 56172,
+      "sha256": "a77b9a1a37708ad22e61ad9d2f8d07f2e8bf3a988f02c076a6501eb0ff74320f",
+      "sizePx": [
+        440,
+        440
+      ]
+    },
+    "cabinets/04.png": {
+      "bytes": 53309,
+      "sha256": "b72e0409db5c6bca80483224041fd55bc424153b2534d09594d104c21f551a79",
+      "sizePx": [
+        440,
+        440
+      ]
+    },
+    "cabinets/05.png": {
+      "bytes": 54590,
+      "sha256": "96b6a309c4f9ff9e48c1dcc867538ca06e9c3480bf2223becd301ea1510c1c8d",
+      "sizePx": [
+        440,
+        440
+      ]
+    },
+    "monitors/01-star.png": {
+      "bytes": 4561,
+      "sha256": "81fcd32e5f528a7850e2aff28b00ea5c6bc5ab9b4e24a6c2c33915153da39f9d",
+      "sizePx": [
+        256,
+        256
+      ]
+    },
+    "monitors/01-star.svg": {
+      "bytes": 289,
+      "sha256": "a2af059a75d21c03773e0e355216513fbfdf98cb32a34bcbe1c825cd2df81d69",
+      "viewBox": "0 0 100 100"
+    },
+    "monitors/02-gift.png": {
+      "bytes": 5052,
+      "sha256": "d025c82c6cbf072e3c970063bd20058611fa8253e3b1046204b50f41d3aeb485",
+      "sizePx": [
+        256,
+        256
+      ]
+    },
+    "monitors/02-gift.svg": {
+      "bytes": 533,
+      "sha256": "8588693474785fd5820664a603b19fd7330f06d82ce8e210b61f34357844bde3",
+      "viewBox": "0 0 100 100"
+    },
+    "monitors/03-rudolph.png": {
+      "bytes": 12328,
+      "sha256": "81e0e98c0dff3a0273321ec593782b1185445ae6c51382f9e581e4a3b10ea8d0",
+      "sizePx": [
+        256,
+        256
+      ]
+    },
+    "monitors/03-rudolph.svg": {
+      "bytes": 1166,
+      "sha256": "caaf49f6ccc57acd54b4b194cb474f07eb65344cf44b230cb38d685d82c33fa7",
+      "viewBox": "0 0 100 100"
+    },
+    "monitors/04-ice.png": {
+      "bytes": 6118,
+      "sha256": "4443bdca6ac37a4ce0d530a578d6e52248e29b77d7709a00754facfca824f51f",
+      "sizePx": [
+        256,
+        256
+      ]
+    },
+    "monitors/04-ice.svg": {
+      "bytes": 474,
+      "sha256": "5ce36eacabeecbcac1fd05297c8c74b27bf24d6f3db1cd56cdda3f29dc0275b9",
+      "viewBox": "0 0 100 100"
+    },
+    "shared/clock.png": {
+      "bytes": 10281,
+      "sha256": "cdf94ec2ed591c7575210b5d84191701d9505b866c72f53d13b6bfd10a7bf44b",
+      "sizePx": [
+        256,
+        256
+      ]
+    },
+    "shared/clock.svg": {
+      "bytes": 309,
+      "sha256": "b039cdf17a4b7f661396b043cc358b956e95dbc40cd9f1b60db4924d3d6aa89b",
+      "viewBox": "0 0 100 100"
+    },
+    "shared/gift.png": {
+      "bytes": 5052,
+      "sha256": "d025c82c6cbf072e3c970063bd20058611fa8253e3b1046204b50f41d3aeb485",
+      "sizePx": [
+        256,
+        256
+      ]
+    },
+    "shared/gift.svg": {
+      "bytes": 508,
+      "sha256": "f4ce1f4614f7d2aacb376dec09b98075f6736689e88cbe603a36b7d2aa43d5d3",
+      "viewBox": "0 0 100 100"
+    },
+    "shared/ice.png": {
+      "bytes": 6118,
+      "sha256": "4443bdca6ac37a4ce0d530a578d6e52248e29b77d7709a00754facfca824f51f",
+      "sizePx": [
+        256,
+        256
+      ]
+    },
+    "shared/ice.svg": {
+      "bytes": 449,
+      "sha256": "45df65e963c3a0f06a8fd466c9e04048f5e6f8bebc0df136c1ba65ea3d3c5762",
+      "viewBox": "0 0 100 100"
+    },
+    "shared/trophy.png": {
+      "bytes": 5330,
+      "sha256": "620b73379bcedba1028acd74f71c7d6569efbc74119a3bbb32716de3d0d854fb",
+      "sizePx": [
+        256,
+        256
+      ]
+    },
+    "shared/trophy.svg": {
+      "bytes": 507,
+      "sha256": "1919a8ed08b582c094787941875601423f39ea9f9222a1b65f56ecdb842726e7",
+      "viewBox": "0 0 100 100"
+    }
+  }
+}
