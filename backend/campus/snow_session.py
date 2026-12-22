@@ -26,6 +26,7 @@ class SnowSession:
         self.retry_delay = 1
         self.until = self.next_fire = self.refresh_at = 0
         self.visit = self.counts = None
+        self.warm = self.blocked = False
         self.rejected = None
 
     def stop(self):
@@ -66,24 +67,38 @@ class SnowSession:
     async def refresh(self, force=False):
         s = self.socket
         visit = s.arena.visit
+        warm = zone(s.controller.pose) == "warm"
         if self.visit != visit:
             self.stop()
+            self.blocked = False
             s.state.pop("combat", None)
         if not visit:
             self.visit = None
             return
-        if not force and visit == self.visit and time.monotonic() < self.refresh_at:
+        if not force and visit == self.visit and warm == self.warm and time.monotonic() < self.refresh_at:
             return
-        self.refresh_at = time.monotonic() + .1
+        op = "enter" if visit != self.visit else ("warm" if warm else "leaveWarm")
+        if self.paused and visit == self.visit:
+            op = "pause"
+        self.refresh_at = time.monotonic() + (10 if op == "pause" else .1)
         try:
-            status, state = await combat(self.cluster, visit, "enter" if visit != self.visit else "read")
+            status, state = await combat(self.cluster, visit, op, int(warm))
             if status == "missing":
+                # Never recreate an expired visit with zero damage in the arena.
                 await s.close(code=1011)
-                return
-            self.visit = visit
-            s.state["combat"] = state
+                state = {"unavailable": True}
+            else:
+                self.visit, self.warm = visit, warm
         except ControlError:
-            s.state["combat"] = {"unavailable": True}
+            state = {"unavailable": True}
+        s.state["combat"] = {**state, "warming": warm}
+        self.blocked = state.get("frozen", True)
+        if self.blocked:
+            self.stop()
+            c = s.controller
+            c.keys.clear()
+            c.route.clear()
+            c.pose.update(moving=False, running=False, guarding=False)
 
     async def inventory(self, action=None):
         s = self.socket
@@ -105,7 +120,7 @@ class SnowSession:
         now = time.monotonic()
         if now > self.until:
             self.held.clear()
-        if not self.held or self.rejected or now < self.next_fire or guarding:
+        if not self.held or self.rejected or now < self.next_fire or guarding or self.blocked:
             return
         c = s.controller
         if c.interior or c.pending_transfer or s.state.get("inArcade") or s.state.get("studying"):
@@ -115,8 +130,10 @@ class SnowSession:
         # F participates in key priority. Its launch and debit belong to #52.
         if key != "z" or zone(c.pose) == "warm" or self.paused:
             return
-        if s.arena.visit and s.state.get("combat", {}).get("unavailable"):
-            return
+        if s.arena.visit:
+            await self.refresh(force=True)
+            if self.blocked:
+                return
         if self.counts is None or not settings.SNOW_ARENA_EVENT_UUID:
             self.stop()
             return

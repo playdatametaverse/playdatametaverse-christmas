@@ -47,3 +47,32 @@ test('재고 복구와 일시정지 해제 뒤에는 새 입력만 발사한다'
   assert.deepEqual(sent,[['z'],[],['f'],[]]);
   assert.equal(ui.held.size,0);
 });
+
+test('결빙 중 피해 숫자를 숨기고 보호와 회복 상태를 표시한다',()=>{
+  const window={matchMedia:()=>({matches:false})};
+  const button={dataset:{throw:'z'}},hud={classList:{toggle(){}},querySelectorAll:()=>[button]};
+  const nodes={snowHud:hud,snowMeter:{style:{setProperty(){}}},snowStatus:{},snowSmall:{},snowHealth:{}};
+  const document={getElementById:id=>nodes[id]};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../dist/snowfight.js'),'utf8'),{window,document});
+  const ui=window.CampusSnow.create({});
+  const labels=[],circles=[];
+  const ctx=new Proxy({fillText:n=>labels.push(n),arc:()=>circles.push(1)},{get:(o,k)=>o[k]||(()=>{})});
+  function draw(combat){
+    labels.length=circles.length=0;
+    ui.sync({main:{combat},arena:{zone:combat.warming?'warm':'arena'},snow:{inventory:{small:3}}});
+    window.CampusSnow.actor(ctx,{combat},100);
+  }
+  draw({frozen:true,damage:10,frozenUntil:Date.now()+2000});
+  assert.equal(nodes.snowStatus.textContent,'결빙 중');
+  assert.equal(button.disabled,true);
+  assert.deepEqual(labels,[]);
+  draw({protectedUntil:Date.now()+1000,damage:0});
+  assert.match(nodes.snowStatus.textContent,/보호 중/);
+  assert.equal(button.disabled,false);
+  draw({warming:true,damage:2});
+  assert.equal(button.disabled,true);
+  assert.deepEqual(labels,[2]);
+  assert.ok(circles.length);
+  draw({warming:true,damage:0});
+  assert.equal(labels.length+circles.length,0);
+});
