@@ -10,7 +10,15 @@ const cabinetArt=Array.from({length:5},(_,i)=>{
 // Keep the two portrait openings level while the plinth follows the room wall.
 const slope=.58;
 const portrait=x=>`translate(${x} 22.4) matrix(1 ${slope} 0 1 0 0)`;
-const cutouts=[21,59].map(x=>`<path transform="${portrait(x)}" d="M-6.25 0 C-6.25-7.1 6.25-7.1 6.25 0 Q6.25 4.1 0 4.1 Q-6.25 4.1-6.25 0Z" fill="black"/>`).join('');
+const facePath='M-6.25 0 C-6.25-7.1 6.25-7.1 6.25 0 Q6.25 4.1 0 4.1 Q-6.25 4.1-6.25 0Z';
+const portraits=[21,59];
+const cutouts=portraits.map(x=>`<path transform="${portrait(x)}" d="${facePath}" fill="black"/>`).join('');
+// Use the same opening for the SVG mask and the front-facing portrait.
+window.WinterPhoto={
+ offsets:portraits.map(x=>x-40),
+ faceY:x=>22.4-53-slope*x,
+ facePath
+};
 const bulbs=Array.from({length:13},(_,i)=>`<use href="#bulb" x="${7+i*5.5}" y="${6+2*Math.sin(i*Math.PI/6)**2}"/>`).join('');
 const boardArt=new Image();
 boardArt.onload=()=>window.dispatchEvent(new CustomEvent('campus-seasonal-assets-ready',{detail:{}}));

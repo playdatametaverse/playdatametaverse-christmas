@@ -1179,19 +1179,68 @@
     }
     const photoBoard = D.objects.find(o=>o.type==='winter-photo');
     const photoOrigin = photoBoard && projectGround(photoBoard.x+photoBoard.w/2,photoBoard.y+photoBoard.h/2);
+    // The board hides the ground behind it. Paint the marks over the board at
+    // the projected standing positions, without moving the players on the server.
+    const photo=window.WinterPhoto;
+    const photoSpots=photoOrigin && photo ? photo.offsets.map(offset=>{
+      const x=photoBoard.x-12;
+      const y=photoBoard.y+photoBoard.h/2+((x-photoBoard.x-photoBoard.w/2)*P.c-offset)/P.s;
+      return {offset,x,y,mark:projectGround(x,y)};
+    }) : [];
+    const portraits=new Map();
+    function choosePortraits(players,t){
+      portraits.clear();
+      for(const spot of photoSpots){
+        let winner=null,best=Infinity;
+        for(const actor of players){
+          if(!window.CampusAvatars||actor.moving||actor.guarding||actor.seated||actor.guideNpc||actor.managerNpc||
+             actor.x>=photoBoard.x||window.CampusJump?.height(actor,t))continue;
+          const dx=actor.x-spot.x,dy=actor.y-spot.y;
+          if(Math.abs(dx)>9||Math.abs(dy)>13)continue;
+          const distance=dx*dx+dy*dy;
+          if(distance<best||(distance===best&&String(actor.id)<String(winner.id))){
+            winner=actor;best=distance;
+          }
+        }
+        spot.actor=winner;
+        if(winner)portraits.set(winner,spot);
+      }
+    }
+    function drawPhotoSpots(ctx,t){
+      for(const {offset,mark,actor} of photoSpots){
+        ctx.save();
+        if(actor){
+          ctx.translate(photoOrigin.x+offset,photoOrigin.y+photo.faceY(offset));
+          photo.clip??=new Path2D(photo.facePath);
+          ctx.clip(photo.clip);
+          // Idle sheet face centre is near (64,52), feet anchored at row 124.
+          ctx.translate(0,22.5);
+          window.CampusAvatars.draw(ctx,{avatar:actor.avatar,dir:'down',moving:false},t);
+        }else{
+          ctx.translate(mark.x,mark.y);
+          ctx.fillStyle='#103c43de';ctx.strokeStyle='#ffe099';ctx.lineWidth=1;
+          ctx.beginPath();ctx.ellipse(0,0,9,6.5,-.5,0,Math.PI*2);ctx.fill();ctx.stroke();
+          ctx.rotate(-.5);ctx.fillStyle='#fff4d1';
+          for(const side of [-1,1]){
+            ctx.save();ctx.translate(side*3,-side*.7);ctx.rotate(side*.22);
+            ctx.beginPath();ctx.ellipse(0,-1.4,1.65,2.4,0,0,Math.PI*2);ctx.fill();
+            ctx.fillRect(-1.3,1.7,2.6,1.8);ctx.restore();
+          }
+        }
+        ctx.restore();
+      }
+    }
     function drawName(ctx,actor,zoom,labelText,self,t=performance.now()) {
       const q=projectActor(actor),scale=1/Math.max(zoom,.55);
       ctx.save();
       ctx.font=`600 11px ${font}`;
       const w=Math.min(155,ctx.measureText(labelText).width+16);
       let x=q.x, y=q.y-(window.CampusJump?.height(actor,t)||0)-(window.CampusAvatars?.size||40)-12*scale;
-      // Each real avatar stays in place; only lift its label above its own cutout.
-      if(photoOrigin && actor.x<photoBoard.x && actor.x>=photoBoard.x-16){
-        const dx=q.x-photoOrigin.x, slot=dx<0?-19:19;
-        if(Math.abs(dx-slot)<10){
-          x=photoOrigin.x+Math.sign(slot)*Math.max(19,(w/2+3)*scale);
-          y=Math.min(y,photoOrigin.y-slot*P.tilt-62-12*scale);
-        }
+      const pose=portraits.get(actor);
+      if(pose){
+        const slot=pose.offset;
+        x=photoOrigin.x+Math.sign(slot)*Math.max(19,(w/2+3)*scale);
+        y=photoOrigin.y-slot*P.tilt-62-12*scale;
       }
       ctx.translate(x,y);ctx.scale(scale,scale);
       ctx.fillStyle='#ffffffec';ctx.beginPath();ctx.roundRect(-w/2,-9,w,18,5);ctx.fill();
@@ -1242,10 +1291,14 @@
       const focused=hover||nearby;if(focused&&focused.id!=='roof-ad-board'&&focused.type!=='stairs'&&focused.type!=='floor-portal'&&focused.type!=='booth-interaction'){const r=footprint(focused);plane(r.x-3,r.y-3,r.w+6,r.h+6,groundHeight(r.x+r.w/2,r.y+r.h/2)+.5,'#37a29022','#258876');}
       const visible=sprites.filter(s=>{const b=s.b;return b.x*camera.zoom+camera.x<viewportWidth&&b.y*camera.zoom+camera.y<viewportHeight&&(b.x+b.w)*camera.zoom+camera.x>0&&(b.y+b.h)*camera.zoom+camera.y>0;});
       const drawnActors=actors.filter(actor=>actorInView(actor,camera,viewportWidth,viewportHeight));
+      const showPhoto=photoSpots.length && visible.some(s=>s.o.type==='winter-photo');
+      if(showPhoto)choosePortraits(drawnActors,t);
+      else portraits.clear();
       const entities=placeActors(visible,drawnActors);
       for(const e of entities){
-        if(e.actor){drawActor(ctx,e.actor,t,camera.zoom);continue;}
+        if(e.actor){if(!portraits.has(e.actor))drawActor(ctx,e.actor,t,camera.zoom);continue;}
         else drawSprite(ctx,e);
+        if(e.o.type==='winter-photo')drawPhotoSpots(ctx,t);
         if(e.o.type==='guard-sandbag'){
           const q=projectGround(e.o.x+e.o.w/2,e.o.y+e.o.h/2);ctx.save();ctx.translate(q.x,q.y-12);window.CampusSnow?.guard(ctx,{guarding:true},t);ctx.restore();
         }
