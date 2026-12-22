@@ -99,6 +99,7 @@ class QuestionChoice(models.Model):
 
 class LearningSession(models.Model):
     session_id = models.BigAutoField(primary_key=True)
+    settlement_uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     subject = models.CharField(max_length=10, choices=Subject.choices, default=Subject.PYTHON)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='learning_sessions')
     question_type = models.CharField(max_length=20, choices=QuestionType.choices)
@@ -116,7 +117,7 @@ class LearningSession(models.Model):
 
     def clean(self):
         old = type(self).objects.filter(pk=self.pk).first() if self.pk else None
-        if old and any(getattr(old, f) != getattr(self, f) for f in ('user_id', 'subject', 'question_type', 'difficulty', 'total_questions')):
+        if old and any(getattr(old, f) != getattr(self, f) for f in ('user_id', 'subject', 'question_type', 'difficulty', 'total_questions', 'settlement_uuid')):
             raise ValidationError('생성된 세션의 사용자, 유형, 난이도, 문제 수는 변경할 수 없습니다.')
 
     def save(self, *args, **kwargs):
@@ -193,42 +194,6 @@ class UserAnswer(models.Model):
         return super().save(*args, **kwargs)
 
 
-class PointWallet(models.Model):
-    profile = models.OneToOneField('accounts.Profile', db_column='user_uuid',
-                                  on_delete=models.PROTECT, primary_key=True, related_name='point_wallet')
-    balance = models.PositiveBigIntegerField(default=0)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        constraints = [models.CheckConstraint(condition=Q(balance__gte=0), name='learning_wallet_nonnegative')]
-
-
-class PointLedger(models.Model):
-    ledger_uuid = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    profile = models.ForeignKey('accounts.Profile', db_column='user_uuid',
-                                on_delete=models.PROTECT, related_name='point_ledger')
-    answer = models.OneToOneField(UserAnswer, to_field='attempt_uuid', db_column='attempt_uuid',
-                                 on_delete=models.PROTECT, related_name='point_grant')
-    delta = models.PositiveBigIntegerField()
-    balance_after = models.PositiveBigIntegerField()
-    granted_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ['granted_at', 'ledger_uuid']
-        constraints = [models.CheckConstraint(condition=Q(delta__gt=0), name='learning_ledger_positive'),
-                       models.CheckConstraint(condition=Q(balance_after__gte=0), name='learning_ledger_nonnegative')]
-
-    def clean(self):
-        if self.answer_id and (not self.answer.is_correct or self.answer.user_id != self.profile.user_id):
-            raise ValidationError('정답 제출자에게만 포인트를 지급할 수 있습니다.')
-
-    def save(self, *args, **kwargs):
-        if self.pk and type(self).objects.filter(pk=self.pk).exists():
-            raise ValidationError('포인트 지급 내역은 수정할 수 없습니다.')
-        self.full_clean()
-        return super().save(*args, **kwargs)
-
-
 @receiver(pre_delete, sender=QuestionChoice)
 def protect_used_choice(sender, instance, **kwargs):
     if instance.question.session_questions.exists():
@@ -238,8 +203,3 @@ def protect_used_choice(sender, instance, **kwargs):
 @receiver(pre_delete, sender=UserAnswer)
 def protect_answer(sender, instance, **kwargs):
     raise ValidationError('제출 기록은 삭제할 수 없습니다.')
-
-
-@receiver(pre_delete, sender=PointLedger)
-def protect_point_ledger(sender, instance, **kwargs):
-    raise ValidationError('포인트 지급 내역은 삭제할 수 없습니다.')

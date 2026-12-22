@@ -42,19 +42,15 @@
   <main class="workspace">
     <section class="map-shell" aria-label="메타버스 캠퍼스">
       <div class="map-toolbar">
-        <button id="campusNavToggle" class="map-guide-toggle" type="button" aria-expanded="false" aria-controls="campusSpaceGuide" title="빠른 이동 열기">
-          <span class="map-title"><span class="map-brand-mark" aria-hidden="true"><img src="assets/logo.png" alt=""></span><span class="map-location"><strong>빠른 이동</strong><span id="currentFloor" class="floor-badge">18F 캠퍼스</span></span></span>
+        <div class="map-guide-toggle" style="pointer-events:none" aria-label="현재 위치">
+          <span class="map-title"><span class="map-brand-mark" aria-hidden="true"><img src="assets/logo.png" alt=""></span><span class="map-location"><strong>현재 위치</strong><span id="currentFloor" class="floor-badge">18F 캠퍼스</span></span></span>
           <span id="currentRoom" class="map-current-room">라운지 1</span>
-          <svg class="map-guide-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
+        </div>
         <strong id="mapHeading" class="sr-only">2.5D 캠퍼스</strong>
         <span id="cameraStatus" class="sr-only">내 위치 고정</span><span id="cameraHint" class="sr-only">내 위치 화면</span>
         <button id="followBtn" class="toolbtn" type="button" aria-pressed="true" hidden>화면 고정: 켬</button>
       </div>
-      <aside id="campusSpaceGuide" class="campus-space-guide" aria-labelledby="spaceGuideTitle" hidden>
-        <div class="space-guide-heading"><span class="eyebrow">QUICK TRAVEL</span><h2 id="spaceGuideTitle">빠른 이동</h2><p>원하는 장소를 선택하면 바로 이동합니다. 왼쪽 위 빠른 이동 버튼으로 열고 닫을 수 있어요.</p></div>
-        <nav id="roomNav" aria-label="빠른 이동 목적지"></nav>
-      </aside>
+
       <div id="viewport" class="viewport">
         <canvas id="mapCanvas" tabindex="0" role="img" aria-label="PLAYDATA 캠퍼스 지도. 복도 오른쪽은 라운지 1, 왼쪽은 라운지 2입니다. 방향키 또는 WASD로 이동하고 가까운 시설에서 E로 상호작용합니다.">방향키로 움직이는 PLAYDATA 캠퍼스 지도</canvas>
         <div class="map-status-tools">
@@ -64,16 +60,16 @@
             <button id="privateMessagesOpen" type="button" aria-haspopup="dialog" aria-controls="privateMessagesDialog" hidden>쪽지함 <span id="dmBadge" hidden>0</span></button>
             <div class="map-controls" hidden><button id="zoomIn" aria-label="지도 확대" disabled>+</button><span id="zoomLabel">150%</span><button id="zoomOut" aria-label="지도 축소" disabled>−</button></div>
             <div class="map-wallet-anchor">
-              <button id="mapWallet" type="button" class="map-wallet" data-state="loading" aria-expanded="false" aria-controls="mapWalletHistory" aria-label="보유 포인트를 불러오는 중, 적립 내역">
+              <button id="mapWallet" type="button" class="map-wallet" data-state="loading" aria-expanded="false" aria-controls="mapWalletHistory" aria-label="보유 포인트를 불러오는 중, 포인트 내역">
                 <img class="map-wallet-coin" src="assets/point-coin.svg" width="40" height="40" alt="" aria-hidden="true" draggable="false">
                 <span class="map-wallet-copy" role="status" aria-live="polite" aria-atomic="true"><span class="map-wallet-label">보유 포인트</span><span class="map-wallet-value"><strong id="mapWalletBalance">—</strong><span class="map-wallet-unit">P</span></span></span>
                 <svg class="map-wallet-toggle" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <span id="mapWalletGain" class="map-wallet-gain" hidden aria-hidden="true"></span>
               </button>
               <section id="mapWalletHistory" class="map-wallet-history" aria-labelledby="mapWalletHistoryTitle" hidden>
-                <div class="map-wallet-history-heading"><strong id="mapWalletHistoryTitle">포인트 적립 내역</strong></div>
+                <div class="map-wallet-history-heading"><strong id="mapWalletHistoryTitle">포인트 내역</strong></div>
                 <p id="mapWalletHistoryStatus" class="map-wallet-history-status" role="status" aria-live="polite">내역을 불러오는 중…</p>
-                <ol id="mapWalletHistoryList" class="map-wallet-history-list" aria-label="최근 포인트 적립 내역" tabindex="0" hidden></ol>
+                <ol id="mapWalletHistoryList" class="map-wallet-history-list" aria-label="최근 포인트 내역" tabindex="0" hidden></ol>
                 <div class="map-wallet-history-actions"><button id="mapWalletHistoryMore" type="button" hidden>더 보기</button><button id="mapWalletHistoryRetry" type="button" hidden>다시 불러오기</button></div>
               </section>
             </div>
@@ -252,6 +248,50 @@
     <div class="dialog-top"><div><span class="eyebrow">캠퍼스 나가기</span><h2 id="exitTitle">나가시겠습니까?</h2></div></div>
     <div class="dialog-content"><p id="exitDescription">예를 선택하면 로그아웃하고 로그인 화면으로 돌아갑니다.</p><div class="dialog-actions"><button id="exitNo" type="button" class="btn quiet" autofocus>아니오</button><button id="exitYes" type="button" class="btn solid">예</button></div></div>
   </dialog>
+  <div id="arenaWarning" role="status" hidden>
+    <svg aria-hidden="true" viewBox="-80 -34 160 62" fill="none">
+      <g id="arenaSprig" stroke="#103f34" stroke-width="1.6" stroke-linejoin="round">
+        <path fill="#22785a" d="M-5 0Q-21-30-41-24Q-39-14-54-16Q-58-8-72-9Q-63-3-66 4Q-52 1-51 10Q-34 3-33 11Q-21 1-5 0Z"/>
+        <path stroke="#95c788" d="M-59-5Q-32-10-9 0M-38-7l-8 8M-29-6l-6-11"/>
+        <g fill="#e2393e" stroke="#801e2b">
+          <circle cx="-29" cy="-11" r="5"/><circle cx="-34" cy="-3" r="5"/><circle cx="-24" cy="-2" r="5"/>
+        </g>
+        <path stroke="#ffc9a4" stroke-linecap="round" d="M-31-13h1m-6 8h1m9 1h1"/>
+        <path fill="#d9283b" stroke="#82142b" d="M0-17Q-26-39-23-20T0-17Z"/>
+      </g>
+      <use href="#arenaSprig" transform="scale(-1 1)"/>
+      <g stroke="#953c18" stroke-width="1.8">
+        <circle cy="17" r="6" fill="#ffb335"/>
+        <path fill="#ffcd55" d="M-18 15C-18 10-13 10-13 1A13 13 0 0 1 13 1C13 10 18 10 18 15Z"/>
+        <path stroke="#fff3ad" stroke-width="3" stroke-linecap="round" d="M-9 4Q-9-4-5-5"/>
+        <rect x="-19" y="12" width="38" height="5" rx="2.5" fill="#ffe68b"/>
+        <circle cy="-16" r="6" fill="#fa4341"/>
+      </g>
+    </svg>
+    <span aria-hidden="true">❄</span>튜토리얼 완료 후 이용 가능<span aria-hidden="true">❄</span>
+  </div>
+  <dialog id="arenaDialog" aria-labelledby="arenaTitle">
+    <div class="dialog-top">
+      <div><span class="eyebrow">SNOW FIGHT</span><h2 id="arenaTitle">눈싸움장 이용 안내</h2></div>
+      <button id="arenaClose" type="button" class="close-button" aria-label="닫기">×</button>
+    </div>
+    <div class="dialog-content">
+      <dl>
+        <dt>던지기</dt><dd><kbd>Z</kbd> 작은 눈덩이 · <kbd>F</kbd> 큰 눈덩이</dd>
+        <dt>회피</dt><dd>옆으로 움직여 눈덩이를 피하세요.</dd>
+        <dt>방어</dt><dd><kbd data-key-action="guard">Ctrl</kbd> 키를 누르면 정면 공격을 막아요.</dd>
+        <dt>결빙</dt><dd>피해가 10점 쌓이면 5초 동안 얼어요.</dd>
+      </dl>
+      <div class="arena-rooms">
+        <div><span aria-hidden="true">🔥</span><strong>몸 녹이는 방</strong>쌓인 피해를 줄여요.</div>
+        <div><span aria-hidden="true">⛄</span><strong>눈 뭉치는 방</strong><div><kbd data-key-action="interact">E</kbd> 키로 4초에 100개를 만들어요.</div></div>
+      </div>
+      <p>입장하기를 누른 뒤 이동키를 다시 눌러 파란 선을 넘으세요.</p>
+      <p id="arenaError" role="alert" hidden></p>
+      <button id="arenaEnter" type="button" class="btn solid">입장하기</button>
+    </div>
+  </dialog>
+
   <dialog id="transferDialog" class="exit-dialog" aria-labelledby="transferTitle" aria-describedby="transferDescription">
     <div class="dialog-top"><div><span class="eyebrow">층간 이동</span><h2 id="transferTitle">이동하시겠습니까?</h2></div></div>
     <div class="dialog-content"><p id="transferDescription"></p><div class="dialog-actions"><button id="transferNo" type="button" class="btn quiet">아니오</button><button id="transferYes" type="button" class="btn solid" autofocus>예</button></div></div>
@@ -366,9 +406,10 @@
   <script src="floor-transition.js"></script>
   <script src="lunch-wheel.js"></script>
   <script src="point-wallet.js"></script>
+  <script src="winter-progress.js"></script>
   <!-- learning-assets -->
   <script src="campus-guide.js?v=20261105-event-guide"></script>
-  <script src="campus-space-guide.js"></script>
+
   {% if ads_enabled %}
   <script src="ad-visibility.js"></script>
   <script src="campus-ads.js"></script>
@@ -385,7 +426,7 @@
   <script src="{{ view_config.tutorial.gameScript }}"></script>
   <script src="tutorial.js"></script>
   {% endif %}
-  <script src="campus.js?v=20261108-christmas-entry-v1-arcade-status1"></script>
+  <script src="campus.js?v=20261222-snow-arena-entry"></script>
   <script src="campus-snb.js?v=20261104-snb-click-v1"></script>
   <script src="notice-notifications.js?v=20261105-notices-v1" defer></script>
   <button type="button" id="noticeNotificationsOpen" class="notice-launcher" aria-label="공지사항 알림" title="공지사항 알림" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12a8 8 0 0 1 16 0c0 9 3 9 3 11H5c0-2 3-2 3-11Z"/><path d="M12 27a4 4 0 0 0 8 0M16 2v2"/></svg><span id="noticeUnreadBadge" class="notice-unread-badge" hidden></span></button>

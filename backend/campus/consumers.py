@@ -20,7 +20,7 @@ from django.utils import timezone
 from accounts.models import get_identity, needs_profile_setup
 from accounts.session_policy import check_session
 from eventing.events import ensure_platform_session, record_floor_transfer, touch_platform_session
-from . import cluster, session_registry, poke, socket_db
+from . import cluster, session_registry, poke, socket_db, snow_arena
 from campus_control.service import async_state as freeze_state
 from .interest import InterestView, SpatialIndex
 from .motion import CLASSROOM_TRANSITION_DELAY, MotionController, ControlError, World, geometry, world
@@ -264,6 +264,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
         self.platform_session_uuid = await socket_db.run(ensure_platform_session, self.user, fresh_session)
         self.session_group = session_registry.session_group(self.session_key)
         self.player_id = uuid4().hex
+        self.arena = snow_arena.Arena(self.user.pk, self.session_user)
         self.last_seen = time.monotonic()
         self.last_move = 0
         self.last_poke = -math.inf
@@ -296,6 +297,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
         if self.server_control:
             self.controller = MotionController(position)
             self.controller.tutorial_locked = tutorial_locked
+            await self.arena.restore(self.controller)
             corrected = self.controller.pose
             self.position_dirty = any(corrected[key] != position[key] for key in ("x", "y", "floor", "dir"))
             if self.position_dirty:
@@ -322,6 +324,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
                 previous_controller = room.controllers.pop(previous_id, None)
                 if self.server_control and previous_controller is not None and not tutorial_locked:
                     self.controller = copy(previous_controller)
+                    self.controller.tutorial_locked = tutorial_locked
                     self.controller.pose = previous_controller.pose.copy()
                     self.controller.interior = deepcopy(previous_controller.interior)
                     self.controller.exit_return = previous_controller.exit_return.copy()
@@ -329,6 +332,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
                     self.controller.last_input = -math.inf;self.controller.pending_transfer = None
                     self.controller.pose["moving"] = False;self.controller.pose["running"] = False;self.controller.pose["guarding"] = False
                     if self.controller.interior:self.controller.interior["actor"].update(moving=False, running=False, guarding=False)
+                    await self.arena.restore(self.controller)
                     self.state.update(self.controller.pose)
                 elif not tutorial_locked:
                     self.state.update({key:previous[key] for key in ("floor","x","y","dir")})
@@ -349,8 +353,6 @@ class CampusConsumer(CleanupWebsocketConsumer):
                         await self.channel_layer.send(previous_channel, {"type":"presence.replaced"})
                 await self.tell_local({"type":"leave", "id":previous_id})
                 await room.cluster.left(previous_id)
-            if self.server_control and tutorial_runtime.enabled():
-                self.controller.configure_arena(progress.get("arenaEntered", False))
             mine = cluster.session_hash(self.session_key)
             for row in list(room.cluster.remote.values()):
                 if row["session"] == mine:
@@ -359,6 +361,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
                         await self.channel_layer.send(row["channel"], {"type": "presence.replaced"})
             session_registry.register(self.player_id, self.session_key, self.user.pk)
             self.state["inClassroom"] = bool(self.controller and self.controller.interior)
+            self.state["arenaVisit"] = self.arena.visit
             room.players[self.player_id] = self.state.copy()
             room.channels[self.player_id] = self.channel_name
             room.sockets[self.player_id] = self
@@ -436,12 +439,15 @@ class CampusConsumer(CleanupWebsocketConsumer):
                 await self.session_expired({"reason": self.policy_status.get("reason", "signed_out")})
                 return
         if data.get("type") == "input" and self.server_control:
+            if self.state.get("studying"):
+                return
             try:
                 requested = data.get("poking", False)
                 if type(requested) is not bool:
                     raise ControlError("찌르기 입력을 확인해 주세요.")
                 async with self.control_lock:
                     self.controller.input(data.get("keys"))
+                    self.arena.after_input(self.controller)
                     # Transient presence only. Never reserve a cabinet or persist a session.
                     if data.get("inArcade") is True and not self.controller.interior and not self.controller.keys:
                         self.state["inArcade"] = True
@@ -542,7 +548,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
         """서버 판정 프레임을 다른 사람에게 보낼지(계획 1a): 다른 사람이 보는 상태가 바뀔 때만 보낸다.
         정지·방향 전환·이름·아바타 등은 바로, 이동 중 위치만 0.1초 간격이다. 그래서 마지막 정지 위치(`moving=false`)는 반드시 간다."""
         seen = getattr(self, "seen_by_peers", None)
-        if seen is None or ("inArcade" in seen) != ("inArcade" in self.state) or any(seen.get(key) != value for key, value in self.state.items() if key not in ("x", "y")):
+        if seen is None or seen.keys() != self.state.keys() or any(seen.get(key) != value for key, value in self.state.items() if key not in ("x", "y")):
             return True
         return (seen["x"], seen["y"]) != (self.state["x"], self.state["y"]) and now - self.last_move >= 0.1
 
@@ -554,13 +560,15 @@ class CampusConsumer(CleanupWebsocketConsumer):
 
     async def send_control_state(self, only_changes=False):
         controller, interior = self.controller, self.controller.interior
-        key = (tuple(self.state.items()), tuple(controller.pose.items()),
+        key = (tuple(self.state.items()), tuple(controller.pose.items()), self.arena.notice, self.arena.wait_release,
                interior and (interior["subject"], tuple(interior["actor"].items())))  # 화면에 실리는 것의 바탕: 내 상태·서버 판정 위치·교실
         cooling = bool(interior) and time.monotonic() - controller.last_classroom_transition < CLASSROOM_TRANSITION_DELAY
         if only_changes and key == getattr(self, "control_key", None) and not cooling:
             return False  # 화면에 보일 것이 그대로다(가만히 있는 사람, 계획 1b). 교실 출입 대기 시간은 줄어드는 동안 계속 보낸다
         self.control_key = key
         packet = self.controller.snapshot()
+        packet["arena"] = {"zone": snow_arena.zone(controller.pose), "status": self.arena.notice,
+                           "releaseRequired": self.arena.wait_release}
         packet["main"] = {**self.state, **packet["main"]}
         if packet["interior"]:
             packet["interior"]["actor"].update(avatar=self.state.get("avatar", "male-1"), color=self.state["color"])
@@ -592,6 +600,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
             self.freeze_signature = signature
             if state['paused']:
                 self.state.pop("inArcade", None)
+                self.state.pop("studying", None)
             c = self.controller
             if c:
                 c.keys.clear(); c.route = []; c.last_input = -math.inf
@@ -625,9 +634,12 @@ class CampusConsumer(CleanupWebsocketConsumer):
                     if self.player_id not in room.players or self.logout_prepared:
                         return
                     pause = await self.sync_freeze()
+                    previous_pose = self.controller.pose.copy()
                     events = [] if pause['paused'] else self.controller.tick(seconds, now)
-                    if tutorial_runtime.enabled() and any(event["type"] == "arena_crossed" for event in events):
-                        await socket_db.run(tutorial_runtime.backend().record_entry, self.user.pk, self.player_id)
+                    transition = await self.arena.advance(self.controller, previous_pose, walking=True)
+                    if transition:
+                        events.append(transition)
+                    await self.sync_arena_visit()
                     moved = self.pose_changed()
                     if moved:
                         await self.receive_movement({**self.controller.pose, "color": self.state["color"]}, authoritative=True)
@@ -644,6 +656,33 @@ class CampusConsumer(CleanupWebsocketConsumer):
         except Exception:
             logging.getLogger(__name__).exception("Campus movement calculation failed")
             await self.close(code=1011)
+
+    def set_study_status(self, action, arguments):
+        # Desks are shared triggers. Only the current player's activity changes.
+        if action == "study_leave":
+            self.state.pop("studying", None)
+            return {"studying": False}
+        c = self.controller
+        if c.tutorial_locked:
+            raise ControlError("튜토리얼 완료 후 이용 가능")
+        desk_id = arguments.get("desk")
+        if (c.interior or c.pending_transfer or c.hints()["nearbyId"] != desk_id
+                or not any(o.get("action") == "study_desk" and o["id"] == desk_id
+                           for o in c.world.data["objects"])):
+            raise ControlError("학습 책상 가까이에서 다시 시도해 주세요.")
+        c.keys.clear()
+        c.route = []
+        c.pose.update(moving=False, running=False, guarding=False)
+        self.poke_requested = False
+        self.state["studying"] = True
+        return {"studying": True, "desk": desk_id}
+
+    async def sync_arena_visit(self):
+        old = self.state.get("arenaVisit")
+        if old != self.arena.visit:
+            self.state["arenaVisit"] = self.arena.visit
+            if old:
+                await room.cluster.clear_arena_visit(old)
 
     async def receive_control(self, data):
         request_id = data.get("requestId")
@@ -665,6 +704,14 @@ class CampusConsumer(CleanupWebsocketConsumer):
                 return
             self.last_seen = time.monotonic()
             async with self.control_lock:
+                if action in ("study_enter", "study_leave"):
+                    result = self.set_study_status(action, arguments)
+                    await self.receive_movement({**self.controller.pose, "color": self.state["color"]}, authoritative=True)
+                    await self.send_control_state()
+                    await self.send_packet({"type":"control_result", "requestId":request_id, "result":result})
+                    return
+                if self.state.get("studying") and action != "prepare_logout":
+                    raise ControlError("학습을 먼저 종료해 주세요.")
                 if action == "prepare_logout":
                     result = await self.prepare_logout()
                     await self.send_packet({"type": "control_result", "requestId": request_id, "result": result})
@@ -694,10 +741,18 @@ class CampusConsumer(CleanupWebsocketConsumer):
                     await self.send_packet({"type": "control_result", "requestId": request_id, "result": result})
                     await self.touch_activity()
                     return
-                if action == "navigate":
+                previous_pose = self.controller.pose.copy()
+                if action == "arena_ack":
+                    result = await self.arena.acknowledge(self.controller)
+                elif action == "navigate":
                     result = await asyncio.to_thread(self.controller.command, action, arguments)
                 else:
                     result = self.controller.command(action, arguments)
+                if self.controller.pose != previous_pose:
+                    transition = await self.arena.advance(self.controller, previous_pose, walking=False)
+                    await self.sync_arena_visit()
+                    if transition:
+                        await self.send_packet({"type": "control_event", "event": transition})
                 if action == "begin_transfer":
                     from ad_bridge.placements import transfer_token
                     result["ads_token"] = transfer_token(self.scope["user"].pk, result["transfer_id"])
@@ -784,11 +839,14 @@ class CampusConsumer(CleanupWebsocketConsumer):
         clear_world = World({**active.data, "colliders": [c for c in active.data["colliders"] if c.get("objectId") != obj_id]})
         if active.distance(obj, pose) >= obj.get("interactionRadius", 55) or not clear_world.clear(pose, {"x":point[0], "y":point[1]}):
             raise ControlError("매니저 가까이에서 상호작용해 주세요.")
-        result = {}
-        if result is None:
-            raise ControlError("로그인 상태를 확인한 뒤 다시 시도해 주세요.")
+        if obj_id == "manager-songhee":
+            return {"type": "manager_greeting", "managerName": obj["name"],
+                    "dialogue": "눈싸움장에 오신 걸 환영해요!",
+                    "guides": {"rules": "피해가 10점이 되면 5초 동안 얼어요. 정면에서 오는 눈은 방어할 수 있어요.",
+                               "rooms": "몸 녹이는 방에서는 피해가 줄어요. 눈 뭉치는 방에서는 작은 눈을 만들 수 있어요.",
+                               "shop": "큰 눈덩이는 기프트샵에서 구매할 수 있어요."}}
         return {"type":"manager_greeting", "managerName":obj["name"],
-                "dialogue":"메리 크리스마스! 18층 시그니처 홀에서 소원 트리를 찾아보세요.", **result}
+                "dialogue":"메리 크리스마스! 18층 시그니처 홀에서 소원 트리를 찾아보세요."}
 
 
 
@@ -1115,7 +1173,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
             self.tutorial_round = None
             try:
                 await socket_db.run(tutorial_runtime.backend().dispatch, self.user.pk, player_id, None,
-                                    {"op": "quit", "roundId": game["id"], "id": uuid4().hex})
+                                    {"op": "quit", "roundId": game["id"], "id": str(uuid4())})
             except ControlError:
                 # A replacement socket already reconciles the previous round.
                 logging.getLogger(__name__).info("Tutorial round deferred to reconnect")
@@ -1130,6 +1188,9 @@ class CampusConsumer(CleanupWebsocketConsumer):
                 await self.checkpoint(force=True)
             except Exception:
                 logging.getLogger(__name__).exception("Could not checkpoint campus position during cleanup")
+        if getattr(self, "arena", None) and self.arena.visit:
+            self.arena.visit = None
+            await self.sync_arena_visit()
         session_registry.unregister(player_id)
         async with room.lock:
             room.interiors.discard(player_id)

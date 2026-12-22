@@ -56,7 +56,6 @@ class World:
     def __init__(self, data):
         self.data = data
         self.objects = {row['id']: row for row in data['objects']}
-        self.snow_arena = next((r for r in data.get('rooms', []) if r['id'] == 'left-top'), None)
         self.buckets = {}
         for collider in data['colliders']:
             margin = collider['pad'] + data['radius'] + 1
@@ -188,33 +187,6 @@ def world(name):
 
 class MotionController:
     tutorial_locked = False
-    arena_gate = None
-
-    def configure_arena(self, entered):
-        self.arena_gate = "entered" if entered else "ready"
-
-    def check_arena(self, previous, events):
-        arena = self.world.snow_arena
-        if self.arena_gate in (None, "entered") or not arena or self.pose["floor"] != "campus":
-            return
-        x, y = self.pose["x"], self.pose["y"]
-        distance = rect_distance(arena, x, y)
-        crossed = inside(arena, x, y) and not inside(arena, previous["x"], previous["y"])
-        if self.arena_gate == "approved":
-            if crossed:
-                self.arena_gate = "entered"
-                events.append({"type": "arena_crossed"})
-            return
-        if self.arena_gate == "dismissed" and distance > 36:
-            self.arena_gate = "ready"
-        approaching = distance <= 28 and distance < rect_distance(arena, previous["x"], previous["y"])
-        if self.arena_gate == "ready" and (approaching or crossed):
-            self.arena_gate = "prompt"
-            events.append({"type": "arena_prompt"})
-        if crossed or self.arena_gate == "prompt":
-            self.pose.update(x=previous["x"], y=previous["y"], moving=False, running=False)
-            self.route.clear()
-            self.keys.clear()
 
     def __init__(self, position):
         self.pose={**position,'moving':False,'running':False,'guarding':False}
@@ -324,21 +296,14 @@ class MotionController:
                 actor['running']=actor['moving'] and 'shift' in keys
             elif self.route and not self.interior:
                 target=self.route[0];dx=target['x']-actor['x'];dy=target['y']-actor['y'];length=math.hypot(dx,dy)
-                if length<3:
+                # Skipping a corner even 1px early can put the next segment inside a wall.
+                distance = min(length, SPEED * seconds)
+                if distance == length and active_world.clear(actor, target):
+                    actor.update(x=target['x'], y=target['y'], moving=length > .01)
                     self.route.pop(0)
-                else:
-                    distance=min(length,SPEED*seconds)
+                elif length:
                     active_world.move(actor,dx/length*distance,dy/length*distance)
         if not self.interior:
-            arena = self.world.snow_arena
-            if self.tutorial_locked and arena and inside(arena, actor['x'], actor['y']):
-                actor.update(x=previous['x'], y=previous['y'], moving=False, running=False)
-                self.route = []
-                if now - getattr(self, 'last_arena_warning', -math.inf) >= 2:
-                    events.append({'type': 'tutorial_locked'})
-                    self.last_arena_warning = now
-            elif not self.tutorial_locked:
-                self.check_arena(previous, events)
             if not self.tutorial_locked and self.pose['floor']=='campus' and now-self.last_classroom_transition>=CLASSROOM_TRANSITION_DELAY:
                 for gate in geometry()['gates']:
                     # Open classroom thresholds do not depend on a door state.
@@ -387,41 +352,10 @@ class MotionController:
         self.poke_direction=self.pose['dir']
 
     def command(self, action, data):
-        if action == "tutorial_arena":
-            if self.tutorial_locked or type(data.get("accept")) is not bool:
-                raise ControlError("눈싸움장 입구에서 다시 시도해 주세요.")
-            # A reply may be lost after the decision. Replays must not move the
-            # player, change the decision or count as a boundary crossing.
-            if self.arena_gate in ("approved", "dismissed"):
-                return {"accepted": self.arena_gate == "approved"}
-            if self.arena_gate != "prompt":
-                raise ControlError("눈싸움장 입구에서 다시 시도해 주세요.")
-            self.arena_gate = "approved" if data["accept"] else "dismissed"
-            self.keys.clear()
-            self.route.clear()
-            return {"accepted": data["accept"]}
         if self.tutorial_locked and action not in ('navigate', 'cancel_exit'):
             raise ControlError('튜토리얼 완료 후 이용 가능')
         if action=='quick_travel':
-            destination_id=data.get('destination')
-            if not isinstance(destination_id,str) or destination_id not in QUICK_TRAVEL_DESTINATIONS:
-                raise ControlError('빠른 이동 목적지를 확인해 주세요.')
-            if self.interior or self.pending_transfer:
-                raise ControlError('현재 위치에서는 빠른 이동을 이용할 수 없어요.')
-            floor,x,y=QUICK_TRAVEL_DESTINATIONS[destination_id]
-            destination=world(floor)
-            if not destination.walkable(x,y):
-                raise ControlError('도착 위치를 확인해 주세요.')
-            if floor==self.pose['floor'] and math.hypot(self.pose['x']-x,self.pose['y']-y)<20:
-                return {'type':'quick_travel_done','floor':floor,'destination':destination_id,'unchanged':True}
-            now=time.monotonic()
-            if now-self.last_quick_travel<QUICK_TRAVEL_COOLDOWN:
-                raise ControlError('빠른 이동은 잠시 후 다시 이용해 주세요.')
-            self.world=destination
-            self.pose.update(floor=floor,x=x,y=y,moving=False,running=False,guarding=False)
-            self.keys.clear();self.route=[];self.poke_direction=self.pose['dir']
-            self.last_portal=now;self.last_quick_travel=now;self.ignored_portal=None;self.ignore_current_portal()
-            return {'type':'quick_travel_done','floor':floor,'destination':destination_id}
+            raise ControlError('이번 행사에서는 빠른 이동을 이용할 수 없어요.')
         if action=='prepare_transfer':
             return self.offer_transfer(data.get('objectId'))
         if action=='cancel_transfer':

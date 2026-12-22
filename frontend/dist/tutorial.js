@@ -1,7 +1,14 @@
 // Goals, compass and dialogue adapted from 통합_맵_프로토타입 (qHUD / routeAction).
 (() => {
   'use strict';
-  const token = () => crypto.getRandomValues(new Uint32Array(4)).join('-');
+  function token() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    // LAN preview over HTTP may only expose getRandomValues.
+    const bytes=crypto.getRandomValues(new Uint8Array(16));
+    bytes[6]=(bytes[6]&15)|64;
+    bytes[8]=(bytes[8]&63)|128;
+    return Array.from(bytes,(v,i)=>([4,6,8,10].includes(i)?'-':'')+v.toString(16).padStart(2,'0')).join('');
+  }
   const goals = {
     NOT_STARTED: ['수현 매니저님에게 말 걸기', '수현 매니저님', 'manager'],
     MANAGER_TALK: ['꾸왕이에게 말 걸기', '꾸왕이', 'guide'],
@@ -32,7 +39,7 @@
     };
   }
   function create({viewport, canvas, presence, player, worldToScreen, toast, logoutForm, isDialogOpen,
-                   releaseMovement=()=>{}, game01}) {
+                   treeDialog, game01}) {
     let guide = 'campus-guide-kkuwang';
     const el = (tag, parent, text='', cls='') => {
       const node = document.createElement(tag);
@@ -41,12 +48,10 @@
       parent.append(node);
       return node;
     };
-    const get = id => document.getElementById(id);
     // campus-snb reparents the stock toolbar and wallet. Keep the mission on the map.
     const toolbar = el('div', viewport, '', 'ct-toolbar');
-    get('campusNavToggle').disabled = true;
-    get('campusNavToggle').hidden = true;
-    get('campusGuideOpen').hidden = true;
+    const guideOpen = document.getElementById('campusGuideOpen');
+    if (guideOpen) guideOpen.hidden = true;
     const objective = el('strong', toolbar, '', 'ct-goal');
     objective.setAttribute('role', 'status');
     const wallet = el('div', viewport, '', 'ct-wallet');
@@ -56,8 +61,24 @@
     const modal = el('dialog', document.body, '', 'ct-dialog');
     modal.setAttribute('aria-labelledby', 'ct-title');
     let state, connection, pending=false, extra=false, closeAction, activeGame, serverNearby;
-    let draft = {}, cutoff=Infinity, finalScore=null;
-    let arenaWaiting=false, noticeShown=false, sendingId=null;
+    let draft = {}, cutoff=Infinity, finalScore=null, deferredEnd=null;
+    let noticeShown=false, sendingId=null;
+    // PR #26 only signals that a registration may have finished. The socket
+    // re-reads the authenticated account before unlocking or showing rewards.
+    let treeRequest=null, treeStatus=false, completionWaiting=false;
+    window.addEventListener('wish-tree:completed', event => {
+      const id=event.detail?.request_uuid;
+      if (!presence.connected || connection!==presence.selfId || state?.step!=='NOTE_BOUGHT' ||
+          typeof id!=='string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id)) return;
+      treeRequest=id.toLowerCase();
+      if (!pending) refreshTree();
+    });
+    function refreshTree() {
+      treeStatus=true;
+      sendingId=treeRequest;
+      treeRequest=null;
+      request('status');
+    }
     const near = id => {
       if (state.step==='MARKET_INTRO' && id===state.target) return serverNearby===id;
       const [x,y,r] = state.sites[id];
@@ -66,11 +87,11 @@
     const locked = () => state?.step !== 'COMPLETED';
     function resetPanel() {
       modal.dataset.completion = '';
-      modal.dataset.arena = '';
       modal.dataset.recovery = '';
       modal.onclick = null;
       activeGame?.destroy();
       activeGame=null;
+      deferredEnd=null;
       modal.className='ct-dialog';
       modal.replaceChildren();
     }
@@ -108,62 +129,6 @@
         '장  ·  눈덩이 ' + state.snowballs + '개' + (state.rewardPending ? '  ·  보상 지급 대기' : '');
       wallet.title = '눈덩이 보관 ' + state.reserve + '개';
       objective.textContent = goals[state.step]?.[0] || '';
-    }
-    function arenaPrompt() {
-      arenaWaiting=false;
-      releaseMovement();
-      let arenaBusy=false;
-      const respond = async accept => {
-        if (arenaBusy) return;
-        arenaBusy=true;
-        const origin=connection;
-        for (let attempt=0; attempt<2; attempt++) {
-          try {
-            const result=await presence.command('tutorial_arena',{accept});
-            if (connection!==origin) return;
-            hide();
-            if (typeof result?.accepted==='boolean' && result.accepted!==accept) {
-              toast(result.accepted ? '이미 안내를 확인했어요. 직접 이동하면 입장해요.' :
-                '입장이 취소됐어요. 물러났다가 다시 다가와 주세요.');
-            }
-            return;
-          } catch (err) {
-            if (connection!==origin) return;
-            if (!attempt) continue;
-            arenaBusy=false;
-            feedback.textContent='처리 결과를 확인하지 못했어요. 입장하기 또는 닫기를 다시 눌러 주세요.';
-          }
-        }
-      };
-      panel('눈싸움장에 오신 걸 환영해요!', '', ()=>respond(false));
-      modal.dataset.arena='yes';
-      const rules=el('div',modal,'','ct-rules');
-      for (const [key,text] of [
-        ['F','바라보는 방향으로 던져요.'],
-        [window.CampusKeyboard.label('jump'),'점프 도중 일반 눈덩이를 피해요.'],
-        [window.CampusKeyboard.label('guard'),'정면에서 오는 눈덩이를 막아요.'],
-        ['결빙','피해가 10이 되면 5초간 얼어요.'],
-      ]) {
-        el('kbd',rules,key);
-        el('span',rules,text);
-      }
-      const rooms=el('div',modal,'','ct-rooms');
-      for (const [icon,title,detail] of [
-        ['🔥','몸 녹이는 방','잠시 쉬며 누적 피해를 줄여요.'],
-        ['⛄','눈 뭉치는 방','일반 눈덩이 5개로 큰 눈덩이를 만들어요.'],
-      ]) {
-        const room=el('div',rooms);
-        el('span',room,icon).setAttribute('aria-hidden','true');
-        el('strong',room,title);
-        el('p',room,detail);
-      }
-      const feedback=el('p',modal,'입장하기를 누른 뒤 이동키를 다시 눌러 경계선을 넘어가세요.');
-      feedback.setAttribute('role','status');
-      button('입장하기',()=>respond(true));
-    }
-    function arenaEvent() {
-      arenaWaiting=true;
-      releaseMovement();
     }
     function throwSnow() {
       if (!state || pending || !presence.connected || isDialogOpen()) return;
@@ -218,6 +183,12 @@
       pending = false;
       modal.removeAttribute('aria-busy');
       sync(result);
+      // A cascade can finish while the server is confirming a reshuffle.
+      if (deferredEnd && state.round?.id===deferredEnd.fields.roundId) {
+        const {action,fields}=deferredEnd;
+        deferredEnd=null;
+        return request(action,fields);
+      }
       showResult(op);
     }
     function showResult(op) {
@@ -231,15 +202,21 @@
         if (modal.dataset.recovery==='yes') hide();
         // Only a send from this session can trigger a recovered completion dialog.
         const receipt=state.registrationRequestId || state.registrationId;
+        const fromTree=treeStatus;
+        treeStatus=false;
         const recovered=sendingId && (!receipt || receipt===sendingId);
         sendingId=null;
         if (state.step === 'COMPLETED') {
           draft = {};
+          treeRequest=null;
           if (recovered) {
             extra=true;
-            completion();
+            if (window.CampusWishTree?.blocking) completionWaiting=true;
+            else completion();
           }
           if (state.rewardPending) settleReward();
+        } else if (fromTree) {
+          toast('등록 결과를 확인 중이에요. 소원트리에서 다시 확인해 주세요.');
         } else if (recovered) {
           toast('소원이 등록되지 않았어요. 작성한 내용을 확인하고 다시 보내 주세요.');
           if (state.panel==='write') write();
@@ -259,7 +236,17 @@
         button('확인', hide);
       } else if (op === 'cabinet') {
         panel('01 뒤섞인 트리 장식', '같은 장식 세 개를 한 줄로 모으세요. 첫 교환 후 30초를 완주하면 100조각을 받아요.');
-        button('게임 시작', () => request('start',game01.prepare()));
+        const start = button('게임 시작', async () => {
+          const origin=connection;
+          start.disabled=true;
+          try {
+            const fields=await game01.prepare();
+            if (origin===connection && modal.open && modal.contains(start)) request('start',fields);
+          } catch {
+            if (origin===connection) toast('게임을 불러오지 못했어요. 다시 시도해 주세요.');
+            start.disabled=false;
+          }
+        });
       } else if (op === 'start') {
         finalScore=null;
         play();
@@ -280,6 +267,11 @@
         hide();
         toast('쪽지 1장 구매 완료');
       } else if (op === 'tree') {
+        if (window.CampusWishTree?.open) {
+          window.dispatchEvent(new Event('campus:guide-open'));
+          window.CampusWishTree.open(treeDialog);
+          return;
+        }
         panel('소원트리', '산타에게 빌고 싶은 소원은?');
         const topics = el('div', modal, '', 'ct-tabs');
         for (const topic of ['소원','새해','감사1','감사2','응원']) {
@@ -302,7 +294,7 @@
         if (origin !== connection) return;
         sync(snapshot);
         if (modal.open && modal.dataset.completion === 'yes') completion();
-        else toast('완료 보상 지급 · 100조각과 눈덩이 50개');
+        else if (!completionWaiting) toast('완료 보상 지급 · 100조각과 눈덩이 50개');
       } catch {
         if (origin === connection) toast('보상 지급 대기 · 다음 접속 시 다시 확인합니다.');
       }
@@ -322,16 +314,25 @@
     function play() {
       const round=state.round;
       const roundId=round.id;
+      const end=(action,fields)=>{
+        if (pending) deferredEnd={action,fields};
+        else request(action,fields);
+      };
       panel('01 뒤섞인 트리 장식', '', () => activeGame?.requestExit());
       modal.className='ct-dialog ct01-dialog';
       activeGame=game01.mount(modal, {
         round, remainingMs:round.until==null?null:(round.until-state.now)*1000,
         firstSwap:cells=>request('swap',{roundId,cells}),
         reshuffle:()=>request('reshuffle',{roundId}),
-        quit:()=>request('quit',{roundId}),
+        quit:()=>end('quit',{roundId}),
+        failed:()=>{
+          panel('게임 연결 실패','같은 판으로 다시 연결해 주세요.',null);
+          button('재시도',()=>request('status'));
+          button('중도포기',()=>request('quit',{roundId}),'ct-secondary');
+        },
         finish:score=>{
           finalScore=score;
-          request('finish',{roundId});
+          end('finish',{roundId,score});
         },
       });
     }
@@ -419,7 +420,8 @@
         connection = presence.selfId;
         state = null;
         extra = pending = false;
-        arenaWaiting = noticeShown = false;
+        treeStatus = noticeShown = completionWaiting = false;
+        treeRequest=null;
         sendingId=null;
         draft = {};
         if (modal.open) hide();
@@ -429,8 +431,10 @@
         request('status');
       }
       serverNearby=nearby?.id;
-      if (arenaWaiting && !locked() && !blocked && !pending && presence.connected) {
-        arenaPrompt();
+      if (treeRequest && !pending && presence.connected) refreshTree();
+      if (completionWaiting && !blocked && !pending && presence.connected && !window.CampusWishTree?.blocking) {
+        completionWaiting=false;
+        completion();
         blocked=true;
       }
       if (state?.rewardNotice && !noticeShown && !blocked && !pending && presence.connected) {
@@ -473,8 +477,7 @@
       tip.textContent = text;
       return door ? {...nearby,tutorialHint:!!text} : null;
     }
-    return {update, interact, arenaEvent, throwSnow,
-      get arenaOpen(){return modal.open && modal.dataset.arena==='yes';},
+    return {update, interact, throwSnow,
       get blocking(){return modal.open || (pending && locked());}};
   }
   window.CampusTutorial = {create};

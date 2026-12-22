@@ -1,44 +1,43 @@
-"""Same-database wallet and immutable ledger; caller owns the answer transaction."""
+"""Quote per answer, then post one common wallet transaction per completed set."""
 from django.db import connection
-from django.utils import timezone
 
-from eventing.events import get_profile
-from .models import PointWallet, PointLedger
+from points.service import grant_points
 from .point_policy import points_for
 
-
-def ensure_wallet(user):
-    profile = get_profile(user)
-    return PointWallet.objects.get_or_create(profile=profile, defaults={'balance': 0})[0]
+REASON_CODE = 'LEARNING_ANSWER'  # Historical imports only.
+SET_REASON = 'LEARNING_REWARD'
 
 
-def wallet_balance(user):
-    # Read-only: history/result reads do not award or initialize anything.
-    return PointWallet.objects.filter(profile__user=user).values_list('balance', flat=True).first() or 0
+def answer_description(answer):
+    item = answer.session_question
+    session = item.session
+    return (f'{session.get_subject_display()} {session.get_difficulty_display()} · '
+            f'{session.get_question_type_display()} {item.question_order}번 정답')
 
 
-def grant_answer_points(answer):
+def quote_answer_points(answer):
+    amount = points_for(answer.session_question.session.difficulty) if answer.is_correct else 0
+    return {
+        'eligible': answer.is_correct, 'quoted_points': amount, 'granted_points': 0,
+        'attempt_uuid': str(answer.attempt_uuid), 'ledger_uuid': None,
+        'status': 'pending_set' if amount else ('no_reward' if answer.is_correct else 'not_eligible'),
+    }
+
+
+def pending_amount(answers):
+    # Only new, server-quoted answers qualify. Never re-pay historical grants.
+    quotes = (a.response_snapshot.get('points', {}) for a in answers if a.is_correct)
+    return sum(q['quoted_points'] for q in quotes if q.get('status') == 'pending_set')
+
+
+def settle_learning_set(session, items):
+    """Caller holds owner and session locks and has checked finalization."""
     if not connection.in_atomic_block:
-        raise RuntimeError('Answer, wallet and ledger must share one transaction')
-    wallet = ensure_wallet(answer.user)
-    wallet = PointWallet.objects.select_for_update().get(pk=wallet.pk)
-    delta = points_for(answer.session_question.session.difficulty) if answer.is_correct else 0
-    points = {'eligible': answer.is_correct, 'quoted_points': delta, 'granted_points': 0,
-              'attempt_uuid': str(answer.attempt_uuid), 'ledger_uuid': None,
-              'balance_after': wallet.balance, 'status': 'not_eligible' if not answer.is_correct else 'no_reward'}
-    if delta == 0:
-        return points, None
-    # One ledger per attempt is a DB invariant, independently of HTTP request IDs.
-    ledger = PointLedger.objects.filter(answer=answer).first()
-    if ledger is None:
-        balance_after = wallet.balance + delta
-        if balance_after >= 2**63:
-            raise OverflowError('Point balance exceeds signed 64-bit range')
-        wallet.balance = balance_after
-        wallet.updated_at = timezone.now()
-        wallet.save(update_fields=['balance', 'updated_at'])
-        ledger = PointLedger.objects.create(profile=wallet.profile, answer=answer,
-                                            delta=delta, balance_after=balance_after)
-    points.update(status='granted', granted_points=ledger.delta, quoted_points=ledger.delta,
-                  ledger_uuid=str(ledger.ledger_uuid), balance_after=ledger.balance_after)
-    return points, ledger
+        raise RuntimeError('Set completion and reward must share one transaction')
+    if session.completed_at or session.total_questions != 10 or len(items) != 10:
+        return
+    amount = pending_amount(a for item in items for a in item.answers.all())
+    if amount:
+        grant_points(session.user, amount, reason_code=SET_REASON,
+                     request_uuid=session.settlement_uuid,
+                     description=f'{session.get_subject_display()} {session.get_difficulty_display()} · 10문제 세트 학습 보상')

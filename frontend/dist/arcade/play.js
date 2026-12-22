@@ -7,6 +7,7 @@ const tips=['','이웃한 두 칸을 클릭하거나 드래그해 가로·세로
 '방향키를 한 번씩 눌러 선물을 집까지 밀어 주세요. 한 건당 100점, 같은 집에 여러 번 배달할 수 있어요. 나무와 모서리에 주의하세요.',
 '빨간 손잡이를 잡고 축 주위를 돌리세요. 어느 방향이든 한 바퀴에 10%p씩 녹아요. 0.2초 넘게 멈추면 초당 10%p씩 다시 얼어요.']
 
+let tutorialSession=null;
 let n=Number(location.hash.slice(1)),phase='map',g=null,action='';
 const play=()=>phase==='play', active=()=>play()||phase==='settle';
 function btn(label,fn,cls=''){return '<button class="'+cls+'" onclick="'+fn.replaceAll('"','&quot;')+'">'+label+'</button>'}
@@ -41,13 +42,19 @@ const paperIcons=(()=>{
  ].map((s,i)=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${i>=12&&i<=14?130:100} 100" preserveAspectRatio="none">${s}</svg>`))
 })()
 function art(id){return `<i class="art" data-icon="${id}" aria-hidden="true" style="background-image:url(&quot;${paperIcons[id]}&quot;)"></i>`}
+function rankings(data){
+ const row=(r,label)=>`<div class="row ${label?'mine':''}"><b>${r?r.rank+'위':'—'}</b><span>${label||r.name}</span><b>${val(r?.value)}</b></div>`
+ return `<aside class="ranks"><div class="tag">TOP 3 · 시연용</div>
+ ${data.top.map(r=>row(r)).join('')}${row(data.best,'내 최고')}
+ ${phase==='result'?row(data.current,'이번 판'):''}</aside>`
+}
 function intro(i){
  return `<section class="summary"><div class="gameInfo">
   <div class="hero">${art([0,0,4,6,10][i])}</div>
   <h2>${names[i]}</h2><div class="limits">${limitSeconds()}초　·　${['','클릭 또는 드래그','마우스 드래그','방향키 또는 화면 버튼','마우스 회전'][i]}</div>
-  <p>${tips[i]}</p></div></section>
+  <p>${tips[i]}</p></div>${rankings(WinterProgress.game(i))}</section>
 
-  <div class="actions">${primary('게임 시작','start()')}</div>`
+  <div class="actions">${i===1&&!WinterProgress.tutorialDone?btn('첫 교환 튜토리얼','start(true)'):''}${primary('게임 시작','start()')}</div>`
 }
 function gameLayer(){
  return `<div class="hud"><span>${n===4?'<i class="thermo"></i>':art(11)}<b id="score" aria-label="${n===4?'해동률':'점수'}"></b></span><span>${art(15)}<b id="clock" aria-label="남은 시간">${limitSeconds().toFixed(1)}초</b></span></div>
@@ -98,8 +105,9 @@ function openGame(i){
 }
 
 function closeGame(){
+  const market=phase==='result'&&g?.tutorial;
   ask.close();modal.close();phase='map';g=null;
-  parent.postMessage('campus:arcade-close',location.origin);
+  parent.postMessage(market?'campus:market-guide':'campus:arcade-close',location.origin);
 }
 function leave(){
  if(phase==='settle')return
@@ -108,7 +116,7 @@ function leave(){
 }
 modal.oncancel=e=>{e.preventDefault();leave()}
 function confirmRound(kind){
- if(!play()||!live())return
+ if(!play()||!live()||g.awaitingFirst)return
  action=kind
  ask.innerHTML='<h2>'+(kind==='exit'?'게임을 닫을까요?':'다시 시작할까요?')+'</h2><p>이번 판의 진행 상황은 사라져요.<br>남은 시간은 계속 흘러요.</p><div class="actions">'+btn('취소','ask.close()')+primary('확인','accept()')+'</div>'
 
@@ -119,17 +127,24 @@ function accept(){
  ask.close()
  let again=action==='restart'
  phase='ended'
+ if(tutorialSession)return tutorialSession.quit()
  if(again)start();else closeGame()
 }
 
-function start(){
+function start(tutorial=false){
  if(!['intro','result','ended'].includes(phase))return;
  ask.close();phase='ready'
- g={score:0,begin:now()+2000,end:0,paused:0,lock:false,heat:0,turns:0,moves:0}
+ g={tutorial:tutorial&&n===1&&(!!tutorialSession||!WinterProgress.tutorialDone),score:0,begin:now()+2000,end:0,paused:0,lock:false,heat:0,turns:0,moves:0}
  show(gameLayer())
  document.querySelector('.restart').disabled=true
  ;[null,setupMatch,setupSort,setupDelivery,setupHeat][n]()
  updateScore();g.begin=now()+2000
+ if(g.tutorial){
+   phase='play';modal.dataset.stage='play';cover('');g.first=availablePair(g.board);g.end=Infinity
+   document.querySelector('.restart').hidden=true
+   note('반짝이는 두 칸을 서로 바꿔 보세요. 첫 수집부터 30초예요!')
+   paintTiles()
+ }
 }
 function updateScore(){
  $('score').textContent=n===4?Math.floor(g.heat)+'%':String(g.score).padStart(6,'0')
@@ -144,15 +159,19 @@ function finish(heatTime){
  if(!active())return;
  ask.close();
  phase='result';
+ if(tutorialSession)return tutorialSession.finish(g.score)
  const success=heatTime!=null;
  const status=n!==4?'게임 종료':success?'해동 성공':'시간 만료';
  const score=n!==4?val(g.score):success?val(Math.floor(heatTime/10)):Math.floor(g.heat)+'%';
  const heater=n===4?$('game'):null;
- show(`<section class="summary single"><div class="gameInfo">
+ const result=WinterProgress.finish(n,n===4?(success?Math.floor(heatTime/10):null):g.score,n===4?success:g.score>0||g.correct,g.tutorial)
+ const reward=g.tutorial?'튜토리얼 보상':`기본 ${result.base} + 보너스 ${result.bonus}`
+ show(`<section class="summary"><div class="gameInfo">
    <div class="hero">${art(n===4&&!success?10:11)}</div>
    <h2>${status}</h2><div class="big">${score}</div>
- </div></section>
- <div class="actions">${primary('재도전','start()')}${btn('닫기','closeGame()')}</div>`);
+ <div class="prize" role="status">${result.record?'개인 신기록! · ':''}${reward}<br><strong>✦ +${result.base+result.bonus}조각</strong><br>시연 잔액 ${result.balance}조각</div>
+ </div>${rankings(result)}</section>
+ <div class="actions">${g.tutorial?'':primary('재도전','start()')}${btn(g.tutorial?'기프트 마켓으로 돌아가기':'닫기','closeGame()')}</div>`);
  if(heater)thaw(heater,success);
 }
 function live(t=now()){
@@ -188,4 +207,35 @@ document.addEventListener('keydown',e=>{
 
  }
 })
-openGame(n)
+if(location.hash==='#tutorial-01'){
+ // The campus owns the round, the clock and settlement. Never credit WinterProgress here.
+ window.CampusMatch01={
+  prepare(){
+   const board=freshBoard()
+   return {board:board.map(v=>ornaments.indexOf(v)).join(''),first:availablePair(board)}
+  },
+  mount(round,hooks){
+   if(tutorialSession||typeof round.board!=='string'||!/^[0-5]{49}$/.test(round.board))throw Error('Invalid tutorial board')
+   const board=Array.from(round.board,v=>ornaments[+v])
+   const pair=round.first
+   if(matches(board).size||!Array.isArray(pair)||pair.length!==2||
+      !pair.every(i=>Number.isInteger(i)&&i>=0&&i<49)||!adjacent(...pair,side))throw Error('Invalid first swap')
+   const swapped=board.slice()
+   swapCells(swapped,...pair)
+   if(!matches(swapped).size)throw Error('First swap must score')
+   tutorialSession=hooks
+   n=1;phase='intro';start(true)
+   g.board=board;g.first=pair;paintTiles()
+   return {
+    acceptFirst(ms){
+     if(!g.first)return
+     const cells=g.first
+     g.awaitingFirst=false;g.first=null;g.begin=now();g.end=g.begin+Math.max(0,ms)
+     exchange(...cells)
+    },
+    syncTime(ms){g.end=now()+Math.max(0,ms)},
+    requestExit(){if(!ask.open&&!g.awaitingFirst)leave()}
+   }
+  }
+ }
+}else openGame(n)

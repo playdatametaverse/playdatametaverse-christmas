@@ -12,7 +12,27 @@
       </div>
       <p id="loading-message" class="loading-message" role="status" aria-live="polite" hidden></p>
 
-      <section id="home-screen" hidden><h2 id="home-title" tabindex="-1">Python Learning Room</h2></section>
+      <section id="rank-screen" hidden>
+        <div id="study-tabs" aria-label="난이도 선택">
+          <button type="button" data-level="beginner">초급</button>
+          <button type="button" data-level="intermediate">중급</button>
+          <button type="button" data-level="advanced">고급</button>
+        </div>
+        <div id="study-table"></div>
+      </section>
+      <section id="home-screen" hidden aria-labelledby="home-title">
+        <h2 id="home-title" tabindex="-1">어떤 문제를 풀어볼까요?</h2>
+        <div class="study-options">
+          <button type="button" data-study-type="multiple_choice">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="11" y="9" width="42" height="50" rx="7" fill="#fffaf0"/><rect x="22" y="5" width="20" height="9" rx="4" fill="#ffd483"/><path d="m18 25 3 3 6-7m-9 16 3 3 6-7m6-8h11m-11 12h11M19 49h25"/></svg>
+            <strong>객관식</strong><small>보기에서 정답 고르기</small>
+          </button>
+          <button type="button" data-study-type="fill_blank">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="13" width="40" height="45" rx="6" fill="#fffaf0"/><path d="M17 25h11M17 34h6M17 49h22"/><path d="m28 42 3-11L53 7l8 8-22 24Z" fill="#ffd483"/><path d="m31 31 8 8m9-26 8 8"/></svg>
+            <strong>주관식</strong><small>빈칸에 정답 입력하기</small>
+          </button>
+        </div>
+      </section>
 
       <section id="difficulty-screen" class="screen panel" aria-labelledby="difficulty-title" hidden>
         <p class="eyebrow">YOUR NEXT STEP</p><h2 id="difficulty-title" tabindex="-1"></h2><p class="panel-description">나에게 맞는 난이도를 선택하세요.</p>
@@ -47,11 +67,12 @@
         <dl class="result-stats"><div><dt>첫 시도 정답</dt><dd id="result-first"></dd></div><div><dt>재시도 후 정답</dt><dd id="result-retry"></dd></div><div><dt>최종 오답</dt><dd id="result-incorrect"></dd></div></dl>
         <p class="result-note"><span id="result-total"></span> · 최종 정답률 <strong id="result-rate"></strong><br>세 번의 도전, 오늘의 배움을 기록했어요.</p>
         <p id="result-points" class="result-points" role="status"></p>
+        <div id="result-rank"></div>
         <button class="button outline full" id="review-button" type="button" hidden>틀린 문제 다시보기</button><section id="wrong-review" aria-labelledby="review-title" hidden><h3 id="review-title" tabindex="-1">틀린 문제 다시보기</h3><div id="review-list"></div></section><div class="result-actions"><button class="button primary" id="restart-button" type="button">다시 학습하기</button><button class="button outline" id="result-home-button" type="button">교실로 돌아가기</button></div>
       </section>
     </main>
 
   </div>
 
-  <dialog id="leave-dialog" aria-labelledby="leave-title"><h2 id="leave-title">교실 화면으로 돌아갈까요?</h2><p>현재 학습을 나가도 제출한 기록은 보존됩니다.<br>같은 과목과 유형으로 다시 열면 진행 중 세션을 이어서 학습할 수 있어요.</p><div class="dialog-actions"><button class="button outline" id="leave-cancel" type="button">계속 학습하기</button><button class="button primary" id="leave-confirm" type="button">교실로 돌아가기</button></div></dialog>
+  <dialog id="leave-dialog" aria-labelledby="leave-title"><h2 id="leave-title">교실 화면으로 돌아갈까요?</h2><p>10문제를 모두 마치고 학습 완료를 눌러야 포인트가 지급돼요.<br>같은 과목·유형·난이도로 다시 열면 진행 중 세션을 이어서 학습할 수 있어요.</p><div class="dialog-actions"><button class="button outline" id="leave-cancel" type="button">계속 학습하기</button><button class="button primary" id="leave-confirm" type="button">교실로 돌아가기</button></div></dialog>
 </dialog>

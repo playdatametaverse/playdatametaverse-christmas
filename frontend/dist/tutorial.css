@@ -1,4 +1,4 @@
-.ct-toolbar[hidden], .ct-marker[hidden], .ct-hint[hidden], .map-shell #campusNavToggle[hidden], .map-shell #campusGuideOpen[hidden] {display:none!important}
+.ct-toolbar[hidden], .ct-marker[hidden], .ct-hint[hidden], .map-shell #campusGuideOpen[hidden] {display:none!important}
 .ct-toolbar, .ct-wallet {position:absolute; z-index:5; top:18px}
 .ct-toolbar {left:18px; background:#fffaf0; border-radius:14px; border-top:3px solid #b83242; box-shadow:0 5px 16px #14241a35; pointer-events:none}
 .ct-goal {display:block}
@@ -33,15 +33,6 @@ dialog.ct-dialog {position:fixed; inset:0; margin:auto; width:min(405px,92vw); m
 .ct-dialog label {display:block; font-size:13px; font-weight:700}
 .ct-dialog :is(input,textarea) {display:block; box-sizing:border-box; width:100%; margin:5px 0 12px; font-size:15px; font-weight:400}
 .ct-dialog textarea {resize:none; line-height:1.55; overflow-wrap:anywhere; word-break:normal}
-dialog.ct-dialog[data-arena=yes] {width:min(452px,92vw); box-sizing:border-box; border-top-color:#277397; background:linear-gradient(#eef9ff,#fffdf5); overflow-y:auto}
-.ct-rules {display:grid; grid-template-columns:auto 1fr; gap:8px 12px; align-items:center; font-size:14px; margin:16px 0}
-.ct-rules kbd {padding:4px 8px; color:#135470; background:white; border:1px solid #b6d8e7; border-bottom-width:3px; font:inherit; font-weight:800; border-radius:7px; text-align:center}
-.ct-rooms {display:grid; grid-template-columns:1fr 1fr; gap:10px; text-align:center}
-.ct-rooms div {padding:11px 8px; background:#fff0da; border-radius:14px; color:#813c1d; font-size:14px}
-.ct-rooms div+div {color:#165777; background:#dbf2ff}
-.ct-rooms span {display:block; font-size:30px; margin-bottom:4px}
-.ct-rooms p, .ct-dialog[data-arena=yes]>p {font-size:13px; margin:6px 0 0; line-height:1.5}
-.ct-dialog[data-arena=yes]>p {margin:14px 0 4px}
 @media (max-width:840px) {
   .ct-toolbar {top:55px; left:12px; max-width:calc(100% - 24px)}
   .ct-wallet {top:10px; right:12px}
@@ -72,3 +63,11 @@ dialog.ct-dialog[data-arena=yes] {width:min(452px,92vw); box-sizing:border-box; 
   }
   .map-shell[data-snb-open=true]>.viewport[data-tutorial-active=true] .ct-marker {top:126px}
 }
+
+/* Keep the game's original responsive layout inside the tutorial modal. */
+dialog.ct-dialog.ct01-dialog:has(iframe) {
+  width:100vw; height:100dvh; max-width:none; max-height:none; margin:0;
+  padding:0; border:0; border-radius:0; background:transparent; overflow:hidden;
+}
+.ct01-dialog:has(iframe) > :not(iframe) {display:none}
+.ct01-dialog iframe {display:block; width:100%; height:100%; border:0}

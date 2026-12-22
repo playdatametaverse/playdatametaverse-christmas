@@ -16,6 +16,9 @@ def main():
     dist = settings.BASE_DIR.parent / "frontend" / "dist"
     files = ["winter-fixtures.js", "arcade.js", "tutorial.js", "tutorial.css",
              config["gameScript"], config["gameCss"]]
+    if config["gameScript"] == "tutorial-arcade.js":
+        files.extend("arcade/" + name for name in ("index.html", "games.js", "effects.js", "play.js", "style.css"))
+        files.append("winter-progress.js")
     for name in files:
         if name and not (dist / name).is_file():
             raise ImproperlyConfigured(f"튜토리얼 파일 누락 · {name}")

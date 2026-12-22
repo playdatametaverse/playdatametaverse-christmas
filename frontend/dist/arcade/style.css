@@ -204,3 +204,14 @@ button:disabled{cursor:default}
 
 .wrapped svg path{stroke:none;fill:#763338}
 .package{bottom:15%}
+
+.summary .ranks{flex:none;max-width:36cqw}
+.summary .gameInfo{min-width:0}
+.summary .prize{font-size:1.65cqw;color:#e8ffff;line-height:1.5;animation:award .55s ease-out}
+.summary .prize strong{font-size:2.6cqw;color:#ffdf7b;text-shadow:0 0 1cqw #ffba5177}
+@keyframes award{from{transform:translateY(1cqw) scale(.88);opacity:0}}
+@media(prefers-reduced-motion:no-preference){
+.tile.guide::after{content:'☝';pointer-events:none;position:absolute;font-size:3.7cqw;top:50%;left:50%;color:white;filter:drop-shadow(0 0 3px #463316);animation:point 1.4s infinite}
+.tile.guide~.tile.guide::after{animation-delay:-.7s}
+@keyframes point{0%,45%{opacity:1;transform:translateY(0)}50%,100%{opacity:0;transform:translateY(.8cqw)}}
+}

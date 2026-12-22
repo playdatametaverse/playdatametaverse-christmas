@@ -1354,7 +1354,10 @@
         {
           "id": "Python-board",
           "type": "winter-board",
+          "name": "Python 학습 순위",
+          "action": "study_rank",
           "confirmTransfer": false,
+          "interactionRadius": 38,
           "footprint": {
             "x": 1416.75,
             "y": 668,
@@ -1376,7 +1379,10 @@
         {
           "id": "Python-desk-0",
           "type": "winter-desk",
+          "name": "Python 학습 책상",
+          "action": "study_desk",
           "confirmTransfer": false,
+          "interactionRadius": 32,
           "footprint": {
             "x": 1468.75,
             "y": 794,
@@ -1387,7 +1393,10 @@
         {
           "id": "Python-desk-1",
           "type": "winter-desk",
+          "name": "Python 학습 책상",
+          "action": "study_desk",
           "confirmTransfer": false,
+          "interactionRadius": 32,
           "footprint": {
             "x": 1572.75,
             "y": 696,
@@ -1398,7 +1407,10 @@
         {
           "id": "Python-desk-2",
           "type": "winter-desk",
+          "name": "Python 학습 책상",
+          "action": "study_desk",
           "confirmTransfer": false,
+          "interactionRadius": 32,
           "footprint": {
             "x": 1579.75,
             "y": 843,
@@ -1427,7 +1439,10 @@
         {
           "id": "SQL-board",
           "type": "winter-board",
+          "name": "SQL 학습 순위",
+          "action": "study_rank",
           "confirmTransfer": false,
+          "interactionRadius": 38,
           "footprint": {
             "x": 805.75,
             "y": 668,
@@ -1449,7 +1464,10 @@
         {
           "id": "SQL-desk-0",
           "type": "winter-desk",
+          "name": "SQL 학습 책상",
+          "action": "study_desk",
           "confirmTransfer": false,
+          "interactionRadius": 32,
           "footprint": {
             "x": 857.75,
             "y": 794,
@@ -1460,7 +1478,10 @@
         {
           "id": "SQL-desk-1",
           "type": "winter-desk",
+          "name": "SQL 학습 책상",
+          "action": "study_desk",
           "confirmTransfer": false,
+          "interactionRadius": 32,
           "footprint": {
             "x": 961.75,
             "y": 696,
@@ -1471,7 +1492,10 @@
         {
           "id": "SQL-desk-2",
           "type": "winter-desk",
+          "name": "SQL 학습 책상",
+          "action": "study_desk",
           "confirmTransfer": false,
+          "interactionRadius": 32,
           "footprint": {
             "x": 968.75,
             "y": 843,
@@ -1500,7 +1524,10 @@
         {
           "id": "CS-board",
           "type": "winter-board",
+          "name": "CS 학습 순위",
+          "action": "study_rank",
           "confirmTransfer": false,
+          "interactionRadius": 38,
           "footprint": {
             "x": 1111.25,
             "y": 668,
@@ -1522,7 +1549,10 @@
         {
           "id": "CS-desk-0",
           "type": "winter-desk",
+          "name": "CS 학습 책상",
+          "action": "study_desk",
           "confirmTransfer": false,
+          "interactionRadius": 32,
           "footprint": {
             "x": 1163.25,
             "y": 794,
@@ -1533,7 +1563,10 @@
         {
           "id": "CS-desk-1",
           "type": "winter-desk",
+          "name": "CS 학습 책상",
+          "action": "study_desk",
           "confirmTransfer": false,
+          "interactionRadius": 32,
           "footprint": {
             "x": 1267.25,
             "y": 696,
@@ -1544,7 +1577,10 @@
         {
           "id": "CS-desk-2",
           "type": "winter-desk",
+          "name": "CS 학습 책상",
+          "action": "study_desk",
           "confirmTransfer": false,
+          "interactionRadius": 32,
           "footprint": {
             "x": 1274.25,
             "y": 843,

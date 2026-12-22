@@ -1,5 +1,8 @@
 """GUIDE-01~04 팀 연동 규격
 
+GUIDE-01 검수 01의 비로그인 관람 경로는 임시 보류한다.
+기존 로그인 및 프로필 확인을 거친 계정으로만 튜토리얼을 시작하거나 이어간다.
+
 CHRISTMAS_TUTORIAL_PROVIDER에 backend 기준 Python 모듈 경로를 설정한다.
 run-tutorial-integration.cmd --check-tutorial 로 서비스와 게임 파일 연결을 점검한다.
 
@@ -8,9 +11,8 @@ run-tutorial-integration.cmd --check-tutorial 로 서비스와 게임 파일 연
     progress/game/market/tree/wallet(user_id, connection, pose, data)
         ROUTES에서 data["op"]에 해당하는 함수 하나를 호출한다.
         서버의 계정, 접속 ID, 위치를 사용한다. 접속 종료 시 quit의 pose는 None이다.
-        data["id"]는 재시도에도 동일하다. 행사·계정·요청 ID별로 한 번만 확정한다.
+        data["id"]는 공통 포인트 모듈의 UUIDv4 문자열이며 재시도에도 동일하다. 행사·계정·요청 ID별로 한 번만 확정한다.
         단계와 거리 검사는 tutorial.advance를 재사용할 수 있다.
-    record_entry(user_id, connection)         실제 경계선 통과를 기록한다. 반환값은 사용하지 않는다.
 
 enter 및 명령 응답은 snapshot의 전체 상태를 반환한다. step은 tutorial.STEPS,
 sites는 {오브젝트ID: [x, y, 접근반경]}, target은 현재 목표 ID(완료 후 None)다.
@@ -20,9 +22,13 @@ round는 진행 중에만 {id, until, ...게임 공개 데이터}를 내려준�
 미확정·실패는 ControlError로 알리고 재조회 시 동일 거래의 상태를 반환한다.
 본문·닉네임은 트리 저장에만 사용하며 응답이나 통계에 포함하지 않는다.
 
+기본 GAME_SCRIPT는 실제 게임과 연결하는 tutorial-arcade.js다.
 GAME_SCRIPT 및 선택적 GAME_CSS는 frontend/dist 바로 아래의 파일명이다.
 게임 스크립트는 window.CampusTutorialGame01의 prepare(), mount(host, hooks)를 제공한다.
-prepare()는 시작 요청의 추가 필드를 반환한다. mount는 tutorial.js의 play()가 전달하는
+기본 게임의 prepare()는 board(0~5 문자열 49칸)와 first(교환할 두 인덱스)를 반환한다.
+서비스는 보드와 첫 교환을 검증하고 round에 board, first, id, until을 포함한다.
+finish의 score는 클라이언트 표시값이며 지급과 공식 순위의 근거로 사용하지 않는다.
+mount는 tutorial.js의 play()가 전달하는
 round, remainingMs, firstSwap, reshuffle, quit, finish를 사용하고
 tick, acceptFirst, requestExit, syncTime, destroy를 가진 인스턴스를 반환한다.
 점수와 재화 확정은 서버에서 처리한다.
@@ -33,6 +39,8 @@ import re
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
+
+from points.service import PointError, parse_uuid4
 
 from .motion import ControlError
 from .tutorial import STEPS, GUIDE, require
@@ -58,7 +66,7 @@ def provider():
         module = import_module(name)
     except ImportError as exc:
         raise ImproperlyConfigured(f"튜토리얼 연동 모듈을 불러올 수 없습니다. {exc}") from exc
-    missing = [key for key in ("enter", *ROUTES, "record_entry")
+    missing = [key for key in ("enter", *ROUTES)
                if not callable(getattr(module, key, None))]
     if missing:
         raise ImproperlyConfigured("튜토리얼 연동 함수 누락 · " + ", ".join(missing))
@@ -67,7 +75,7 @@ def provider():
 
 def assets():
     module = provider()
-    script = getattr(module, "GAME_SCRIPT", "")
+    script = getattr(module, "GAME_SCRIPT", "tutorial-arcade.js")
     style = getattr(module, "GAME_CSS", "")
     if (not isinstance(script, str) or not re.fullmatch(r"[\w-]+\.js", script) or
             script in {"tutorial-game01.js", "tutorial.js"}):
@@ -82,13 +90,13 @@ def snapshot(result):
     error = "튜토리얼 진행 상태를 다시 확인해 주세요."
     require(isinstance(result, dict) and result.get("step") in STEPS, error)
     required = ("step", "target", "sites", "now", "closesAt", "panel", "round",
-                "shards", "notes", "snowballs", "reserve", "rewardPending", "arenaEntered")
+                "shards", "notes", "snowballs", "reserve", "rewardPending")
     require(all(key in result for key in required), error)
     for key in ("shards", "notes", "snowballs", "reserve"):
         require(type(result[key]) is int and result[key] >= 0, error)
     for key in ("now", "closesAt"):
         require(type(result[key]) in (int, float) and math.isfinite(result[key]), error)
-    require(all(type(result[key]) is bool for key in ("rewardPending", "arenaEntered")), error)
+    require(type(result["rewardPending"]) is bool, error)
     sites, target = result["sites"], result["target"]
     require(isinstance(sites, dict), error)
     completed = result["step"] == "COMPLETED"
@@ -104,20 +112,30 @@ def snapshot(result):
     game = result["round"]
     if game is not None:
         require(result["step"] == "MARKET_INTRO" and isinstance(game, dict) and game.get("id") and "until" in game and
-                (game["until"] is None or type(game["until"]) in (int, float)), error)
+                (game["until"] is None or (type(game["until"]) in (int, float) and math.isfinite(game["until"]))), error)
     optional = ("registrationId", "registrationRequestId", "purchaseId", "completedRoundId",
                 "guideId", "rewardNotice")
     return {key: result[key] for key in (*required, *optional) if key in result}
 
 
+def _account_provider(user_id):
+    # The map and movement socket check authentication before reaching this adapter.
+    require(user_id, "로그인 후 튜토리얼을 진행해 주세요.")
+    return provider()
+
+
 def dispatch(user_id, connection, pose=None, data=None):
-    services = provider()
+    services = _account_provider(user_id)
     if data is None:
         return snapshot(services.enter(user_id, connection))
     op, token = data.get("op"), data.get("id")
-    if not (isinstance(op, str) and op in HANDLER and isinstance(token, str)
-            and re.fullmatch(r"[0-9a-zA-Z_-]{8,64}", token)):
+    if not isinstance(op, str) or op not in HANDLER or not isinstance(token, str):
         raise ControlError("지원하지 않는 튜토리얼 요청입니다.")
+    try:
+        request_uuid = str(parse_uuid4(token))
+    except PointError as exc:
+        raise ControlError(str(exc)) from exc
+    data = {**data, "id": request_uuid}
     handler = getattr(services, HANDLER[op])
     result = snapshot(handler(user_id, connection, pose, data))
     if op in CONFIRMED:
@@ -125,9 +143,9 @@ def dispatch(user_id, connection, pose=None, data=None):
     if op == "settle":
         require(not result["rewardPending"], "완료 보상 지급 대기 중입니다.")
     if op in ("start", "swap", "reshuffle"):
-        require(result["round"] is not None, "게임 정보를 확인할 수 없어요.")
+        game = result["round"]
+        require(game is not None, "게임 정보를 확인할 수 없어요.")
+        if op != "start":
+            require(game["id"] == data.get("roundId") and game["until"] is not None,
+                    "게임 진행 시간을 확인할 수 없어요.")
     return result
-
-
-def record_entry(user_id, connection):
-    return provider().record_entry(user_id, connection)

@@ -18,21 +18,21 @@ class Element {
   showModal() { this.open = true; }
   close() { this.open = false; }
   focus() {}
+  contains(child) { return this.all().includes(child); }
   querySelector() { return null; }
   all() { return [this, ...this.children.flatMap(item => item.all())]; }
 }
 const flush = () => new Promise(resolve => setImmediate(resolve));
-function setup(initial, game01) {
-  const body = new Element(), viewport = new Element(), toolbar = new Element();
-  const nodes = {campusNavToggle:new Element(), campusGuideOpen:new Element()};
-  toolbar.append(nodes.campusNavToggle);
+function setup(initial, game01, crypto=webcrypto) {
+  const body = new Element(), viewport = new Element();
+  const nodes = {campusGuideOpen:new Element()};
   const document = {body, createElement:tag => Object.assign(new Element(), {tag}),
     getElementById:id => nodes[id]};
-  const window = {dispatchEvent(){}, CampusKeyboard:{label:() => 'Q'}};
+  const window = Object.assign(new EventTarget(), {CampusKeyboard:{label:() => 'Q'}});
   let now = 0;
-  const context=vm.createContext({document, window, crypto:webcrypto, Event, performance:{now:() => now}});
+  const context=vm.createContext({document, window, crypto, Event, performance:{now:() => now}});
   vm.runInContext(fs.readFileSync(require.resolve('../dist/tutorial.js'), 'utf8'),context);
-  let state = {shards:0, notes:0, snowballs:0, reserve:0, now:100, sites:{target:[100,100,75]},
+  let state = {shards:0, notes:0, snowballs:0, reserve:0, now:100, sites:{target:[100,100,75],'campus-guide-kkuwang':[500,500,60]},
     target:'target', ...initial};
   const replies = {}, calls = [], notices = [];
   const presence = {selfId:'a', connected:true, async command(action, data) {
@@ -44,7 +44,7 @@ function setup(initial, game01) {
   }};
   const player = {x:100,y:100};
   const ui = window.CampusTutorial.create({viewport, canvas:new Element(), presence, player,
-    game01,
+    game01, treeDialog:new Element(),
     worldToScreen:() => ({x:400,y:200}), toast:message=>notices.push(message), isDialogOpen:() => ui.blocking});
   const tick = (ms,nearby=null) => {now += ms || 0; return ui.update(nearby,'campus',900,600,ui.blocking);};
   const modal = body.children[0];
@@ -152,22 +152,29 @@ test('first hint survives nearby entrance and there is only one interaction prom
   assert.ok(s.tick().tutorialHint);
 });
 
-test('snow arena guide is cancellable, and approval does not trigger movement', async () => {
-  const s=setup({step:'COMPLETED',target:null});
+test('study desks, rankings and other cabinets stay locked only during the tutorial', async () => {
+  const s=setup({step:'GUIDE_TALK'});
+  const objects=[
+    {id:'SQL-desk-0',action:'study_desk'},
+    {id:'SQL-board',action:'study_rank'},
+    {id:'arcade-2',type:'winter-arcade'},
+  ];
   await flush();
-  const calls=[];
-  s.presence.command=async (op,data)=>calls.push([op,data.accept]);
-  s.ui.arenaEvent();
+  s.player.x=300;
+  for(const item of objects){
+    assert.equal(s.tick(0,item),null);
+    assert.equal(s.ui.interact(item),true);
+    assert.equal(s.notices.at(-1),'튜토리얼 완료 후 이용 가능');
+  }
+  assert.deepEqual(s.calls.map(c=>c.op),['status']);
+  s.replies.status={step:'COMPLETED',target:null};
+  s.presence.selfId='reconnected';
   s.tick();
-  assert.ok(s.find('입장하기'));
-  s.escape();
   await flush();
-  assert.equal(s.modal.open,false);
-  s.ui.arenaEvent();
-  s.tick();
-  await s.click('입장하기');
-  assert.equal(s.modal.open,false);
-  assert.deepEqual(calls,[['tutorial_arena',false],['tutorial_arena',true]]);
+  for(const item of objects){
+    assert.equal(s.tick(0,item),item);
+    assert.equal(s.ui.interact(item),false);
+  }
 });
 
 test('pending reward notice waits for the map and is acknowledged once', async () => {
@@ -202,26 +209,6 @@ test('status recovery releases both the retry and logout confirmation dialogs', 
     assert.equal(s.modal.open,false);
     s.tick();
     assert.equal(s.viewport.dataset.tutorialActive,String(step!=='COMPLETED'));
-  }
-});
-
-test('arena decision retries lost acknowledgement without another movement', async () => {
-  for (const accept of [true,false]) {
-    const s=setup({step:'COMPLETED',target:null});
-    await flush();
-    const replies=[];
-    s.presence.command=async (op,data)=>{
-      assert.equal(op,'tutorial_arena');
-      replies.push(data.accept);
-      if (replies.length===1) throw Error('lost response');
-      return {accepted:accept};
-    };
-    s.ui.arenaEvent();
-    s.tick();
-    if (accept) await s.click('입장하기');
-    else {s.escape(); await flush();}
-    assert.deepEqual(replies,[accept,accept]);
-    assert.equal(s.ui.blocking,false);
   }
 });
 
@@ -282,4 +269,74 @@ test('integration recovery matches the request even when the DB assigns its own 
   };
   await submitWithLostReplies(s);
   assert.ok(s.find('튜토리얼 완료!'));
+});
+
+
+test('all requests use UUIDv4 on secure and LAN origins, retries keep the same ID', async () => {
+  for(const crypto of [webcrypto,{getRandomValues:bytes=>webcrypto.getRandomValues(bytes)}]) {
+    const s=setup({step:'GAME01_DONE',shards:100},undefined,crypto);
+    await flush();
+    s.replies.buy=()=>{throw Error('lost');};
+    await s.open();
+    await s.click('구매');
+    const ids=s.calls.filter(c=>c.op==='buy').map(c=>c.id);
+    assert.equal(ids.length,2);
+    assert.equal(ids[0],ids[1]);
+    assert.ok(s.calls.every(c=>/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(c.id)));
+    assert.notEqual(s.calls[0].id,ids[0]);
+  }
+});
+
+test('PR 26 completion is confirmed by status, then shown once after the tree closes', async () => {
+  const s=setup({step:'NOTE_BOUGHT',notes:1});
+  await flush();
+  let opened;
+  const tree=s.window.CampusWishTree={open(dialog){opened=dialog;this.blocking=true;}};
+  await s.open();
+  assert.ok(opened);
+  assert.equal(s.modal.open,undefined);
+  const id=webcrypto.randomUUID();
+  const notify=()=>s.window.dispatchEvent(Object.assign(new Event('wish-tree:completed'),
+    {detail:{request_uuid:id,reward_status:'DONE'}}));
+  notify();
+  await flush();
+  assert.equal(s.viewport.dataset.tutorialActive,'true');
+  assert.ok(!s.find('튜토리얼 완료!'));
+  s.replies.status={step:'COMPLETED',registrationRequestId:id,notes:0,target:null,rewardPending:false};
+  notify();notify();
+  await flush();
+  assert.equal(s.viewport.dataset.tutorialActive,'false');
+  assert.ok(!s.find('튜토리얼 완료!'));
+  tree.blocking=false;
+  s.tick();
+  await s.click('자유 플레이 시작');
+  notify();s.tick();
+  assert.equal(s.ui.blocking,false);
+  assert.equal(s.calls.filter(c=>c.op==='status').length,3);
+  assert.ok(!s.calls.some(c=>['send','settle'].includes(c.op)));
+});
+
+test('a delayed reshuffle confirmation cannot swallow the final score',async()=>{
+  let hooks,confirm;
+  const game={prepare:()=>({}),mount(host,opts){
+    hooks=opts;
+    return {destroy(){},tick(){},acceptFirst(){},syncTime(){}};
+  }};
+  const s=setup({step:'MARKET_INTRO'},game);
+  await flush();
+  s.replies.start={round:{id:'match',until:null}};
+  s.replies.swap={round:{id:'match',until:130}};
+  s.replies.finish={step:'GAME01_DONE',round:null,shards:100};
+  await s.open({id:'target'});
+  await s.click('게임 시작');
+  await hooks.firstSwap([0,1]);
+  s.replies.reshuffle=(_,state)=>new Promise(resolve=>{confirm=()=>resolve(state);});
+  const reshuffling=hooks.reshuffle();
+  hooks.finish(900);
+  assert.equal(s.calls.at(-1).op,'reshuffle');
+  confirm();
+  await reshuffling;
+  assert.equal(s.calls.at(-1).op,'finish');
+  assert.equal(s.calls.at(-1).score,900);
+  assert.ok(s.find('30초 완주!'));
 });

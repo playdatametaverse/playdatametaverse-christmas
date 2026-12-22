@@ -11,8 +11,9 @@ from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_GET
 from django.views.decorators.csrf import ensure_csrf_cookie
 from . import services
-from .models import PointLedger
-from .point_integration import wallet_balance
+from points.models import PointLedger
+from points.service import PointError, wallet_balance
+from .point_integration import REASON_CODE, SET_REASON, pending_amount
 from .point_policy import points_for
 from eventing.events import SESSION_KEY
 
@@ -41,7 +42,7 @@ def endpoint(method):
                 return JsonResponse({'error': 'authentication_required'}, status=401)
             try:
                 return view(request, *args, **kwargs)
-            except services.LearningError as error:
+            except (services.LearningError, PointError) as error:
                 return JsonResponse({'error': error.code, 'message': str(error)}, status=error.status)
             except ValidationError as error:
                 return JsonResponse({'error': 'validation_error', 'message': '; '.join(error.messages)}, status=400)
@@ -90,8 +91,12 @@ def session_data(session):
     data['pass_threshold'] = 7
     correct_answers = [answer for item in items for answer in item.answers.all() if answer.is_correct]
     quoted = [answer.response_snapshot.get('points', {}).get('quoted_points') for answer in correct_answers]
-    paid = PointLedger.objects.filter(answer__session_question__session=session).aggregate(total=Sum('delta'), count=Count('pk'))
+    paid = PointLedger.objects.filter(profile__user=session.user, delta__gt=0).filter(
+        Q(reason_code=REASON_CODE, request_uuid__in=[a.attempt_uuid for a in correct_answers]) |
+        Q(reason_code=SET_REASON, request_uuid=session.settlement_uuid)
+    ).aggregate(total=Sum('delta'), count=Count('pk'))
     data['points_summary'] = {'status': 'connected', 'eligible_count': correct,
+                              'pending_total': 0 if session.completed_at else pending_amount(correct_answers),
                               'quoted_total': sum(quoted) if all(isinstance(value, int) for value in quoted) else None,
                               'granted_total': paid['total'] or 0, 'granted_count': paid['count'],
                               'unpaid_legacy_count': sum(a.response_snapshot.get('points', {}).get('status', 'not_connected') == 'not_connected' for a in correct_answers),
@@ -128,39 +133,6 @@ def revealed_answer(question):
 @endpoint('GET')
 def csrf(request):
     return JsonResponse({'detail': 'CSRF cookie set'})
-
-
-@endpoint('GET')
-def wallet(request):
-    return JsonResponse({'balance': wallet_balance(request.user)})
-
-
-@endpoint('GET')
-def wallet_history(request):
-    rows = PointLedger.objects.filter(profile__user=request.user)
-    cursor = request.GET.get('cursor')
-    if cursor:
-        ledger_uuid = services.parse_uuid4(cursor)
-        anchor = rows.filter(pk=ledger_uuid).only('granted_at', 'ledger_uuid').first()
-        if anchor is None:
-            raise services.LearningError('포인트 내역을 다시 불러와 주세요.', 'invalid_cursor')
-        rows = rows.filter(Q(granted_at__lt=anchor.granted_at) |
-                           Q(granted_at=anchor.granted_at, ledger_uuid__lt=anchor.ledger_uuid))
-    page_size = 10
-    page = list(rows.select_related('answer__session_question__session')
-                .order_by('-granted_at', '-ledger_uuid')[:page_size + 1])
-    items = []
-    for ledger in page[:page_size]:
-        item = ledger.answer.session_question
-        session = item.session
-        items.append({'ledger_uuid': str(ledger.pk), 'amount': ledger.delta,
-                      'balance_after': ledger.balance_after, 'granted_at': ledger.granted_at.isoformat(),
-                      'subject': session.subject, 'difficulty': session.difficulty,
-                      'question_type': session.question_type, 'question_order': item.question_order})
-    response = JsonResponse({'items': items,
-                             'next_cursor': str(page[page_size - 1].pk) if len(page) > page_size else None})
-    response['Cache-Control'] = 'private, no-store'
-    return response
 
 
 @endpoint('POST')
