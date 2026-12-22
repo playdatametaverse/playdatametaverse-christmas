@@ -65,7 +65,7 @@
     onExit(){keys.clear();focusPlayer();canvas.focus({preventScroll:true});}
   })||{blocking:false,applyState(){},tick(){}};
   const presence=window.CampusPresence.create({player,width:D.width,height:D.height,floors:worlds,onRestore:position=>restorePosition(position),onState:state=>applyControlState(state),onControlEvent:event=>applyControlEvent(event),onSnow:event=>snow.receive(event),onJump:event=>jump.receive(event),onAuthExpired(){snow.reset();keys.clear();player.moving=false;},onChat:message=>social.receive(message),onChatError:message=>social.reportError(message),onConnectionChange(value){social.setConnected(value);},onControlError:message=>toast(message),onLogoutPending(pending){logoutPending=pending;$('exitYes').disabled=$('exitNo').disabled=pending;keys.clear();player.moving=false;}});
-  const snow=window.CampusSnow.create({presence,player,notify:toast,blocked:()=>isDialogOpen(),
+  const snow=window.CampusSnow.create({presence,player,notify:toast,blocked:()=>isDialogOpen()||player.combat?.frozen,
     send:held=>presence.setInput([...keys],held),focus:()=>canvas.focus({preventScroll:true})});
   const jump=window.CampusJump.create({getPlayer:()=>player,getPresence:()=>presence,getClassroom:()=>classroom,isBlocked:()=>isDialogOpen(false),notify:toast});
   window.addEventListener('campus:notices-open',()=>{keys.clear();player.moving=false;presence.setInput([]);snow.stop();});
@@ -77,6 +77,7 @@
   restorePosition(initialPosition,false);
   function applyControlState(state){
     if(state.main.floor!==D.id)restorePosition(state.main);
+    if(state.main.combat?.frozen){keys.clear();snow.stop();presence.setInput([]);}
     snow.sync(state);
     serverHints=state.hints||{};classroom.applyState(state.interior);
   }
@@ -176,7 +177,7 @@
   function update(t){
     if(!frameDue(t)){requestAnimationFrame(update);return;}
     const dt=Math.min((t-lastTime)/1000,.04)||.016;lastTime=t;
-    const paused=isDialogOpen()||!presence.connected;
+    const paused=isDialogOpen()||player.combat?.frozen||!presence.connected;
     if(!presence.connected&&!$('snowHud').hidden)snow.reset();else if(paused)snow.stop();
     if(!classroom.blocking)presence.setInput(paused?[]:[...keys],snow.held);
     // Keep the local visual immediate and continuous while Ctrl is physically
@@ -192,7 +193,7 @@
     const r=D.rooms.find(room=>room.id===serverHints.roomId);if(r&&r.id!==lastRoom){lastRoom=r.id;$('currentRoom').textContent=r.name;for(const b of document.querySelectorAll('[data-room]')){b.classList.toggle('active',b.dataset.room===r.id);b.setAttribute('aria-current',b.dataset.room===r.id?'location':'false');}}
     nearby=D.objects.find(object=>object.id===serverHints.nearbyId&&object.id!=='roof-ad-board')||null;
     const prompt=$('interactionPrompt');
-    prompt.hidden=!nearby;
+    prompt.hidden=!nearby||!!player.combat?.frozen;
     if(nearby){
       const desk=nearby.action==='study_desk';
       prompt.querySelector('span').textContent=desk?nearby.name+' '+(Number(nearby.id.slice(-1))+1)+'번':nearby.name;
@@ -317,6 +318,7 @@
     });
   }
   function showDetail(item,{keyboard=false}={}){
+    if(player.combat?.frozen)return;
     if(item.id==='christmas-signature-tree'){
       if(nearby!==item||isDialogOpen()||!window.CampusWishTree?.near(D,player))return;
       keys.clear();player.moving=false;presence.setInput([]);snow.stop();
@@ -447,6 +449,7 @@
     if((e.isComposing&&!window.CampusKeyboard.isGameKey(e))||isDialogOpen()||e.target.closest?.('input,textarea,select,[contenteditable="true"]'))return;
     if(k==='escape'&&!e.repeat){e.preventDefault();social.openSettings();}
     else if(k==='enter'&&!e.repeat){if(social.focusChat())e.preventDefault();}
+    else if(player.combat?.frozen)return;
     else if(movementKeys.has(k)||k==='shift'||k==='control'){e.preventDefault();keys.add(k);}
     else if(k==='e'&&nearby&&!e.repeat){e.preventDefault();showDetail(nearby,{keyboard:true});}
     else if(k===' '&&!e.repeat&&(!e.ctrlKey||e.code.startsWith('Control'))&&!e.altKey&&!e.metaKey){e.preventDefault();jump.trigger();}

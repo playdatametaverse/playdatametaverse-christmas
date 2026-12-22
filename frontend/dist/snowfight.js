@@ -64,9 +64,31 @@
     const c=actor.combat;
     if(!c)return;
     ctx.save();
-    if(c.damage){
+    if(c.frozen){
+      ctx.lineJoin='round';ctx.strokeStyle='#ecffff';ctx.lineWidth=1.6;
+      ctx.fillStyle='#6cceff99';ctx.beginPath();
+      for(const [x,y] of [[-19,0],[-22,-32],[-11,-42],[14,-40],[22,-31],[18,0],[0,5]])ctx.lineTo(x,y);
+      ctx.closePath();ctx.fill();ctx.stroke();
+      ctx.beginPath();ctx.moveTo(-22,-32);ctx.lineTo(1,-28);ctx.lineTo(22,-31);
+      ctx.moveTo(1,-28);ctx.lineTo(0,5);ctx.stroke();
+      const cracks=[[[-10,-41],[-4,-32],[-10,-24]],[[19,-7],[8,-11],[13,-17],[1,-20]],[[-19,-10],[-6,-17],[-4,-9],[2,-6]]];
+      cracks.forEach((path,i)=>{
+        if(c.frozenUntil-Date.now()>4000-i*1450)return;
+        ctx.beginPath();for(const [x,y] of path)ctx.lineTo(x,y);ctx.stroke();
+      });
+    }else if(c.protectedUntil){
+      ctx.globalAlpha=reducedMotion.matches ? .85:.62+.32*Math.sin(t/130);
+      circle(ctx,0,-17,25,'#fffbd74d');ctx.strokeStyle='#fff6ad';ctx.lineWidth=2;ctx.stroke();
+    }else if(c.damage){
       if(Date.now()-c.lastHit<3000){
         for(let i=-2;i<=2;i++)circle(ctx,i*4,-34+Math.abs(i),3.3,'#f6ffff');
+      }
+      if(c.warming&&!reducedMotion.matches){
+        for(let i=0;i<3;i++){
+          const p=(t/950+i/3)%1;ctx.globalAlpha=1-p;
+          circle(ctx,Math.sin(6*p+i)*5+10*(i-1),-27-p*20,3+p*3,'#fff8dd');
+        }
+        ctx.globalAlpha=1;
       }
       ctx.font='900 13px system-ui';ctx.textAlign='center';ctx.lineWidth=2.5;ctx.strokeStyle='#273449';
       ctx.strokeText(c.damage,0,-60);ctx.fillStyle=c.damage>=7?'#ff5659':'white';ctx.fillText(c.damage,0,-60);
@@ -92,12 +114,13 @@
       hud.hidden=hud.hidden||!!state.interior;
       $('snowHealth').hidden=zone==='outside';
       const damage=combat.damage||0;
-      const status=combat.unavailable?'연결 확인 중':
+      const status=combat.unavailable?'연결 확인 중':combat.frozen?'결빙 중':combat.protectedUntil?'보호 중':
         zone==='warm'?'몸 녹이는 방':zone==='packing'?'눈 뭉치는 방':'눈싸움장';
-      const label=status+'  ·  피해 '+damage+' / 10';
+      const label=combat.frozen?status:status+'  ·  피해 '+damage+' / 10';
       if($('snowStatus').textContent!==label)$('snowStatus').textContent=label;
       $('snowMeter').style.setProperty('--damage',damage*10+'%');
-      for(const b of buttons)b.disabled=!!(combat.unavailable||zone==='warm');
+      hud.classList.toggle('frozen',!!combat.frozen);
+      for(const b of buttons)b.disabled=!!(combat.frozen||combat.unavailable||zone==='warm');
     }
     function update(){
       for(const b of buttons)b.classList.toggle('held',b.dataset.throw===[...held].at(-1));

@@ -1,7 +1,11 @@
 import math
+import os
 from types import SimpleNamespace
+from unittest import skipUnless
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
+
+from redis.asyncio import Redis
 
 from django.contrib.auth import get_user_model
 from django.db import DatabaseError
@@ -12,7 +16,7 @@ from campus_control.service import invalidate
 
 from christmas.models import EventDefinition, Inventory
 
-from . import snowball
+from . import snowball, snow_combat
 from .motion import ControlError, SPEED, MotionController, ground_vector, world
 from .snow_session import SnowSession
 from .snowball_inventory import balance, change
@@ -57,6 +61,7 @@ class SnowballTests(SimpleTestCase):
                                  launch_snow=AsyncMock(), send_packet=AsyncMock(), touch_activity=AsyncMock())
         redis = SimpleNamespace(set=AsyncMock(return_value=True), eval=AsyncMock())
         s = SnowSession(socket, SimpleNamespace(redis_client=lambda: redis))
+        s.refresh = AsyncMock()
         s.counts = {"small": 5}
         s.inventory = AsyncMock(return_value=True)
         with patch("campus.snow_session.time") as clock:
@@ -167,6 +172,59 @@ class SnowballTests(SimpleTestCase):
             self.assertEqual(s.counts, {"small": 3})
             await s.recover_inventory()
             self.assertEqual(run.await_count, 2)
+
+    async def test_freeze_clears_input_route_and_guard(self):
+        pose = dict(floor="campus", x=700, y=480, moving=True, running=True, guarding=True)
+        c = SimpleNamespace(pose=pose, keys={"w", "control"}, route=[(710, 480)])
+        socket = SimpleNamespace(controller=c, state={}, arena=SimpleNamespace(visit="v"))
+        s = SnowSession(socket, None)
+        s.visit, s.held = "v", ["z"]
+        with patch("campus.snow_session.combat", side_effect=[
+                ("state", {"frozen": True}), ("state", {"frozen": False})]):
+            await s.refresh(force=True)
+            self.assertTrue(s.blocked)
+            self.assertFalse(c.keys or c.route or s.held or pose["guarding"] or pose["moving"] or pose["running"])
+            await s.refresh(force=True)
+            self.assertFalse(s.blocked or s.held or c.keys)
+
+    @skipUnless(os.environ.get("SNOW_TEST_REDIS_URL"), "requires a test Redis")
+    async def test_freeze_protection_and_warm_boundaries(self):
+        async with Redis.from_url(os.environ["SNOW_TEST_REDIS_URL"]) as redis:
+            cluster = SimpleNamespace(redis_client=lambda: redis)
+            visit = uuid4().hex
+
+            async def step(ms, op, value=0, expected="state"):
+                # Control the clock only inside this Lua evaluation.
+                script = snow_combat.SCRIPT.replace("redis.call('TIME')", "{100, %d}" % (ms * 1000))
+                with patch.object(snow_combat, "SCRIPT", script):
+                    result, state = await snow_combat.combat(
+                        cluster, visit, op, value, uuid4().hex if op == "hit" else None)
+                self.assertEqual(result, expected)
+                return state
+
+            await step(0, "enter")
+            for _ in range(7):
+                await step(0, "hit", 1, "hit")
+            frozen = await step(0, "hit", 5, "hit")
+            self.assertEqual((frozen["damage"], frozen["frozenUntil"]), (10, 105000))
+            await step(4000, "hit", 1, "frozen")
+            self.assertTrue((await step(4999, "read"))["frozen"])
+            thawed = await step(5000, "read")
+            self.assertEqual((thawed["damage"], thawed["frozen"], thawed["protectedUntil"]), (0, False, 107000))
+            await step(6000, "hit", 1, "pass")
+            await step(6999, "hit", 10, "pass")
+            await step(7000, "hit", 1, "hit")
+            for _ in range(8):
+                await step(7000, "hit", 1, "hit")
+            await step(7000, "warm")
+            await step(7050, "hit", 10, "wall")
+            for ms, damage in [(7299, 9), (7300, 8), (9699, 1), (9700, 0)]:
+                self.assertEqual((await step(ms, "warm"))["damage"], damage)
+            await step(9800, "leaveWarm")
+            await step(9800, "hit", 5, "hit")
+            await step(9800, "warm")
+            await step(10150, "leaveWarm")
+            self.assertEqual((await step(12000, "read"))["damage"], 4)
 
     def test_obstacles(self):
         for big in (False, True):

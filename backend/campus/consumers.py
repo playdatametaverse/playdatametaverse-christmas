@@ -429,6 +429,9 @@ class CampusConsumer(CleanupWebsocketConsumer):
                 return
             try:
                 async with self.control_lock:
+                    await self.snow.refresh()
+                    if self.snow.blocked:
+                        return
                     self.controller.validate_input(data.get("keys"))
                     if not self.snow.input(data, time.monotonic()):
                         return
@@ -624,7 +627,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
                     await self.snow.recover_inventory()
                     previous_pose = self.controller.pose.copy()
                     await self.snow.refresh()
-                    events = [] if pause['paused'] else self.controller.tick(seconds, now)
+                    events = [] if pause['paused'] or self.snow.blocked else self.controller.tick(seconds, now)
                     transition = await self.arena.advance(self.controller, previous_pose, walking=True)
                     if transition:
                         events.append(transition)
@@ -700,6 +703,10 @@ class CampusConsumer(CleanupWebsocketConsumer):
                     result = await self.snow.inventory()
                     await self.send_packet({"type": "control_result", "requestId": request_id, "result": result})
                     return
+                if action != "prepare_logout":
+                    await self.snow.refresh(force=True)
+                    if self.snow.blocked:
+                        raise ControlError("지금은 눈싸움장 조작을 할 수 없어요.")
                 if action in ("study_enter", "study_leave"):
                     result = self.set_study_status(action, arguments)
                     await self.receive_movement({**self.controller.pose, "color": self.state["color"]}, authoritative=True)
