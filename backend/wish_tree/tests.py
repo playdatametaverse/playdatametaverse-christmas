@@ -484,7 +484,7 @@ class RegistrationTests(TreeTestCase):
             response = urls.availability(request)
             self.assertEqual(json.loads(response.content), {"enabled": False})
             self.assertIn("no-store", response["Cache-Control"])
-        with self.settings(WISH_TREE_GATEWAY="test.Provider"):
+        with self.settings(WISH_TREE_GATEWAY="types.SimpleNamespace"):
             self.assertEqual(json.loads(urls.availability(request).content), {"enabled": True})
 
     def test_pre_cutoff_receipt_can_be_replayed_after_close(self):

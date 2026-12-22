@@ -283,7 +283,7 @@ async function reconnectTree() {
   }
   const {wallet,items} = results;
   const first = items.find(item=>item.first_registration);
-  host?.wallet(wallet, first?.reward_status);
+  host?.wallet(wallet, first?.reward_status, items.some(item => item.status === 'DONE'));
   if (first && results.tutorial_completed && first.reward_status!=='NONE') {
     host?.completed({request_uuid:first.request_uuid,reward_status:first.reward_status});
   }
@@ -317,7 +317,7 @@ async function finish(result, entry) {
   store(null);
   delete draft.request;
   if (Date.now() >= deadline) {
-    if (result.wallet) host?.wallet(result.wallet, result.reward_status);
+    if (result.wallet) host?.wallet(result.wallet, result.reward_status, result.status === 'DONE');
     if (result.first_registration && result.tutorial_completed && result.reward_status!=='NONE') {
       host?.completed({request_uuid:result.request_uuid,reward_status:result.reward_status});
     }
@@ -344,7 +344,7 @@ async function finish(result, entry) {
   const {can_read,tutorial_completed,wallet}=result;
   Object.assign(state,{can_read,tutorial_completed,wallet});
   for (const t of state.topics) t.enabled=can_read || t.topic_code==='WISH';
-  host?.wallet(wallet, result.reward_status);
+  host?.wallet(wallet, result.reward_status, true);
   const onPage=local && entry.topic_code===topic && entry.page_no===page.page_no;
   // 등록 응답에 확정된 가지를 먼저 그려 목록 재조회 중에도 리본을 유지한다.
   if (onPage) {

@@ -10,15 +10,20 @@ test('only a confirmed wish reward refreshes the campus point wallet', () => {
     {window, document, URL, CustomEvent});
 
   const balances = [], items = [];
+  let refreshes = 0;
+  window.addEventListener('campus:inventory', () => refreshes++);
   window.addEventListener('campus:wallet', event => balances.push(event.detail.balance));
   window.addEventListener('wish-tree:wallet', event => items.push(event.detail.note_count));
   for (const state of [undefined, 'NONE', 'PENDING', 'FAILED']) {
     window.CampusWishTree.wallet({note_count: 1, shard_balance: 0}, state);
   }
   assert.deepEqual(balances, []);
-  window.CampusWishTree.wallet({note_count: 0, shard_balance: 100}, 'DONE');
+  assert.equal(refreshes, 0);
+  window.CampusWishTree.wallet({note_count: 0, shard_balance: 100}, 'DONE', true);
+  window.CampusWishTree.wallet({note_count: 0, shard_balance: 100}, 'NONE', true);
+  assert.equal(refreshes, 2);
   assert.deepEqual(balances, [100]);
-  assert.deepEqual(items, [1, 1, 1, 1, 0]);
+  assert.deepEqual(items, [1, 1, 1, 1, 0, 0]);
 });
 
 test('a missing gateway or offline check never opens the map dialog, guests get the login prompt', async () => {

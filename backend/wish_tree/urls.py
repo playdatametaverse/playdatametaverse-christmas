@@ -67,7 +67,14 @@ def number(raw, maximum, error="INVALID_INPUT"):
 @never_cache
 @require_http_methods(["GET"])
 def availability(request):
-    return JsonResponse({"enabled": bool(getattr(settings, "WISH_TREE_GATEWAY", None))})
+    provider = getattr(settings, "WISH_TREE_GATEWAY", None)
+    if not provider:
+        return JsonResponse({"enabled": False})
+    try:
+        available = getattr(import_string(provider)(), "available", None)
+        return JsonResponse({"enabled": available is None or bool(available())})
+    except (ImportError, Problem, DatabaseError, TimeoutError, ConnectionError):
+        return JsonResponse({"enabled": False})
 
 
 @endpoint()

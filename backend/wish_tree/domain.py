@@ -52,7 +52,7 @@ MESSAGES = {
     "NOT_ELIGIBLE": (403, "행사 참여 대상이 아닙니다."),
     "FIRST_NOTE_REQUIRED": (403, "첫 소원을 등록하면 다른 쪽지를 읽을 수 있어요."),
     "FIRST_TOPIC_ONLY": (403, "첫 쪽지는 소원 탭에 작성해 주세요."),
-    "TUTORIAL_STEP_INVALID": (403, "마켓에서 쪽지를 먼저 구매해 주세요."),
+    "TUTORIAL_STEP_INVALID": (403, "튜토리얼 진행 상태를 확인해 주세요. 이미 구매한 쪽지는 다시 살 필요가 없어요."),
     "OPERATOR_REQUIRED": (403, "소원트리 운영 권한이 필요합니다."),
     "BODY_ACCESS_REQUIRED": (403, "신고 대상 원문 열람 권한이 필요합니다."),
     "NOTE_NOT_FOUND": (404, "현재 볼 수 없는 쪽지예요."),
