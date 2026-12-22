@@ -19,6 +19,7 @@
   window.CampusData=D;
   const canvas=$('mapCanvas'), ctx=canvas.getContext('2d');
   const viewport=$('viewport'), dialog=$('detailDialog'), boardDialog=$('boardDialog'), exitDialog=$('exitDialog'), transferDialog=$('transferDialog'), logoutForm=$('campusLogoutForm');
+  const arenaDialog=$('arenaDialog');
   const boardCards=[...boardDialog.querySelectorAll('[data-board-choice]')];
   const communityUI=window.CampusCommunity.create({onBack:()=>showBoardChoices()});
   const lunchWheel=window.CampusLunchWheel?.create();
@@ -26,7 +27,7 @@
   let directMessages=null;
   let managerGreetingPending=false;
   let studyPending=false;
-  const isDialogOpen=(includeClassroom=true,includeTyping=true)=>studyPending||window.CampusArcade.blocking||window.CampusEntry?.blocking||window.CampusFreeze?.blocking||window.CampusNotices?.blocking||logoutPending||managerGreetingPending||directMessages?.blocking||(includeClassroom&&classroom.blocking)||window.CampusLearning?.blocking||window.CampusGuide?.blocking||window.CampusSession?.ending||floorTransition.blocking||$('lunchDialog').open||dialog.open||boardDialog.open||exitDialog.open||transferDialog.open||$('settingsDialog').open||(includeTyping&&social.isTyping)||boothUI.blocking;
+  const isDialogOpen=(includeClassroom=true,includeTyping=true)=>studyPending||window.CampusArcade.blocking||window.CampusEntry?.blocking||window.CampusFreeze?.blocking||window.CampusNotices?.blocking||logoutPending||managerGreetingPending||directMessages?.blocking||(includeClassroom&&classroom.blocking)||window.CampusLearning?.blocking||window.CampusGuide?.blocking||window.CampusSession?.ending||floorTransition.blocking||$('lunchDialog').open||arenaDialog.open||dialog.open||boardDialog.open||exitDialog.open||transferDialog.open||$('settingsDialog').open||(includeTyping&&social.isTyping)||boothUI.blocking;
   const renderers=new Map();
   const displayRefresh=new Map();
   let renderer=window.CampusIsometric.create({data:D}), P=renderer.projection, scene=renderer.scene;
@@ -77,7 +78,47 @@
     if(state.main.floor!==D.id)restorePosition(state.main);
     serverHints=state.hints||{};classroom.applyState(state.interior);
   }
+  let arenaWarningTimer;
+  $('arenaClose').onclick=()=>arenaDialog.close();
+  arenaDialog.addEventListener('close',()=>canvas.focus({preventScroll:true}));
+  $('arenaEnter').onclick=async()=>{
+    $('arenaEnter').disabled=true;
+    try{
+      await presence.command('arena_ack');
+      arenaDialog.close();
+    }catch(error){
+      $('arenaError').textContent=error.message;
+      $('arenaError').hidden=false;
+    }finally{
+      $('arenaEnter').disabled=false;
+    }
+  };
   function applyControlEvent(event){
+    if(event.type==='arena_notice'&&event.status==='ack_required'){
+      for(const key of keys)suppressedKeys.add(key);
+      keys.clear();player.moving=false;presence.setInput([]);poke.stop(true);
+      $('arenaError').hidden=true;
+      arenaDialog.showModal();
+      return;
+    }
+    if(event.type==='arena_blocked'){
+      if(event.status==='tutorial_required'){
+        $('arenaWarning').hidden=false;
+        clearTimeout(arenaWarningTimer);
+        arenaWarningTimer=setTimeout(()=>$('arenaWarning').hidden=true,3000);
+        return;
+      }
+      const messages={
+        closed:'지금은 눈싸움장 운영 시간이 아니에요.',
+        ack_required:'입구에서 한 걸음 물러났다가 다시 다가와 주세요.'
+      };
+      toast(messages[event.status]||'입장 정보를 확인할 수 없어요. 잠시 후 다시 시도해 주세요.');
+      return;
+    }
+    if(event.type==='arena_exit'&&event.status==='closed'){
+      toast('눈싸움장 운영이 종료됐어요.');
+      return;
+    }
     if(event.type==='transfer_offer'){
       if(event.confirm){
         pendingTransfer=event;keys.clear();
@@ -385,6 +426,7 @@
   document.addEventListener('keydown',e=>{
     const k=window.CampusKeyboard.key(e);
 
+    if(arenaDialog.open&&movementKeys.has(k)){suppressedKeys.add(k);e.preventDefault();return;}
     if(floorTransition.blocking){
       if(movementKeys.has(k)||k==='shift'||k==='control')suppressedKeys.add(k);
       if(movementKeys.has(k)||k==='shift'||k==='control'||['e','z',' ','escape','enter','+','=','-'].includes(k))e.preventDefault();

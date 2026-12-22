@@ -1,6 +1,8 @@
 """Local Django settings for the campus map and user accounts."""
 import os
+from datetime import datetime
 from pathlib import Path
+from uuid import UUID
 
 from .network import local_lan_addresses
 
@@ -67,6 +69,14 @@ TEMPLATES = []  # Presentation data only; HTML belongs to frontend.
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 # 기존 주소는 역할별 주소가 비어 있을 때 함께 사용한다.
+# DB-05 §3.2. The event owner supplies the season UUID. Without it admission stays closed.
+_event_id = os.environ.get("SNOW_ARENA_EVENT_UUID", "").strip()
+SNOW_ARENA_EVENT_UUID = UUID(_event_id) if _event_id else None
+SNOW_ARENA_WINDOWS = (
+    (datetime.fromisoformat("2026-12-22T15:00+09:00"), datetime.fromisoformat("2026-12-22T18:00+09:00")),
+    (datetime.fromisoformat("2026-12-23T09:00+09:00"), datetime.fromisoformat("2026-12-24T18:00+09:00")),
+)
+
 CAMPUS_REDIS_URL = os.environ.get("CAMPUS_REDIS_URL", "").strip()
 CAMPUS_MOVEMENT_REDIS_URL = os.environ.get("CAMPUS_MOVEMENT_REDIS_URL", "").strip() or CAMPUS_REDIS_URL
 CAMPUS_SERVICE_REDIS_URL = os.environ.get("CAMPUS_SERVICE_REDIS_URL", "").strip() or CAMPUS_REDIS_URL
