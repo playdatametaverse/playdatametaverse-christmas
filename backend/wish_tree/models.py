@@ -1,13 +1,10 @@
-"""DB-05 §3.5 소원트리. 공통 모델은 이 앱에서 쓰는 열만 참조한다."""
+"""DB-05 §3.5 소원트리. 스키마는 DBA 이벤트 앱이 관리하고 여기서는 ORM으로만 접근한다."""
 import uuid
 
 from django.conf import settings
 from django.db import models
-from django.db.models import Q
-from django.db.models.functions import Length, Trim
-from django.db.models.lookups import GreaterThan, LessThanOrEqual
 
-from .domain import CAPACITY, TOPICS
+from .domain import CAPACITY
 
 
 class EventDefinition(models.Model):
@@ -21,18 +18,15 @@ class EventDefinition(models.Model):
 class WishTree(models.Model):
     tree_uuid = models.UUIDField(primary_key=True, editable=False)
     event = models.ForeignKey(EventDefinition, db_column="event_uuid", on_delete=models.PROTECT)
-    zone = models.ForeignKey("eventing.MapZone", db_column="zone_uuid", on_delete=models.PROTECT)
+    zone = models.ForeignKey("eventing.MapZone", db_column="zone_uuid", related_name="+", on_delete=models.PROTECT)
     tree_code = models.CharField(max_length=48)
     tree_name = models.CharField(max_length=100)
     page_capacity = models.SmallIntegerField(default=CAPACITY)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        managed = False
         db_table = "event_wish_tree"
-        constraints = [
-            models.UniqueConstraint(fields=["event", "tree_code"], name="ewish_event_code"),
-            models.CheckConstraint(condition=Q(page_capacity__gte=1), name="ewish_capacity"),
-        ]
 
 
 class Note(models.Model):
@@ -55,26 +49,8 @@ class Note(models.Model):
     legacy_note_ref = models.CharField(max_length=64, null=True)
 
     class Meta:
+        managed = False
         db_table = "event_wish_note"
-        constraints = [
-            models.UniqueConstraint(fields=["author", "request_uuid"], name="ewish_one_registration"),
-            models.UniqueConstraint(fields=["tree", "topic_code", "page_no", "slot_no"],
-                                    condition=Q(visibility="PUBLIC"), name="ewish_public_slot"),
-            models.UniqueConstraint(fields=["legacy_note_ref"], condition=Q(legacy_note_ref__isnull=False),
-                                    name="ewish_legacy_note"),
-            models.CheckConstraint(condition=Q(topic_code__in=tuple(TOPICS)), name="ewish_topic"),
-            models.CheckConstraint(condition=Q(page_no__gte=1, slot_no__gte=1), name="ewish_position"),
-            models.CheckConstraint(condition=Q(visibility__in=["PUBLIC", "HIDDEN", "DELETED"]),
-                                   name="ewish_visibility"),
-            models.CheckConstraint(condition=GreaterThan(Length(Trim("body")), 0) &
-                                   LessThanOrEqual(Length("body"), 1000), name="ewish_body"),
-            models.CheckConstraint(condition=Q(nickname__isnull=True) | LessThanOrEqual(Length("nickname"), 200),
-                                   name="ewish_nickname"),
-        ]
-        indexes = [
-            models.Index(fields=["tree", "topic_code", "page_no"], condition=Q(visibility="PUBLIC"),
-                         name="ewish_public_page"),
-        ]
 
 
 class Heart(models.Model):
@@ -87,8 +63,8 @@ class Heart(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        managed = False
         db_table = "event_wish_heart"
-        constraints = [models.UniqueConstraint(fields=["note", "user"], name="ewish_one_heart")]
 
 
 class Report(models.Model):
@@ -100,11 +76,8 @@ class Report(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        managed = False
         db_table = "event_wish_report"
-        constraints = [
-            models.UniqueConstraint(fields=["note", "user"], name="ewish_one_report"),
-            models.CheckConstraint(condition=GreaterThan(Length(Trim("reason_text")), 0), name="ewish_reason"),
-        ]
 
 
 class Change(models.Model):
@@ -122,10 +95,8 @@ class Change(models.Model):
     acted_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        managed = False
         db_table = "event_wish_note_action"
-        constraints = [
-            models.CheckConstraint(condition=Q(action__in=["DELETE", "HIDE", "REPUBLISH"]), name="ewish_action"),
-        ]
 
 
 class Receipt(models.Model):
@@ -147,9 +118,3 @@ class Receipt(models.Model):
     class Meta:
         managed = False
         db_table = "event_pending_result"
-        constraints = [
-            models.UniqueConstraint(fields=["user_uuid", "request_kind", "request_uuid"],
-                                    condition=Q(request_uuid__isnull=False), name="ewish_test_req"),
-            models.UniqueConstraint(fields=["request_kind", "note"], condition=Q(note__isnull=False),
-                                    name="ewish_test_note"),
-        ]

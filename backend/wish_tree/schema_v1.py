@@ -1,5 +1,14 @@
-"""DB-05 §3.5 초기 스키마. 0002에서 사용하므로 이후 변경은 새 마이그레이션으로 한다."""
-import warnings
+"""DB-05 §3.5 연동 전 기존 테이블의 필수 열과 키만 검사한다."""
+from .models import Change, EventDefinition, Heart, Note, Report, WishTree
+
+
+# 제약 이름은 DBA에서 정한다. 저장·동시성 처리에 필요한 고유 키의 열만 비교한다.
+UNIQUE_FIELDS = {
+    WishTree: (("event", "tree_code"),),
+    Note: (("author", "request_uuid"), ("tree", "topic_code", "page_no", "slot_no"), ("legacy_note_ref",)),
+    Heart: (("note", "user"),),
+    Report: (("note", "user"),),
+}
 
 
 def check_existing(db, cursor, model):
@@ -16,28 +25,17 @@ def check_existing(db, cursor, model):
             target = (field.related_model._meta.db_table, field.target_field.column)
             if not any(k["foreign_key"] == target and k["columns"] == [field.column] for k in keys):
                 raise RuntimeError(f"{name} 외래 키 확인 필요: {field.column}")
-    for constraint in model._meta.constraints:
-        if not getattr(constraint, "fields", ()):
-            continue
-        fields = [model._meta.get_field(f).column for f in constraint.fields]
-        if not any(k["unique"] and k["columns"] == fields for k in keys):
-            raise RuntimeError(f"{name} 고유 키 확인 필요: {fields}")
+    for fields in UNIQUE_FIELDS.get(model, ()):
+        columns = {model._meta.get_field(f).column for f in fields}
+        if not any(k["unique"] and set(k["columns"]) == columns for k in keys):
+            raise RuntimeError(f"{name} 고유 키 확인 필요: {sorted(columns)}")
 
 
-def create_tables(apps, schema_editor):
-    db = schema_editor.connection
-    tables = set(db.introspection.table_names())
-    if "event_definition" not in tables:
-        warnings.warn("event_definition 미생성. DBA 적용 후 setup_wish_tree --event-uuid 로 생성하세요.")
-        return
-    if not db.features.supports_partial_indexes:
-        raise RuntimeError("공개 자리 중복 방지를 위해 부분 고유 인덱스가 필요합니다.")
-    models = [apps.get_model("wish_tree", name) for name in ("WishTree", "Note", "Heart", "Report", "Change")]
-    # 기존 DBA 테이블을 덮어쓰거나 열을 변경하지 않는다.
+def validate_tables(db):
+    models = (EventDefinition, WishTree, Note, Heart, Report, Change)
+    missing = {model._meta.db_table for model in models} - set(db.introspection.table_names())
+    if missing:
+        raise RuntimeError("DBA 이벤트 마이그레이션을 먼저 적용하세요. 누락 테이블 " + ", ".join(sorted(missing)))
     with db.cursor() as cursor:
         for model in models:
-            if model._meta.db_table in tables:
-                check_existing(db, cursor, model)
-    for model in models:
-        if model._meta.db_table not in tables:
-            schema_editor.create_model(model)
+            check_existing(db, cursor, model)

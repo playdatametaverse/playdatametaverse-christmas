@@ -8,8 +8,11 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from django.apps import apps
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError, connection, transaction
+from django.core.management import CommandError, call_command
+from django.db import IntegrityError, connection, migrations, transaction
+from django.db.migrations.loader import MigrationLoader
 from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils.timezone import now
 
 from eventing.models import MapFloor, MapZone
@@ -18,24 +21,17 @@ from . import urls
 from .domain import Problem, signature, text
 from .models import EventDefinition, Note, Receipt, Report, WishTree
 from .ports import Context, RewardDelayed
-from .schema_v1 import create_tables
+from .test_schema import create_test_tables
 from .services import Tree
 
 
 class TreeTestCase(TestCase):
     @classmethod
     def setUpClass(cls):
-        # 외부 DBA 스키마가 없는 Django 테스트 DB에만 최소 대역을 만든다.
-        tables = set(connection.introspection.table_names())
-        if "event_definition" not in tables:
+        # DBA 마이그레이션이 있는 환경에서는 실제 테이블로 검증한다.
+        if "event_wish_tree" not in connection.introspection.table_names():
             with connection.schema_editor() as editor:
-                editor.create_model(EventDefinition)
-        if "event_wish_tree" not in tables:
-            with connection.schema_editor() as editor:
-                create_tables(apps, editor)
-        if "event_pending_result" not in tables:
-            with connection.schema_editor() as editor:
-                editor.create_model(Receipt)
+                create_test_tables(editor)
         super().setUpClass()
 
     @classmethod
@@ -54,26 +50,36 @@ class TreeTestCase(TestCase):
 
 
 class SchemaTests(TreeTestCase):
-    def test_existing_schema_is_reused_without_ddl(self):
-        editor = Mock(connection=connection)
-        create_tables(apps, editor)
-        editor.create_model.assert_not_called()
-        self.assertTrue(WishTree.objects.filter(pk=self.tree).exists())
+    def test_setup_reuses_existing_schema_without_ddl(self):
+        with CaptureQueriesContext(connection) as queries:
+            call_command("setup_wish_tree", event_uuid=self.event, stdout=Mock())
+        for query in queries:
+            self.assertNotRegex(query["sql"], r"(?i)^\s*(CREATE|ALTER|DROP|TRUNCATE)\b")
+        self.assertEqual(WishTree.objects.get(event_id=self.event).pk, self.tree)
 
-    def test_no_ddl_when_shared_season_table_is_missing(self):
-        editor = Mock()
-        editor.connection.introspection.table_names.return_value = []
-        with self.assertWarnsRegex(UserWarning, "event_definition"):
-            create_tables(apps, editor)
-        editor.create_model.assert_not_called()
+    def test_setup_refuses_missing_tables_without_creating_them(self):
+        with patch.object(connection.introspection, "table_names", return_value=["event_definition"]):
+            with self.assertRaisesRegex(CommandError, "event_wish_note"):
+                call_command("setup_wish_tree", event_uuid=self.event)
 
-    def test_tree_owns_only_the_five_db05_tables(self):
-        expected = {"event_wish_tree", "event_wish_note", "event_wish_heart", "event_wish_report",
-                    "event_wish_note_action"}
-        managed = {model._meta.db_table for model in apps.get_app_config("wish_tree").get_models()
-                   if model._meta.managed}
-        self.assertEqual(managed, expected)
+    def test_wish_tree_does_not_manage_dba_tables(self):
+        expected = {"event_definition", "event_pending_result", "event_wish_tree", "event_wish_note",
+                    "event_wish_heart", "event_wish_report", "event_wish_note_action"}
+        models = list(apps.get_app_config("wish_tree").get_models())
+        self.assertEqual({model._meta.db_table for model in models}, expected)
+        for model in models:
+            self.assertFalse(model._meta.managed)
+            self.assertFalse(model._meta.constraints or model._meta.indexes)
         self.assertTrue(expected.issubset(connection.introspection.table_names()))
+
+    def test_wish_migrations_have_no_database_operations(self):
+        loader = MigrationLoader(connection)
+        for key in (("wish_tree", "0001_initial"), ("wish_tree", "0002_event_wish_tables")):
+            for operation in loader.graph.nodes[key].operations:
+                self.assertIsInstance(operation, migrations.SeparateDatabaseAndState)
+                self.assertEqual(operation.database_operations, [])
+        state = loader.project_state([("wish_tree", "0002_event_wish_tables")])
+        self.assertFalse(any(model._meta.managed for model in state.apps.get_app_config("wish_tree").get_models()))
 
     def test_database_rejects_invalid_note_and_duplicate_public_slot(self):
         fields = dict(tree_id=self.tree, author_id=self.new_user(), received_at=now(),
