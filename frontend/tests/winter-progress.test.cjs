@@ -31,15 +31,13 @@ test('튜토리얼은 일반 보너스를 합산하지 않고, 동점은 공동 
   assert.equal(p.finish(1,14000,true).current.rank,1);
   assert.equal(p.finish(1,13000,true).current.rank,2);
 });
-test('학습 시연은 정답을 종료 시 정산하고 과목 및 난이도별로 분리한다',()=>{
+test('학습 순위는 완료된 정답을 하루 한 번 반영하며 시연 잔액은 변경하지 않는다',()=>{
   const p=preview();
-  assert.equal(p.answer('sql','advanced','q1').points,30);
-  assert.equal(p.answer('sql','advanced','q1').points,0);
+  const questions=[{question_id:1,outcome:'retry_correct'},{question_id:2,outcome:'incorrect'}];
   assert.equal(p.study('sql','advanced').mine.value,0);
-  assert.equal(p.settle('sql','advanced').points,30);
-  assert.equal(p.answer('sql','advanced','q1').points,0);
-  assert.equal(p.settle('sql','advanced').balance,30);
-  assert.equal(p.study('sql','advanced').mine.value,1);
+  assert.equal(p.completedStudy('sql','advanced',questions).mine.value,1);
+  assert.equal(p.completedStudy('sql','advanced',questions).mine.value,1);
   assert.equal(p.study('sql','beginner').mine.value,0);
   assert.equal(p.study('python','advanced').mine.value,0);
+  assert.equal(p.finish(2,0,false).balance,0);
 });

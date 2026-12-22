@@ -66,16 +66,11 @@
     if (Array.isArray(result.newly_completed) && result.newly_completed.length) window.dispatchEvent(new CustomEvent('campus:achievement-earned', {detail: result}));
     return result;
   }
-  const fetchSessionResult = () => request(`sessions/${state.sessionId}/`);
 
   function showBalance(balance) {
     if (!Number.isSafeInteger(balance) || balance < 0) return;
     $('learning-wallet').textContent = `보유 ${balance.toLocaleString('ko-KR')}P`;
     window.dispatchEvent(new CustomEvent('campus:wallet', {detail: {balance}}));
-  }
-
-  function refreshBalance() {
-    return request('wallet/').then(data => showBalance(data.balance)).catch(() => {});
   }
 
   function clearError() {
@@ -137,7 +132,7 @@
   }
 
   function showHome() {
-    if(state.sessionId && state.difficulty)window.WinterProgress?.settle(state.subject,state.difficulty);
+    state.pendingPoints=0;
     clearError();
     Object.assign(state, {sessionId: null, questionType: null, difficulty: null, currentOrder: 1,
       totalQuestions: 0, question: null, selectedAnswer: null, selectedChoiceUuid: null, questionFinalized: false, attemptCount: 0, feedback: null});
@@ -229,6 +224,7 @@
         if(session.completed_at){sessionStorage.removeItem(`learning:${state.subject}:${state.questionType}`);return false;}
         if(session.difficulty!==difficulty)return false;
         state.sessionId=session.session_id;state.difficulty=session.difficulty;
+        state.pendingPoints=session.points_summary.pending_total||0;
         const next=session.questions.find(q=>!q.is_finalized);
         await loadQuestion(next?next.question_order:session.total_questions);
         return true;
@@ -240,6 +236,7 @@
     run('학습을 준비하는 중...', async () => {
       if (state.screen === 'difficulty' && await resumeSelectedDifficulty(difficulty)) return;
       const session = await createSession();
+      state.pendingPoints=0;
       showBalance(session.points_summary?.wallet_balance);
       state.sessionId = session.session_id;sessionStorage.setItem(`learning:${state.subject}:${state.questionType}`,String(session.session_id));
       state.totalQuestions = session.total_questions;
@@ -274,16 +271,11 @@
     $('feedback-explanation').textContent = data.answer_revealed ? (data.explanation || '') : '';
     $('feedback-explanation').hidden = !data.answer_revealed || !data.explanation;
     $('attempt-text').textContent = data.is_correct ? (data.outcome === 'first_try_correct' ? '첫 시도 정답' : '재시도 후 정답') : data.is_finalized ? '이번 문제는 최종 오답으로 처리됩니다.' : `남은 기회: ${data.remaining_attempts}회`;
-    const points = data.points;
-    $('feedback-points').hidden = !points;
-    $('feedback-points').textContent = points?.status === 'granted' ? `+${points.granted_points}P 적립 완료` : points?.status === 'not_connected' ? '이전 학습 기록 · 포인트 지급 내역 없음' : '이번 답안 적립 0P';
-    showBalance(points?.balance_after);
-    if(window.WinterProgress && data.is_correct && panel.open){
-      const {points:amount,total}=WinterProgress.answer(state.subject,state.difficulty,state.question.question_uuid);
-      $('feedback-points').hidden=false;
-      $('feedback-points').textContent+=' · 시연 +'+amount+'조각';
-      $('learning-wallet').textContent='시연 지급 예정 '+total+'조각';
+    if(data.points?.status==='pending_set'){
+      state.pendingPoints=(state.pendingPoints||0)+data.points.quoted_points;
     }
+    $('feedback-points').hidden=false;
+    $('feedback-points').textContent='10문제 완료 시 지급 예정 · '+(state.pendingPoints||0).toLocaleString('ko-KR')+'P';
     $('feedback').hidden = false;
     $('retry-answer-button').hidden = data.is_finalized;
     $('next-button').hidden = !data.is_finalized;
@@ -304,7 +296,7 @@
     if(!state.pendingSubmission){state.pendingSubmission={answer,uuid:newSubmissionUuid(),choiceUuid:state.questionType==='multiple_choice'?state.selectedChoiceUuid:null};sessionStorage.setItem(`learning:submission:${state.sessionId}:${state.currentOrder}`,JSON.stringify(state.pendingSubmission));}
     if(state.pendingSubmission.answer!==answer){showError(new Error('이전 제출의 처리 여부를 먼저 확인해주세요. 같은 답안을 다시 제출하면 중복 저장되지 않습니다.'));return;}
     run('답안을 제출하는 중...', async () => {
-      try { showFeedback(await submitAnswer(answer));sessionStorage.removeItem(`learning:submission:${state.sessionId}:${state.currentOrder}`);state.pendingSubmission=null; await refreshBalance(); }
+      try { showFeedback(await submitAnswer(answer));sessionStorage.removeItem(`learning:submission:${state.sessionId}:${state.currentOrder}`);state.pendingSubmission=null; }
       catch (error) {
         if (error.code === 'question_finalized' || error.code === 'attempt_limit_reached') await loadQuestion(state.currentOrder);
         else {if(error.status&&error.status<500){state.pendingSubmission=null;sessionStorage.removeItem(`learning:submission:${state.sessionId}:${state.currentOrder}`);}throw error;}
@@ -367,9 +359,7 @@
     showBalance(points?.wallet_balance);
     $('score-ring').style.setProperty('--score-angle', `${Math.max(0, Math.min(100, data.final_accuracy)) * 3.6}deg`);
     if(window.WinterProgress && panel.open){
-      const record=WinterProgress.settle(state.subject,state.difficulty);
-      $('result-points').textContent+=' · 시연 +'+record.points+'조각';
-      $('learning-wallet').textContent='시연 잔액 '+record.balance+'조각';
+      const record=WinterProgress.completedStudy(state.subject,state.difficulty,data.questions);
       drawStudyRanks($('result-rank'),record);
     }
     showScreen('result', 'result-title');
@@ -380,8 +370,7 @@
     if (state.busy || !state.questionFinalized) return;
     if (state.currentOrder === state.totalQuestions) {
       const finish = () => run('학습 결과를 정리하는 중...', async () => {
-        await completeSession();
-        showResult(await fetchSessionResult());
+        showResult(await completeSession());
       }, finish);
       finish();
     } else {
@@ -480,7 +469,7 @@
         await fetchCsrf();
         const content = await post('content-open/', {subject, question_type:type});
         showBalance(content.wallet_balance);
-        descriptions.forEach((node,index)=>{const level=['beginner','intermediate','advanced'][index];node.textContent=`${texts[index]} · 정답 ${content.points_by_difficulty[level]}P`;});
+        descriptions.forEach((node,index)=>{const level=['beginner','intermediate','advanced'][index];node.textContent=`${texts[index]} · 10문제 완료 시 정답당 ${content.points_by_difficulty[level]}P`;});
 
       }, prepare);
       prepare();

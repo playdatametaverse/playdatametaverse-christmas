@@ -99,6 +99,7 @@ class QuestionChoice(models.Model):
 
 class LearningSession(models.Model):
     session_id = models.BigAutoField(primary_key=True)
+    settlement_uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     subject = models.CharField(max_length=10, choices=Subject.choices, default=Subject.PYTHON)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='learning_sessions')
     question_type = models.CharField(max_length=20, choices=QuestionType.choices)
@@ -116,7 +117,7 @@ class LearningSession(models.Model):
 
     def clean(self):
         old = type(self).objects.filter(pk=self.pk).first() if self.pk else None
-        if old and any(getattr(old, f) != getattr(self, f) for f in ('user_id', 'subject', 'question_type', 'difficulty', 'total_questions')):
+        if old and any(getattr(old, f) != getattr(self, f) for f in ('user_id', 'subject', 'question_type', 'difficulty', 'total_questions', 'settlement_uuid')):
             raise ValidationError('생성된 세션의 사용자, 유형, 난이도, 문제 수는 변경할 수 없습니다.')
 
     def save(self, *args, **kwargs):

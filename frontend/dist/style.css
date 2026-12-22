@@ -60,3 +60,28 @@
 
 
 body #spaceGuideClose {position:absolute}
+
+#arenaWarning{
+  position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:1000;pointer-events:none;
+  width:max-content;max-width:94vw;padding:1.12em .9em .84em;border:3px solid #ffedba;border-radius:22px;
+  background:linear-gradient(#b2253d,#8e122c);color:#fff9ea;font-size:clamp(16px,4.3vw,26px);
+  font-weight:800;text-align:center;word-break:keep-all;text-shadow:0 2px 2px #690b20;
+  box-shadow:0 3px 0 #651429,0 10px 28px #32161b55;
+}
+#arenaWarning::before{content:"";position:absolute;inset:5px;border:1px solid #efbd79;border-radius:15px}
+#arenaWarning svg{position:absolute;width:5.6em;top:-1.3em;left:50%;transform:translateX(-50%);filter:drop-shadow(0 2px 1px #54142a55)}
+#arenaWarning span{margin:0 .55em;color:#ffdfa0}
+@media(max-width:390px){#arenaWarning span{display:none}}
+#arenaDialog{width:min(510px,calc(100vw - 32px));word-break:keep-all}
+#arenaDialog dl{display:grid;grid-template-columns:auto 1fr;gap:12px 20px;margin:0 0 20px;font-size:15px;line-height:1.55}
+#arenaDialog dt{color:#08665d;font-weight:800}
+#arenaDialog dd{margin:0}
+#arenaDialog kbd{padding:1px 6px;border:1px solid #c6d8dc;border-bottom-width:2px;border-radius:6px;background:white;color:#204655;font:700 14px system-ui}
+.arena-rooms{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center;font-size:14px;line-height:1.55}
+.arena-rooms>div{padding:12px 8px;background:#fff3e3;border-radius:14px}
+.arena-rooms>div+div{background:#e8f6ff}
+.arena-rooms span{font-size:32px}
+.arena-rooms strong{display:block;font-size:16px;margin-bottom:5px}
+#arenaDialog p{text-align:center;font-size:14px;margin:18px 0}
+#arenaError{color:#ab2518}
+#arenaEnter{width:100%;min-height:46px;font-size:16px}
