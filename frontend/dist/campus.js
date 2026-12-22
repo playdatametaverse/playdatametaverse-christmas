@@ -314,7 +314,8 @@
   function showDetail(item,{keyboard=false}={}){
     if(item.id==='christmas-signature-tree'){
       if(nearby!==item||isDialogOpen()||!window.CampusWishTree?.near(D,player))return;
-      keys.clear();player.moving=false;presence.setInput([]);poke.stop(true);
+      keys.clear();player.moving=false;presence.setInput([]);
+      if(typeof snow!=='undefined')snow.stop();
       window.CampusWishTree.open(dialog);return;
     }
     if(item.type==='winter-lift'){
