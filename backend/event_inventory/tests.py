@@ -1,8 +1,9 @@
+import threading
 import uuid
 
 from django.contrib.auth import get_user_model
-from django.db import transaction
-from django.test import TestCase, override_settings
+from django.db import connection, transaction
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
 from christmas.models import EventDefinition, Inventory, InventoryLedger, MarketOrder
@@ -77,8 +78,25 @@ class InventoryTests(TestCase):
         self.assertCode('invalid_reason_code', reason_code='UNKNOWN', note=1)
         for note in (0, True, 1.5, '1', None):
             self.assertCode('invalid_change', note=note)
-        with self.assertRaises(service.InventoryError):
-            service.change_inventory(self.user, reason_code='PURCHASE', source_uuid=None, note=1)
+        for bad in ({'source_uuid': 'abc'}, {'request_uuid': 'abc'}):
+            self.assertCode('invalid_source', note=1, **bad)
+        for reason_code, changes in (('SNOWBALL_FIRE', {'snowball': 1}), ('SNOWBALL_FIRE', {'note': -1}),
+                                     ('NOTE_USE', {'note': 1}), ('PURCHASE', {'note': -1}), ('PURCHASE', {'reserve': 1})):
+            self.assertCode('invalid_change', reason_code=reason_code, source_uuid=uuid.uuid4(), **changes)
+
+    def test_snowball_limit_and_reserve_refill(self):
+        self.hold(snowball_count=990)
+        self.change(snowball=10)
+        self.assertCode('limit_exceeded', snowball=1)
+        self.hold(snowball_reserve=1)
+        shot = uuid.uuid4()
+        fire = dict(reason_code='SNOWBALL_FIRE', source_uuid=shot)
+        first, _ = self.change(**fire, snowball=0, reserve=-1)
+        self.assertEqual((first.action_uuid, first.snowball_after, first.reserve_after), (shot, 1000, 0))
+        # The reserve is empty on the retry, so the caller now splits the same shot differently.
+        self.assertEqual(self.change(**fire, snowball=-1), (first, False))
+        self.assertEqual(self.change(reason_code='SNOWBALL_FIRE', source_uuid=str(shot).upper(), snowball=-1), (first, False))
+        self.assertCode('insufficient_inventory', reason_code='SNOWBALL_FIRE', source_uuid=uuid.uuid4(), reserve=-1)
 
     def test_failed_change_also_restores_points(self):
         grant_points(self.user, 100, reason_code='TEST_GRANT', request_uuid=uuid.uuid4())
@@ -93,3 +111,31 @@ class InventoryTests(TestCase):
         for event in (None, uuid.uuid4()):
             with override_settings(SNOW_ARENA_EVENT_UUID=event):
                 self.assertCode('event_not_configured', source_uuid=uuid.uuid4(), note=1)
+
+
+@override_settings(SNOW_ARENA_EVENT_UUID=EVENT)
+class ConcurrentInventoryTests(TransactionTestCase):
+    def test_simultaneous_shots_never_use_more_than_held(self):
+        user = get_user_model().objects.create_user(username='inventory_race')
+        EventDefinition.objects.create(event_uuid=EVENT, event_type='CAMPAIGN', event_name='시즌')
+        service.ensure_inventory(user)
+        Inventory.objects.update(big_snowball_count=5)
+        results, start = [], threading.Barrier(12)
+
+        def fire():
+            try:
+                start.wait()
+                service.change_inventory(user, reason_code='BIG_SNOWBALL_FIRE', source_uuid=uuid.uuid4(), big_snowball=-1)
+                results.append('fired')
+            except service.InventoryError as error:
+                results.append(error.code)
+            finally:
+                connection.close()
+
+        threads = [threading.Thread(target=fire) for _ in range(12)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertEqual((results.count('fired'), results.count('insufficient_inventory')), (5, 7))
+        self.assertEqual((Inventory.objects.get().big_snowball_count, InventoryLedger.objects.count()), (0, 5))
