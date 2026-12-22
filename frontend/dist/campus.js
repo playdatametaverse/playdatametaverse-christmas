@@ -146,7 +146,7 @@
     focusPlayer();
     const r=D.rooms.find(room=>room.id===serverHints.roomId);if(r&&r.id!==lastRoom){lastRoom=r.id;spaceGuide.setRoom(r.id);$('currentRoom').textContent=r.name;for(const b of document.querySelectorAll('[data-room]')){b.classList.toggle('active',b.dataset.room===r.id);b.setAttribute('aria-current',b.dataset.room===r.id?'location':'false');}}
     nearby=D.objects.find(object=>object.id===serverHints.nearbyId&&object.id!=='roof-ad-board')||null;
-    $('interactionPrompt').hidden=!nearby;if(nearby){$('interactionPrompt').querySelector('span').textContent=nearby.name;$('interactionPrompt').querySelector('button').textContent=nearby.type==='winter-arcade'?'플레이':nearby.type==='sliding-door'?'열기 / 닫기':'보기';}
+    $('interactionPrompt').hidden=!nearby;if(nearby){$('interactionPrompt').querySelector('span').textContent=nearby.name;$('interactionPrompt').querySelector('button').textContent=nearby.action==='study_desk'?'학습하기':nearby.type==='winter-arcade'?'플레이':nearby.type==='sliding-door'?'열기 / 닫기':'보기';}
     render(t);requestAnimationFrame(update);
   }
   function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,2800);}
@@ -273,6 +273,13 @@
         },100);
       };
       dialog.addEventListener('close',()=>{clearInterval(timer);panel.remove();},{once:true});
+      return;
+    }
+    if(item.action==='study_desk'){
+      if(nearby!==item||isDialogOpen())return;
+      if(!window.CampusLearning?.choose){toast('로그인 후 학습할 수 있어요.');return;}
+      keys.clear();player.moving=false;presence.setInput([]);poke.stop(true);
+      window.CampusLearning.choose(item.subject);
       return;
     }
     if(item.type==='winter-arcade'){

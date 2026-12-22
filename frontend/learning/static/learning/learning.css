@@ -85,3 +85,28 @@
 .classroom-screen,.classroom-screen::backdrop{background:#d8b8bd}
 .classroom-screen #classroomCanvas:focus-visible{outline-color:#a66c77}
 .classroom-screen .classroom-footer{border-color:#dfb995;background:#fff6e9f2;color:#67434b;box-shadow:0 5px 24px #50252b24}
+
+/* 18층 학생 책상의 문제 유형 선택 */
+#learningDialog:has(#home-screen:not([hidden])) {
+  width:min(480px,calc(100vw - 24px));max-width:480px;border:1px solid #a6d4cc;
+  border-radius:20px;box-shadow:0 20px 65px #061d3670;padding:0
+}
+#learningDialog:has(#home-screen:not([hidden]))::backdrop{background:#09223785}
+#learningDialog:has(#home-screen:not([hidden])) .learning-popup-header{
+  background:#11473f;color:#fff5d9;padding:9px 16px 9px 22px;border-bottom:3px solid #e9c381
+}
+#learningDialog:has(#home-screen:not([hidden])) #learning-wallet{display:none}
+#learningDialog:has(#home-screen:not([hidden])) main{background:linear-gradient(#ebf7f4,#fffaf1);padding:24px 18px}
+#learningDialog #home-title{font-size:clamp(17px,4vw,21px);color:#163e41;text-align:center;outline:none;margin:0 0 20px}
+#learningDialog .study-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#learningDialog .study-options button{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  padding:22px 4px;border-radius:15px;background:#fff;color:#14594f;
+  border:2px solid #b7ddd4;box-shadow:0 4px #bed8cf;cursor:pointer;
+  transition:transform .15s,border-color .15s
+}
+#learningDialog .study-options button+button{color:#93374a;border-color:#efc5c1;box-shadow:0 4px #e6c6bf}
+#learningDialog .study-options button:is(:hover,:focus-visible){transform:translateY(-3px);border-color:currentColor;outline-offset:3px}
+#learningDialog .study-options svg{width:66px;height:66px;stroke:currentColor;stroke-width:3;stroke-linejoin:round;stroke-linecap:round;fill:none;margin-bottom:6px}
+#learningDialog .study-options strong{font-size:20px}
+#learningDialog .study-options small{font-size:clamp(11px,2.7vw,13px);color:#495960;word-break:keep-all}
