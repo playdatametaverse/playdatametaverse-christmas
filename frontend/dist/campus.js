@@ -313,6 +313,11 @@
     });
   }
   function showDetail(item,{keyboard=false}={}){
+    if(item.id==='christmas-signature-tree'){
+      if(nearby!==item||isDialogOpen()||!window.CampusWishTree?.near(D,player))return;
+      keys.clear();player.moving=false;presence.setInput([]);poke.stop(true);
+      window.CampusWishTree.open(dialog);return;
+    }
     if(item.type==='winter-lift'){
       if(!keyboard||nearby!==item||isDialogOpen())return;
       showDetail({name:item.name,description:'아래 버튼을 눌러 보세요.'});
