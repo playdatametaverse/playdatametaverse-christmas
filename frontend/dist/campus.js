@@ -199,7 +199,7 @@
     const paused=menuBlocked||social.isTyping||editing(document.activeElement)||player.combat?.frozen||!presence.connected;
     if(paused&&keys.size&&!classroom.blocking)releaseControls();
     if(notice&&!paused){toast(notice);notice='';}
-    if(!presence.connected&&!$('snowHud').hidden)snow.reset();else if(paused)snow.stop();
+    if(!presence.connected&&snow.hasStock)snow.reset();else if(paused)snow.stop();
     if(!classroom.blocking)presence.setInput(paused?[]:[...keys],snow.held);
     // Keep the local visual immediate and continuous while Ctrl is physically
     // down; the server remains authoritative for everyone else.

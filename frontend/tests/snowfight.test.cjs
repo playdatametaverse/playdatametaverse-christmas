@@ -6,7 +6,7 @@ const fs=require('node:fs');
 test('점프 중 발사한 눈은 본인과 상대 화면에서 발사 높이를 한 번만 반영한다',()=>{
   let now=360;
   const window={matchMedia:()=>({matches:false}),dispatchEvent(){}};
-  const document={getElementById:()=>({querySelectorAll:()=>[]})};
+  const document={getElementById:()=>({}),querySelectorAll:()=>[]};
   for(const script of ['jump','snowfight']){
     vm.runInNewContext(fs.readFileSync(require.resolve('../dist/'+script+'.js'),'utf8'),
       {window,document,performance:{now:()=>now}});
@@ -34,7 +34,7 @@ test('재고 복구와 일시정지 해제 뒤에는 새 입력만 발사한다'
   const window={matchMedia:()=>({matches:false}),dispatchEvent(){}};
   const sent=[],control={classList:{toggle(){}},style:{setProperty(){}},querySelector:()=>({})};
   const buttons=['z','f'].map(throwKey=>({...control,dataset:{throw:throwKey}}));
-  const document={getElementById:()=>({...control,querySelectorAll:()=>buttons})};
+  const document={getElementById:()=>({...control}),querySelectorAll:()=>buttons};
   vm.runInNewContext(fs.readFileSync(require.resolve('../dist/snowfight.js'),'utf8'),{window,document,CustomEvent});
   const ui=window.CampusSnow.create({presence:{connected:true},blocked:()=>false,
     notify(){},send:held=>sent.push([...held])});
@@ -50,9 +50,9 @@ test('재고 복구와 일시정지 해제 뒤에는 새 입력만 발사한다'
 
 test('결빙 중 피해 숫자를 숨기고 보호와 회복 상태를 표시한다',()=>{
   const window={matchMedia:()=>({matches:false}),dispatchEvent(){}};
-  const button={dataset:{throw:'z'}},hud={classList:{toggle(){}},querySelectorAll:()=>[button,{dataset:{throw:'f'}}]};
+  const button={dataset:{throw:'z'}},hud={classList:{toggle(){}}};
   const nodes={snowHud:hud,snowPack:{},snowMeter:{style:{setProperty(){}}},snowStatus:{},snowSmall:{},snowBig:{},snowHealth:{}};
-  const document={getElementById:id=>nodes[id]};
+  const document={getElementById:id=>nodes[id],querySelectorAll:()=>[button,{dataset:{throw:'f'}}]};
   vm.runInNewContext(fs.readFileSync(require.resolve('../dist/snowfight.js'),'utf8'),{window,document,CustomEvent});
   const ui=window.CampusSnow.create({});
   const labels=[],circles=[];
@@ -82,16 +82,18 @@ test('F는 눈싸움장 안에서만 발사하고 승인된 잔량을 상점에 
   const window={matchMedia:()=>({matches:false}),dispatchEvent:event=>events.push(event)};
   const big={};
   window.CampusStock={snow:value=>big.textContent=value.big};
-  const node={querySelectorAll:()=>buttons,classList:{toggle(){}},style:{setProperty(){}}};
-  const document={getElementById:id=>id==='snowBig'?big:node};
+  const node={classList:{toggle(){}},style:{setProperty(){}}};
+  const document={getElementById:id=>id==='snowPack'?{}:node,querySelectorAll:()=>buttons};
   class CustomEvent{constructor(type,{detail}){this.type=type;this.detail=detail;}}
   vm.runInNewContext(fs.readFileSync(require.resolve('../dist/snowfight.js'),'utf8'),{window,document,CustomEvent});
   const ui=window.CampusSnow.create({presence:{connected:true},blocked:()=>false,notify(){},send:k=>sent.push([...k])});
   const enter=zone=>ui.sync({main:{},arena:{zone},snow:{inventory:{small:0,big:1}}});
   enter('outside');ui.press('f');
+  assert.equal(node.hidden,true);
   enter('warm');ui.press('f');
   assert.deepEqual(sent,[]);
   enter('arena');ui.press('f');
+  assert.equal(node.hidden,false);
   assert.deepEqual(sent,[['f']]);
   assert.equal(big.textContent,1);
   ui.receive({type:'snow_approved',inventory:{small:0,big:0}});
@@ -105,8 +107,8 @@ test('눈더미 근처에서 한 번만 제작하고 취소와 완료를 반영�
   const window={matchMedia:()=>({matches:false}),dispatchEvent(){},CampusStock:{snow:v=>stock.push(v.small)}};
   const pack={classList:{toggle(){}},querySelector:()=>label};
   const buttons=['z','f'].map(key=>({dataset:{throw:key}}));
-  const node={classList:{toggle(){}},querySelectorAll:()=>buttons,style:{setProperty(){}}};
-  const document={getElementById:id=>id==='snowPack'?pack:node};
+  const node={classList:{toggle(){}},style:{setProperty(){}}};
+  const document={getElementById:id=>id==='snowPack'?pack:node,querySelectorAll:()=>buttons};
   vm.runInNewContext(fs.readFileSync(require.resolve('../dist/snowfight.js'),'utf8'),{window,document,CustomEvent,crypto});
   const presence={connected:true,command:async(action,data)=>requests.push({action,data})};
   const ui=window.CampusSnow.create({presence,blocked:()=>false,focus(){},notify:m=>messages.push(m)});

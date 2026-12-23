@@ -97,11 +97,11 @@
   }
 
   function create({presence,player,notify,blocked,send,focus}){
-    const hud=$('snowHud'),packButton=$('snowPack'),buttons=[...hud.querySelectorAll('[data-throw]')];
+    const hud=$('snowHud'),packButton=$('snowPack'),buttons=[...document.querySelectorAll('[data-throw]')];
     const held=new Set(),shots=new Map(),bursts=[];
     let zone='outside',counts=null,packing=false,starting=false;
     function stock(value){
-      hud.hidden=!value;
+      hud.hidden=!value||zone==='outside';
       if(!value){counts=null;stop();return;}
       if(!counts||counts.small!==value.small||counts.big!==value.big){
         window.CampusStock?.snow(value);
@@ -116,7 +116,6 @@
       const combat=state.main.combat||{};
       stock(state.snow?.inventory);
       hud.hidden=hud.hidden||!!state.interior;
-      $('snowHealth').hidden=zone==='outside';
       const damage=combat.damage||0;
       const status=combat.unavailable?'연결 확인 중':combat.frozen?'결빙 중':combat.protectedUntil?'보호 중':
         zone==='warm'?'몸 녹이는 방':zone==='packing'?'눈 뭉치는 방':'눈싸움장';
@@ -133,19 +132,15 @@
       }
       for(const b of buttons)b.disabled=!!(combat.frozen||combat.unavailable||zone==='warm'||(zone==='outside'&&b.dataset.throw==='f'));
     }
-    function update(){
-      for(const b of buttons)b.classList.toggle('held',b.dataset.throw===[...held].at(-1));
-      send(held);
-    }
     function press(k){
       if(blocked()||held.has(k)||!presence.connected)return;
       if(zone==='warm')return notify('몸 녹이는 방에서는 던질 수 없어요.');
       if(zone==='outside'&&k==='f')return notify('큰 눈덩이는 눈싸움장에서만 던질 수 있습니다.');
       if(!counts)return notify('눈덩이 재고를 확인할 수 없어요.');
-      held.add(k);update();
+      held.add(k);send(held);
     }
-    function release(k){if(held.delete(k))update();}
-    function stop(){if(held.size){held.clear();update();}}
+    function release(k){if(held.delete(k))send(held);}
+    function stop(){if(held.size){held.clear();send(held);}}
     async function pack(cancel=false){
       if(blocked()||!presence.connected||packButton.disabled||packButton.hidden||hud.hidden)return;
       if(!cancel&&(packing||starting))return;
@@ -245,6 +240,7 @@
     function pause(){stop();shots.clear();bursts.length=0;}
     function reset(){pause();stock(null);}
     return {press,release,stop,held,receive,sync,draw,pause,reset,pack,
+      get hasStock(){return !!counts;},
       get nearPile(){return !hud.hidden&&!packButton.hidden;},get packing(){return packing||starting;}};
   }
   window.CampusSnow={create,actor,guard};
