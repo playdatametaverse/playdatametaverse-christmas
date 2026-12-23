@@ -12,8 +12,9 @@ from christmas.models import EventDefinition, Inventory, InventoryLedger
 REASONS = {
     'PURCHASE': ('order_id', 1, {'note', 'snowball', 'big_snowball'}),
     'NOTE_USE': ('note_id', -1, {'note'}),
-    'TUTORIAL_NOTE_REWARD': ('note_id', 1, {'snowball', 'reserve'}),
-    'SNOWBALL_FIRE': ('action_uuid', -1, {'snowball', 'reserve'}),
+    'TUTORIAL_NOTE_REWARD': ('note_id', 1, {'snowball'}),
+    'SNOWBALL_CRAFT': ('action_uuid', 1, {'snowball'}),
+    'SNOWBALL_FIRE': ('action_uuid', -1, {'snowball'}),
     'BIG_SNOWBALL_FIRE': ('action_uuid', -1, {'big_snowball'}),
 }
 # Same limits as the table constraints.
@@ -39,9 +40,15 @@ def parse_uuid(value):
         raise InventoryError('원본 번호나 요청 번호를 확인해 주세요.', 'invalid_source') from None
 
 
-def net_change(note, snowball, reserve, big_snowball):
-    # How snowballs split between held and reserve depends on the count at that moment, so a retry may split differently.
-    return note, snowball + reserve, big_snowball
+def tutorial_reward_snowballs(event_id, user_id, note_id):
+    """TUT05: a capped award of zero is a receipt, not a missing payment."""
+    return InventoryLedger.objects.filter(
+        inventory__event_id=event_id, inventory__user_id=user_id,
+        note_id=note_id, reason_code='TUTORIAL_NOTE_REWARD',
+    ).filter(
+        Q(snowball_delta=50, snowball_after__gte=50)
+        | Q(snowball_after=1000, snowball_delta__range=(0, 49))
+    ).values_list('snowball_delta', flat=True).first()
 
 
 def ensure_inventory(user):
@@ -73,21 +80,33 @@ def change_inventory(user, *, reason_code, source_uuid, request_uuid=None,
     source_uuid = parse_uuid(source_uuid)
     request_uuid = None if request_uuid is None else parse_uuid(request_uuid)
     deltas = {'note': note, 'snowball': snowball, 'reserve': reserve, 'big_snowball': big_snowball}
+    reward = reason_code == 'TUTORIAL_NOTE_REWARD'
     if (any(type(delta) is not int for delta in deltas.values()) or sum(deltas.values()) * direction <= 0
+            or (reward and snowball != 50)
+            or (reason_code == 'SNOWBALL_FIRE' and snowball != -1)
+            or (reason_code == 'SNOWBALL_CRAFT' and snowball > 100)
             or not {item for item, delta in deltas.items() if delta} <= items):
         raise InventoryError('변경할 수량을 확인해 주세요.', 'invalid_change')
     # Joins the caller's transaction, so a failed purchase or registration also undoes this change.
     with transaction.atomic():
         inventory = lock_inventory(user)
-        same = Q(reason_code=reason_code, **{source: source_uuid})
+        # All snowball actions share one unique action UUID per inventory.
+        same = Q(**{source: source_uuid})
+        if source != 'action_uuid':
+            same &= Q(reason_code=reason_code)
         if request_uuid is not None:
             same |= Q(request_uuid=request_uuid)
         previous = InventoryLedger.objects.filter(same, inventory=inventory).first()
         if previous:
             if (previous.reason_code != reason_code or getattr(previous, source) != source_uuid
-                    or net_change(*(getattr(previous, item + '_delta') for item in deltas)) != net_change(**deltas)):
+                    or (not reward and any(getattr(previous, item + '_delta') != value
+                                           for item, value in deltas.items()))):
                 raise InventoryError('이미 다른 내용으로 처리한 요청입니다.', 'request_conflict', 409)
             return previous, False
+        if reward:
+            # Cap only the first request, under the stock lock. A replay after firing
+            # must return the original ledger row, even if it credited zero.
+            deltas['snowball'] = min(50, ITEMS['snowball'][2] - inventory.snowball_count)
         after = {}
         for item, (field, label, limit) in ITEMS.items():
             after[item] = getattr(inventory, field) + deltas[item]

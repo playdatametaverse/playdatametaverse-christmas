@@ -85,8 +85,7 @@ def _state(p, conn, now, window):
                 now=now.timestamp(), closesAt=(window["ends"] if window else now).timestamp(), panel=conn.panel,
                 round=conn.current, shards=wallet_balance(p.user_id),
                 notes=stock.note_count if stock else 0, snowballs=stock.snowball_count if stock else 0,
-                bigSnowballs=stock.big_snowball_count if stock else 0,
-                reserve=stock.snowball_reserve if stock else 0)
+                bigSnowballs=stock.big_snowball_count if stock else 0)
 
 
 def enter(user_id, connection):
@@ -140,7 +139,7 @@ def _call(domain, p, conn, pose, data, now):
         from .motion import ControlError
         require(settings.SNOW_ARENA_EVENT_UUID == p.event_id, "행사 설정을 확인해 주세요.")
         try:
-            order, _ = service.purchase(p.user, "NOTE", data["id"], received_at=now, tutorial_only=True)
+            order, _ = service.purchase(p.user, "NOTE", 1, data["id"], received_at=now, tutorial_only=True)
         except (InventoryError, PointError) as error:
             raise ControlError(str(error)) from error
         require(order.status == "SUCCEEDED" and order.is_tutorial, "쪽지 구매 결과를 확인해 주세요.")

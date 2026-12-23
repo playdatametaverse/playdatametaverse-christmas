@@ -31,9 +31,9 @@ class MarketTests(TestCase):
         ensure_inventory(self.user)
         Inventory.objects.update(**counts)
 
-    def buy(self, product_code='NOTE', request_uuid=None):
+    def buy(self, product_code='NOTE', request_uuid=None, unit_qty=1):
         return self.client.post(URL + 'orders/', json.dumps({
-            'product_code': product_code, 'request_uuid': str(request_uuid or uuid.uuid4())}), content_type='application/json')
+            'product_code': product_code, 'unit_qty': unit_qty, 'request_uuid': str(request_uuid or uuid.uuid4())}), content_type='application/json')
 
     def state(self):
         data = self.client.get(URL).json()
@@ -47,7 +47,7 @@ class MarketTests(TestCase):
         repeated = self.buy(request_uuid=key)
         self.assertEqual((repeated.status_code, repeated.json()), (200, bought.json()))
         self.assertEqual(self.client.get(f'{URL}orders/{key}/').json(), bought.json())
-        self.assertEqual(self.buy('BIG_SNOWBALL').status_code, 201)
+        self.assertEqual(self.buy('BIG_SNOWBALL', unit_qty=5).status_code, 201)
         self.assertEqual(self.state(), (0, 1, 5))
         self.assertEqual([row['description'] for row in self.client.get('/api/points/history/').json()['items'][:2]],
                          ['기프트 마켓 · 큰 눈덩이 5개', '기프트 마켓 · 소원 쪽지 1장'])
@@ -55,14 +55,33 @@ class MarketTests(TestCase):
     def test_limits_never_sell_part_of_a_unit(self):
         self.fund(1000)
         self.hold(note_count=99, big_snowball_count=20)
-        self.assertEqual((self.buy().status_code, self.buy('BIG_SNOWBALL').status_code), (201, 201))
+        self.assertEqual((self.buy().status_code, self.buy('BIG_SNOWBALL', unit_qty=5).status_code), (201, 201))
         self.assertEqual(self.state(), (850, 100, 25))
         self.assertEqual(self.buy().json()['error'], 'limit_exceeded')
         for held in (25, 21):
             self.hold(big_snowball_count=held)
-            refused = self.buy('BIG_SNOWBALL')
+            refused = self.buy('BIG_SNOWBALL', unit_qty=5)
             self.assertEqual((refused.status_code, refused.json()['error']), (409, 'limit_exceeded'))
+            self.assertEqual(refused.json()['order']['status'], 'REJECTED')
         self.assertEqual(self.state(), (850, 100, 21))
+
+    def test_big_snowballs_sell_singly_or_in_fives(self):
+        self.assertEqual(self.client.get(URL).json()['products'][1]['options'],
+                         [{'unit_qty': 1, 'price': 12}, {'unit_qty': 5, 'price': 50}])
+        self.fund(11)
+        self.assertEqual(self.buy('BIG_SNOWBALL').json()['error'], 'insufficient_points')
+        self.fund(38)
+        self.assertEqual(self.buy('BIG_SNOWBALL', unit_qty=5).json()['error'], 'insufficient_points')
+        self.hold(big_snowball_count=24)
+        key = uuid.uuid4()
+        self.assertEqual(self.buy('BIG_SNOWBALL', key).status_code, 201)
+        self.assertEqual(self.buy('BIG_SNOWBALL', key).status_code, 200)
+        changed = self.buy('BIG_SNOWBALL', key, unit_qty=5)
+        self.assertEqual((changed.status_code, changed.json()['error']), (409, 'request_conflict'))
+        self.assertEqual(self.buy('BIG_SNOWBALL').json()['error'], 'limit_exceeded')
+        self.assertEqual(self.state(), (37, 0, 25))
+        order = MarketOrder.objects.get(status='SUCCEEDED')
+        self.assertEqual((order.unit_qty, order.price), (1, 12))
 
     def test_refusal_is_repeated_even_after_points_arrive(self):
         self.fund(99)
@@ -84,6 +103,9 @@ class MarketTests(TestCase):
         self.fund(1000)
         for product_code in ('SNOWBALL', '', None, ['NOTE']):
             self.assertEqual(self.buy(product_code).json()['error'], 'invalid_product')
+        for unit_qty in (0, 2, -1, 25, None, '1', 1.0, True, [1]):
+            self.assertEqual(self.buy('BIG_SNOWBALL', unit_qty=unit_qty).json()['error'], 'invalid_product')
+        self.assertEqual(self.buy(unit_qty=5).json()['error'], 'invalid_product')
         self.assertEqual(self.buy(request_uuid='abc').json()['error'], 'invalid_request_uuid')
         key = uuid.uuid4()
         self.buy(request_uuid=key)

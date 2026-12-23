@@ -84,19 +84,41 @@ class InventoryTests(TestCase):
                                      ('NOTE_USE', {'note': 1}), ('PURCHASE', {'note': -1}), ('PURCHASE', {'reserve': 1})):
             self.assertCode('invalid_change', reason_code=reason_code, source_uuid=uuid.uuid4(), **changes)
 
-    def test_snowball_limit_and_reserve_refill(self):
+    def test_craft_records_only_small_snowballs_once_per_action(self):
+        self.hold(snowball_count=850, snowball_reserve=10, big_snowball_count=5)
+        action = uuid.uuid4()
+        craft = dict(reason_code='SNOWBALL_CRAFT', source_uuid=action)
+        entry, created = self.change(**craft, snowball=100)
+        self.assertTrue(created)
+        self.assertEqual((entry.action_uuid, entry.snowball_delta, entry.snowball_after), (action, 100, 950))
+        self.assertEqual(self.change(**craft, snowball=100), (entry, False))
+        self.assertCode('request_conflict', **craft, snowball=50)
+        self.assertCode('request_conflict', reason_code='SNOWBALL_FIRE', source_uuid=action, snowball=-1)
+        self.change(reason_code='SNOWBALL_CRAFT', source_uuid=uuid.uuid4(), snowball=50)
+        self.assertCode('limit_exceeded', reason_code='SNOWBALL_CRAFT', source_uuid=uuid.uuid4(), snowball=1)
+        row = service.ensure_inventory(self.user)
+        self.assertEqual((row.snowball_count, row.snowball_reserve, row.big_snowball_count), (1000, 10, 5))
+        self.assertEqual(row.ledger.count(), 2)
+
+    def test_craft_rejects_invalid_amounts_and_other_items(self):
+        for changes in (dict(snowball=-1), dict(snowball=0), dict(snowball=101), dict(reserve=1),
+                        dict(snowball=100, reserve=-1), dict(big_snowball=1), dict(note=1)):
+            self.assertCode('invalid_change', reason_code='SNOWBALL_CRAFT', source_uuid=uuid.uuid4(), **changes)
+        self.assertFalse(InventoryLedger.objects.exists())
+
+    def test_snowball_limit_and_no_refill(self):
         self.hold(snowball_count=990)
         self.change(snowball=10)
         self.assertCode('limit_exceeded', snowball=1)
         self.hold(snowball_reserve=1)
         shot = uuid.uuid4()
         fire = dict(reason_code='SNOWBALL_FIRE', source_uuid=shot)
-        first, _ = self.change(**fire, snowball=0, reserve=-1)
-        self.assertEqual((first.action_uuid, first.snowball_after, first.reserve_after), (shot, 1000, 0))
-        # The reserve is empty on the retry, so the caller now splits the same shot differently.
+        self.assertCode('invalid_change', **fire, snowball=0, reserve=-1)
+        first, _ = self.change(**fire, snowball=-1)
+        self.assertEqual((first.action_uuid, first.snowball_after, first.reserve_after), (shot, 999, 1))
         self.assertEqual(self.change(**fire, snowball=-1), (first, False))
         self.assertEqual(self.change(reason_code='SNOWBALL_FIRE', source_uuid=str(shot).upper(), snowball=-1), (first, False))
-        self.assertCode('insufficient_inventory', reason_code='SNOWBALL_FIRE', source_uuid=uuid.uuid4(), reserve=-1)
+        self.assertCode('invalid_change', reason_code='SNOWBALL_FIRE', source_uuid=uuid.uuid4(), reserve=-1)
 
     def test_failed_change_also_restores_points(self):
         grant_points(self.user, 100, reason_code='TEST_GRANT', request_uuid=uuid.uuid4())

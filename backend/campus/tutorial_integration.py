@@ -94,13 +94,16 @@ def snapshot(result):
     error = "튜토리얼 진행 상태를 다시 확인해 주세요."
     require(isinstance(result, dict) and result.get("step") in STEPS, error)
     required = ("step", "target", "sites", "now", "closesAt", "panel", "round",
-                "shards", "notes", "snowballs", "reserve", "rewardPending")
+                "shards", "notes", "snowballs", "rewardPending")
     require(all(key in result for key in required), error)
-    for key in ("shards", "notes", "snowballs", "reserve"):
+    for key in ("shards", "notes", "snowballs"):
         require(type(result[key]) is int and result[key] >= 0, error)
     for key in ("now", "closesAt"):
         require(type(result[key]) in (int, float) and math.isfinite(result[key]), error)
     require(type(result["rewardPending"]) is bool, error)
+    if "rewardSnowballs" in result:
+        count = result["rewardSnowballs"]
+        require(type(count) is int and 0 <= count <= 50 and not result["rewardPending"], error)
     sites, target = result["sites"], result["target"]
     require(isinstance(sites, dict), error)
     completed = result["step"] == "COMPLETED"
@@ -118,7 +121,7 @@ def snapshot(result):
         require(result["step"] == "MARKET_INTRO" and isinstance(game, dict) and game.get("id") and "until" in game and
                 (game["until"] is None or (type(game["until"]) in (int, float) and math.isfinite(game["until"]))), error)
     optional = ("registrationId", "registrationRequestId", "purchaseId", "completedRoundId", "waiting", "notices",
-                "bigSnowballs",
+                "bigSnowballs", "rewardSnowballs",
                 "guideId", "rewardNotice")
     return {key: result[key] for key in (*required, *optional) if key in result}
 

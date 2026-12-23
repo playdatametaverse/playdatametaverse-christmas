@@ -349,11 +349,11 @@ class TutorialDatabaseTests(TestCase):
         grant_points(self.user, 100, reason_code="TUTORIAL_NOTE_REWARD", request_uuid=self.note.pk)
         self.assertTrue(self.request("status")["rewardPending"])
         m.InventoryLedger.objects.create(inventory=self.stock, note=self.note,
-            reason_code="TUTORIAL_NOTE_REWARD", snowball_delta=20, reserve_delta=30,
-            note_after=0, snowball_after=1000, reserve_after=30, big_snowball_after=0)
-        self.stock.snowball_count, self.stock.snowball_reserve = 1000, 30
+            reason_code="TUTORIAL_NOTE_REWARD", snowball_delta=20, reserve_delta=0,
+            note_after=0, snowball_after=1000, reserve_after=0, big_snowball_after=0)
+        self.stock.snowball_count = 1000
         self.stock.save()
-        self.assertEqual(self.request("settle")["reserve"], 30)
+        self.assertEqual(self.request("settle")["rewardSnowballs"], 20)
         state = self.request("status")
         self.assertEqual(len(state["notices"]), 3)
         receipts = [{"id": n["id"], "kind": n["kind"]} for n in state["notices"]]
@@ -369,17 +369,18 @@ class TutorialDatabaseTests(TestCase):
         stock = m.Inventory.objects.create(**self.owner, snowball_count=1000, snowball_reserve=30)
 
         def consume(data, **kwargs):
-            stock.snowball_reserve -= 1
+            stock.snowball_count -= 1
             stock.save()
             m.InventoryLedger.objects.create(inventory=stock, reason_code="SNOWBALL_FIRE",
-                action_uuid=data["id"], reserve_delta=-1, note_after=0, snowball_after=1000,
+                action_uuid=data["id"], snowball_delta=-1, note_after=0, snowball_after=999,
                 reserve_after=stock.snowball_reserve, big_snowball_after=0)
 
         self.gateway.wallet.side_effect = consume
         action = uuid4()
         for _ in range(2):
             state = self.request("throw", key=action)
-            self.assertEqual((state["snowballs"], state["reserve"]), (1000, 29))
+            self.assertEqual(state["snowballs"], 999)
+            self.assertNotIn("reserve", state)
         self.gateway.wallet.assert_called_once()
         self.assertEqual(m.InventoryLedger.objects.filter(inventory=stock).count(), 1)
 
@@ -404,14 +405,15 @@ class TutorialDatabaseTests(TestCase):
 
         self.market_entry()  # Only the game gateway is simulated.
         self.use_shared_services()
-        order, _ = purchase(self.user, "BIG_SNOWBALL", uuid4())
-        self.assertEqual(order.reject_reason, "NOT_ALLOWED")
+        for qty in (1, 5):
+            order, _ = purchase(self.user, "BIG_SNOWBALL", qty, uuid4())
+            self.assertEqual(order.reject_reason, "NOT_ALLOWED")
         rid = uuid4()
         for _ in range(2):
             state = self.request("buy", MARKET, key=rid)
             self.assertEqual((state["step"], state["notes"], state["shards"]), ("NOTE_BOUGHT", 1, 0))
         self.assertEqual(m.MarketOrder.objects.filter(status="SUCCEEDED").count(), 1)
-        self.assertEqual(purchase(self.user, "NOTE", uuid4())[0].reject_reason, "NOT_ALLOWED")
+        self.assertEqual(purchase(self.user, "NOTE", 1, uuid4())[0].reject_reason, "NOT_ALLOWED")
         self.request("tree", TREE)
         self.request("write", TREE)
         rid = uuid4()
@@ -422,7 +424,7 @@ class TutorialDatabaseTests(TestCase):
         state = self.request("status")
         self.assertEqual((state["step"], state["shards"], state["notes"]), ("COMPLETED", 100, 0))
         self.assertFalse(state["rewardPending"])
-        self.assertEqual((state["snowballs"], state["reserve"], state["bigSnowballs"]), (1000,30,0))
+        self.assertEqual((state["snowballs"], state["rewardSnowballs"], state["bigSnowballs"]), (1000,20,0))
         self.assertEqual(self.connect()["target"], None)
         self.assertEqual(m.WishNote.objects.filter(author_user=self.user).count(), 1)
         self.assertEqual(self.logs.filter(step_code="U17").count(), 1)
@@ -430,12 +432,59 @@ class TutorialDatabaseTests(TestCase):
         action = uuid4()
         for expected in (True, False):
             stock, changed = change(self.user.pk, action, lambda: self.user)
-            self.assertEqual((stock["small"], stock["reserve"], changed), (1000,29,expected))
-        self.assertEqual(self.request("status")["reserve"], 29)
-        self.assertEqual(purchase(self.user, "BIG_SNOWBALL", uuid4())[0].status, "SUCCEEDED")
-        self.assertEqual(self.request("status")["bigSnowballs"], 5)
+            self.assertEqual((stock["small"], changed), (999, expected))
+        self.assertEqual(self.connect()["rewardSnowballs"], 20)
+        self.assertEqual(self.register_http(rid).json()["reward_snowballs"], 20)
+        self.assertEqual(self.request("status")["snowballs"], 999)
+        for qty in (1, 5):
+            self.assertEqual(purchase(self.user, "BIG_SNOWBALL", qty, uuid4())[0].status, "SUCCEEDED")
+        self.assertEqual(self.request("status")["bigSnowballs"], 6)
+
+    def check_reward_limit(self, initial, awarded):
+        from campus.snowball_inventory import change
+        from wish_tree.gateway import ChristmasGateway
+
+        self.market_entry()
+        self.use_shared_services()
+        self.stock.snowball_count, self.stock.big_snowball_count = initial, 7
+        self.stock.save()
+        self.request("buy", MARKET)
+        self.request("tree", TREE)
+        self.request("write", TREE)
+        rid = uuid4()
+        first = self.register_http(rid).json()
+        self.assertEqual((first["reward_status"], first["reward_snowballs"]), ("DONE", awarded))
+        state = self.connect()
+        self.assertEqual((state["step"], state["shards"], state["rewardSnowballs"]), ("COMPLETED", 100, awarded))
+        self.assertFalse(state["rewardPending"])
+        self.assertEqual(state["snowballs"], initial + awarded)
+        change(self.user.pk, uuid4(), lambda: self.user)
+        # Replay both a registration and the independent settlement after a shot.
+        self.assertEqual(self.register_http(rid).json()["reward_snowballs"], awarded)
+        gateway = ChristmasGateway()
+        gateway.user = self.user
+        gateway.grant_reward(None, first["note_uuid"])
+        state = self.connect()
+        self.assertEqual((state["snowballs"], state["bigSnowballs"]), (initial + awarded - 1, 7))
+        self.assertEqual((state["rewardSnowballs"], state["shards"]), (awarded, 100))
+        self.assertFalse(state["rewardPending"])
+        self.assertNotIn("reserve", state)
+        entry = self.stock.ledger.get(reason_code="TUTORIAL_NOTE_REWARD")
+        self.assertEqual((entry.snowball_delta, entry.reserve_delta, entry.reserve_after), (awarded, 0, 0))
+        self.assertEqual(PointLedger.objects.filter(reason_code="TUTORIAL_NOTE_REWARD").count(), 1)
+
+    def test_full_stock_is_a_confirmed_zero_award(self):
+        self.check_reward_limit(1000, 0)
+
+    def test_full_first_note_reward(self):
+        self.check_reward_limit(0, 50)
+
+    def test_partial_first_note_reward(self):
+        self.check_reward_limit(980, 20)
 
     def test_shared_tree_delayed_reward_allows_free_play(self):
+        from christmas.management.commands.reconcile_event import reconcile
+        from event_inventory.service import change_inventory
         from wish_tree.ports import RewardDelayed
         self.market_entry()
         self.use_shared_services()
@@ -445,10 +494,22 @@ class TutorialDatabaseTests(TestCase):
         with patch("wish_tree.gateway.ChristmasGateway.grant_reward", side_effect=RewardDelayed):
             result = self.register_http(uuid4())
         self.assertEqual(result.json()["reward_status"], "PENDING")
+        self.assertIsNone(result.json()["reward_snowballs"])
         state = self.connect()
         self.assertEqual((state["step"], state["notes"], state["shards"]), ("COMPLETED",0,0))
         self.assertTrue(state["rewardPending"])
         self.assertEqual(state["waiting"], [])
+        self.assertNotIn("rewardSnowballs", state)
+        self.assertEqual(self.logs.filter(step_code="U17").count(), 1)
+        # Stock can change during free play before the worker settles the reward.
+        change_inventory(self.user, reason_code="SNOWBALL_CRAFT", source_uuid=uuid4(), snowball=20)
+        pending = m.PendingResult.objects.get(**self.owner, request_kind="TUTORIAL_REWARD")
+        reconcile(pending.pk)
+        reconcile(pending.pk)
+        settled = self.request("settle")
+        self.assertFalse(settled["rewardPending"])
+        self.assertEqual((settled["shards"], settled["snowballs"], settled["rewardSnowballs"]), (100, 1000, 0))
+        self.assertEqual(self.connect()["rewardSnowballs"], 0)
         self.assertEqual(self.logs.filter(step_code="U17").count(), 1)
 
     def test_previous_window_receipt_is_reported_only_by_common_results(self):

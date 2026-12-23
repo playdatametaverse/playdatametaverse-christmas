@@ -5,8 +5,8 @@ const fs=require('node:fs');
 
 test('점프 중 발사한 눈은 본인과 상대 화면에서 발사 높이를 한 번만 반영한다',()=>{
   let now=360;
-  const window={matchMedia:()=>({matches:false})};
-  const document={getElementById:()=>({querySelectorAll:()=>[]})};
+  const window={matchMedia:()=>({matches:false}),dispatchEvent(){}};
+  const document={getElementById:()=>({}),querySelectorAll:()=>[]};
   for(const script of ['jump','snowfight']){
     vm.runInNewContext(fs.readFileSync(require.resolve('../dist/'+script+'.js'),'utf8'),
       {window,document,performance:{now:()=>now}});
@@ -34,7 +34,7 @@ test('재고 복구와 일시정지 해제 뒤에는 새 입력만 발사한다'
   const window={matchMedia:()=>({matches:false}),dispatchEvent(){}};
   const sent=[],control={classList:{toggle(){}},style:{setProperty(){}},querySelector:()=>({})};
   const buttons=['z','f'].map(throwKey=>({...control,dataset:{throw:throwKey}}));
-  const document={getElementById:()=>({...control,querySelectorAll:()=>buttons})};
+  const document={getElementById:()=>({...control}),querySelectorAll:()=>buttons};
   vm.runInNewContext(fs.readFileSync(require.resolve('../dist/snowfight.js'),'utf8'),{window,document,CustomEvent});
   const ui=window.CampusSnow.create({presence:{connected:true},blocked:()=>false,
     notify(){},send:held=>sent.push([...held])});
@@ -50,9 +50,9 @@ test('재고 복구와 일시정지 해제 뒤에는 새 입력만 발사한다'
 
 test('결빙 중 피해 숫자를 숨기고 보호와 회복 상태를 표시한다',()=>{
   const window={matchMedia:()=>({matches:false}),dispatchEvent(){}};
-  const button={dataset:{throw:'z'}},hud={classList:{toggle(){}},querySelectorAll:()=>[button,{dataset:{throw:'f'}}]};
-  const nodes={snowHud:hud,snowMeter:{style:{setProperty(){}}},snowStatus:{},snowSmall:{},snowBig:{},snowHealth:{}};
-  const document={getElementById:id=>nodes[id]};
+  const button={dataset:{throw:'z'}},hud={classList:{toggle(){}}};
+  const nodes={snowHud:hud,snowPack:{},snowMeter:{style:{setProperty(){}}},snowStatus:{},snowSmall:{},snowBig:{},snowHealth:{}};
+  const document={getElementById:id=>nodes[id],querySelectorAll:()=>[button,{dataset:{throw:'f'}}]};
   vm.runInNewContext(fs.readFileSync(require.resolve('../dist/snowfight.js'),'utf8'),{window,document,CustomEvent});
   const ui=window.CampusSnow.create({});
   const labels=[],circles=[];
@@ -80,21 +80,59 @@ test('결빙 중 피해 숫자를 숨기고 보호와 회복 상태를 표시한
 test('F는 눈싸움장 안에서만 발사하고 승인된 잔량을 상점에 알린다',()=>{
   const events=[],sent=[],buttons=['z','f'].map(key=>({dataset:{throw:key},classList:{toggle(){}}}));
   const window={matchMedia:()=>({matches:false}),dispatchEvent:event=>events.push(event)};
-  const big={},node={querySelectorAll:()=>buttons,classList:{toggle(){}},style:{setProperty(){}}};
-  const document={getElementById:id=>id==='snowBig'?big:node};
-  window.CampusStock={snow(stock){big.textContent=stock.big;}};
+  const big={};
+  window.CampusStock={snow:value=>big.textContent=value.big};
+  const node={classList:{toggle(){}},style:{setProperty(){}}};
+  const document={getElementById:id=>id==='snowPack'?{}:node,querySelectorAll:()=>buttons};
   class CustomEvent{constructor(type,{detail}){this.type=type;this.detail=detail;}}
   vm.runInNewContext(fs.readFileSync(require.resolve('../dist/snowfight.js'),'utf8'),{window,document,CustomEvent});
   const ui=window.CampusSnow.create({presence:{connected:true},blocked:()=>false,notify(){},send:k=>sent.push([...k])});
   const enter=zone=>ui.sync({main:{},arena:{zone},snow:{inventory:{small:0,big:1}}});
   enter('outside');ui.press('f');
+  assert.equal(node.hidden,true);
   enter('warm');ui.press('f');
   assert.deepEqual(sent,[]);
   enter('arena');ui.press('f');
+  assert.equal(node.hidden,false);
   assert.deepEqual(sent,[['f']]);
   assert.equal(big.textContent,1);
   ui.receive({type:'snow_approved',inventory:{small:0,big:0}});
   assert.equal(big.textContent,0);
-  assert.equal(events.at(-1).type,'campus:snow-stock');
-  assert.equal(events.at(-1).detail.big,0);
+  assert.equal(events[0].type,'campus:snow-stock');
+  assert.deepEqual(events.map(e=>e.detail.big),[1,0]);
+});
+
+test('눈더미 근처에서 한 번만 제작하고 취소와 완료를 반영한다', async()=>{
+  const requests=[],messages=[],label={},stock=[];
+  const window={matchMedia:()=>({matches:false}),dispatchEvent(){},CampusStock:{snow:v=>stock.push(v.small)}};
+  const pack={classList:{toggle(){}},querySelector:()=>label};
+  const buttons=['z','f'].map(key=>({dataset:{throw:key}}));
+  const node={classList:{toggle(){}},style:{setProperty(){}}};
+  const document={getElementById:id=>id==='snowPack'?pack:node,querySelectorAll:()=>buttons};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../dist/snowfight.js'),'utf8'),{window,document,CustomEvent,crypto});
+  const presence={connected:true,command:async(action,data)=>requests.push({action,data})};
+  const ui=window.CampusSnow.create({presence,blocked:()=>false,focus(){},notify:m=>messages.push(m)});
+  const sync=(nearPile,packing,small=950)=>ui.sync({main:{},arena:{zone:'packing'},
+    snow:{nearPile,packing,inventory:{small,big:5}}});
+  sync(false,false);
+  await ui.pack();
+  assert.equal(requests.length,0);
+  sync(true,false);
+  await Promise.all([ui.pack(),ui.pack()]);
+  assert.match(requests[0].data.actionId,/^[0-9a-f]{32}$/);
+  sync(true,true);
+  await ui.pack();
+  assert.match(label.textContent,/취소/);
+  await pack.onclick();
+  assert.deepEqual(requests.map(r=>r.action),['snow_pack_start','snow_pack_cancel']);
+  sync(true,false);
+  assert.equal(label.textContent,'눈 뭉치기');
+  await ui.pack();
+  assert.notEqual(requests[0].data.actionId,requests[2].data.actionId);
+  sync(true,true);
+  ui.receive({type:'snow_pack_done',changed:true,inventory:{small:1000,big:5}});
+  sync(true,false,1000);
+  assert.deepEqual(stock,[950,1000]);
+  assert.equal(messages.length,1);
+  assert.equal(ui.packing,false);
 });

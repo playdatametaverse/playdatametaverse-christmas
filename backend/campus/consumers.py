@@ -447,7 +447,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
                 return
             try:
                 async with self.control_lock:
-                    await self.snow.refresh()
+                    await self.snow.refresh(force=bool(self.snow.pack))
                     if self.snow.blocked:
                         return
                     self.controller.validate_input(data.get("keys"))
@@ -455,6 +455,8 @@ class CampusConsumer(CleanupWebsocketConsumer):
                         return
                     aim, guarding = self.controller.aim, self.controller.pose["guarding"]
                     self.controller.input(data.get("keys"))
+                    if self.controller.keys or self.snow.held or data.get("inArcade"):
+                        self.snow.pack = None
                     self.arena.after_input(self.controller)
                     # Transient presence only. Never reserve a cabinet or persist a session.
                     if data.get("inArcade") is True and not self.controller.interior and not self.controller.keys:
@@ -563,14 +565,15 @@ class CampusConsumer(CleanupWebsocketConsumer):
 
     async def send_control_state(self, only_changes=False):
         controller, interior = self.controller, self.controller.interior
-        key = (self.snow.counts, tuple(self.state.items()), tuple(controller.pose.items()), self.arena.notice, self.arena.wait_release,
+        key = (self.snow.counts, self.snow.pack, tuple(self.state.items()), tuple(controller.pose.items()), self.arena.notice, self.arena.wait_release,
                interior and (interior["subject"], tuple(interior["actor"].items())))  # 화면에 실리는 것의 바탕: 내 상태·서버 판정 위치·교실
         cooling = bool(interior) and time.monotonic() - controller.last_classroom_transition < CLASSROOM_TRANSITION_DELAY
         if only_changes and key == getattr(self, "control_key", None) and not cooling:
             return False  # 화면에 보일 것이 그대로다(가만히 있는 사람, 계획 1b). 교실 출입 대기 시간은 줄어드는 동안 계속 보낸다
         self.control_key = key
         packet = self.controller.snapshot()
-        packet["snow"] = {"inventory": self.snow.counts}
+        packet["snow"] = {"inventory": self.snow.counts, "packing": bool(self.snow.pack),
+                          "nearPile": self.snow.near_pile()}
         packet["arena"] = {"zone": snow_arena.zone(controller.pose), "status": self.arena.notice,
                            "releaseRequired": self.arena.wait_release}
         packet["main"] = {**self.state, **packet["main"]}
@@ -742,6 +745,18 @@ class CampusConsumer(CleanupWebsocketConsumer):
                     result = await self.prepare_logout()
                     await self.send_packet({"type": "control_result", "requestId": request_id, "result": result})
                     return
+                if action in ("snow_pack_start", "snow_pack_cancel"):
+                    if action == "snow_pack_start":
+                        result = self.snow.start_pack(arguments)
+                    else:
+                        self.snow.pack = None
+                        result = {"packing": False}
+                    await self.send_control_state()
+                    await self.send_packet({"type": "control_result", "requestId": request_id, "result": result})
+                    await self.touch_activity()
+                    return
+                if action in ("navigate", "jump", "transfer", "prepare_transfer", "begin_transfer", "quick_travel"):
+                    self.snow.pack = None
                 if action == "jump":
                     result = await self.receive_jump(arguments)
                     await self.send_packet({"type": "control_result", "requestId": request_id, "result": result})

@@ -232,8 +232,13 @@ function fitBody() {
 window.addEventListener('resize',fitBody);
 document.fonts.ready.then(fitBody);
 for (const input of [field,nick]) {
-  input.oninput=e=>{ if (!e.isComposing) { $('notice').textContent=''; measure(); } };
-  input.oncompositionend=measure;
+  input.oninput=e=>{
+    // 본문은 조합 중에도 세고, 닉네임은 조합이 끝난 뒤에만 길이를 제한한다.
+    if (input===nick && e.isComposing) return;
+    $('notice').textContent='';
+    measure();
+  };
+  input.addEventListener('compositionend',measure);
 }
 $('compose').onsubmit=e=>e.preventDefault();
 $('compose').addEventListener('click',e=>{
@@ -279,6 +284,11 @@ function acknowledge(id) {
   if (!id || closed) return;
   return api('requests/'+id+'/ack/','POST',{}).catch(()=>{});
 }
+function rewardAmount(result) {
+  const count = result.reward_snowballs;
+  return result.reward_status==='DONE' && Number.isInteger(count) && count>=0 && count<=50
+    ? '100조각 · 작은 눈덩이 '+count+'개' : '';
+}
 async function reconnectTree() {
   if (pending) return recover();
   await load();
@@ -306,7 +316,7 @@ async function reconnectTree() {
       item.status==='FAILED' ? '등록 실패 · '+item.message :
       item.reward_status==='PENDING' ? '등록 완료 · 보상 지급 대기 중' :
       item.reward_status==='FAILED' ? '등록 완료 · 보상 확인 필요' :
-      item.reward_status==='DONE' ? '첫 등록 완료 · 보상을 받았어요.' : '소원트리에 쪽지를 걸었어요.';
+      item.reward_status==='DONE' ? '첫 등록 완료 · '+(rewardAmount(item) || '보상을 받았어요.') : '소원트리에 쪽지를 걸었어요.';
     preview.append(line);
   }
   $('retryPost').hidden = $('newNote').hidden = true;
@@ -330,7 +340,8 @@ async function finish(result, entry) {
     }
     showResultAtDeadline(result.status==='FAILED' ? '쪽지가 등록되지 않았어요.' :
       result.reward_status==='PENDING' ? '쪽지를 등록했어요. 보상 지급 대기 중이에요.' :
-      result.reward_status==='FAILED' ? '쪽지를 등록했어요. 보상 확인이 필요해요.' : '쪽지를 등록했어요.');
+      result.reward_status==='FAILED' ? '쪽지를 등록했어요. 보상 확인이 필요해요.' :
+      rewardAmount(result) || '쪽지를 등록했어요.');
     acknowledge(result.request_uuid);
     return;
   }
@@ -369,6 +380,8 @@ async function finish(result, entry) {
   }
   if (result.first_registration && tutorial_completed && result.reward_status!=='NONE') {
     host?.completed({request_uuid:result.request_uuid,reward_status:result.reward_status});
+    $('rewardAmount').textContent=rewardAmount(result);
+    $('rewardAmount').hidden=!$('rewardAmount').textContent;
     $('reward').textContent=result.reward_status==='PENDING'?'보상 지급 대기 중이에요.':
       result.reward_status==='FAILED'?'지급 상태를 확인해 주세요.':'보상을 받았어요.';
     $('complete').showModal();

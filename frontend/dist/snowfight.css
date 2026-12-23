@@ -1,26 +1,26 @@
 #snowHud{
-  position:absolute;top:16px;left:50%;transform:translateX(-50%);z-index:6;
+  position:absolute;top:var(--snow-top,16px);left:50%;width:min(280px,calc(100% - 24px));box-sizing:border-box;transform:translateX(-50%);z-index:6;
   border:2px solid #ffdfa1;border-radius:19px;background:linear-gradient(#174e43,#0a332f);
   box-shadow:0 3px 0 #58312d,0 6px 18px #12333344,inset 0 0 0 3px #072b28;
   color:#fff9e6;font:700 13px/1.4 system-ui,sans-serif;white-space:nowrap;padding:6px;
 }
 #snowHud [hidden],#snowHud[hidden]{display:none}
-.snow-stock{display:flex;gap:3px}
+.map-key-guide [data-throw]{margin:0;padding:0;border:0;background:none;font:inherit;touch-action:none;user-select:none}
+.map-key-guide [data-throw]:enabled{cursor:pointer}
 #snowHud button{display:flex;align-items:center;justify-content:center;gap:7px;color:inherit;font:inherit;border:0;border-radius:12px;background:transparent;padding:5px 10px;touch-action:none;user-select:none}
 #snowHud button:disabled{opacity:.58;cursor:default}
-#snowHud button:is(.held,:hover):enabled{background:#ffffff21}
 #snowHud kbd{font:800 13px system-ui;color:#fff9e6;background:#ae2139;padding:1px 6px;border:1px solid #f6ca88;box-shadow:0 2px #581627;border-radius:6px}
-#snowHud i{border-radius:50%;background:radial-gradient(circle at 34% 28%,white 24%,#dcf6ff 54%,#78aeca 84%);width:14px;height:14px;box-shadow:0 1px 3px #011e29}
-#snowHud [data-throw=f] i{width:21px;height:21px}
-#snowHud b{font-size:18px;font-variant-numeric:tabular-nums;color:#ffe2a4}
-#snowHealth{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:3px 10px 4px;color:#ffedce;font-size:12px}
+#snowHealth{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 10px;min-height:28px;color:#ffedce;font-size:12px}
 #snowMeter{flex:1;height:8px;border-radius:3px;background:linear-gradient(to right,#ff8083 var(--damage),#ffffff38 var(--damage));mask:repeating-linear-gradient(90deg,black 0 calc(10% - 2px),transparent 0 10%)}
 #snowHud.frozen{background:linear-gradient(#24678b,#163d62);border-color:#d5faff}
 #snowHud.frozen #snowMeter{background:#a8edff}
+#snowHud #snowPack{position:absolute;top:calc(100% + 10px);left:50%;transform:translateX(-50%);background:#a41e36;border:2px solid #ffe2a4;box-shadow:0 3px 8px #52232955;min-width:210px;padding:9px}
+#snowPack.packing:after{content:"";position:absolute;bottom:1px;left:4%;height:4px;background:#ffdf9c;border-radius:6px;animation:pack-snow 4s linear forwards}
+@keyframes pack-snow{from{width:0}to{width:92%}}
+#snowHud:has(#snowPack:not([hidden])) ~ #toast{top:calc(var(--snow-top,16px) + 108px)}
 @media(max-width:650px){
-  #snowHud{top:8px;font-size:12px}
+  #snowHud{font-size:12px}
   #snowHud button{gap:5px;padding:4px 6px}
-  #snowHud i{display:none}
 }
-#snowHud:not([hidden]) ~ #toast{top:108px;z-index:7;background:#153e37;color:#fff9e6;border:1px solid #f7dca6;border-radius:13px;box-shadow:0 4px 12px #122e3940;pointer-events:none}
+#snowHud:not([hidden]) ~ #toast{top:calc(var(--snow-top,16px) + 58px);z-index:7;background:#153e37;color:#fff9e6;border:1px solid #f7dca6;border-radius:13px;box-shadow:0 4px 12px #122e3940;pointer-events:none}
 #snowHud button:focus-visible{outline:2px solid #fff4bf;outline-offset:1px}

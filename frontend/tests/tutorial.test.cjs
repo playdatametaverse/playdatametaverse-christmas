@@ -32,7 +32,7 @@ function setup(initial, game01, crypto=webcrypto) {
   let now = 0;
   const context=vm.createContext({document, window, crypto, Event, performance:{now:() => now}});
   vm.runInContext(fs.readFileSync(require.resolve('../dist/tutorial.js'), 'utf8'),context);
-  let state = {shards:0, notes:0, snowballs:0, reserve:0, now:100, sites:{target:[100,100,75],'campus-guide-kkuwang':[500,500,60]},
+  let state = {shards:0, notes:0, snowballs:0, now:100, sites:{target:[100,100,75],'campus-guide-kkuwang':[500,500,60]},
     target:'target', ...initial};
   const replies = {}, calls = [], notices = [];
   const presence = {selfId:'a', connected:true, async command(action, data) {
@@ -55,6 +55,53 @@ function setup(initial, game01, crypto=webcrypto) {
   tick();
   return {ui,calls,replies,open,click,escape,tick,modal,find,viewport,player,presence,window,notices};
 }
+
+test('튜토리얼 마켓에서는 큰 눈덩이 두 옵션을 표시하고 쪽지만 구매한다', async () => {
+  const s=setup({step:'GAME01_DONE',shards:100});
+  await flush();
+  await s.open();
+  for (const label of ['큰 눈덩이 1개 · 12조각','큰 눈덩이 5개 · 50조각']) {
+    assert.equal(s.find(label).disabled,true);
+  }
+  s.replies.buy={step:'NOTE_BOUGHT',notes:1,shards:0};
+  await s.click('구매');
+  assert.equal(s.calls.filter(c=>c.op==='buy').length,1);
+  assert.equal(s.modal.open,false);
+});
+
+test('완료창에는 현재 보유량 대신 확정된 첫 등록 지급량을 표시한다', async () => {
+  for(const qty of [0,20,50]){
+    const s=setup({step:'NOTE_BOUGHT',notes:1});
+    await flush();
+    const id=webcrypto.randomUUID();
+    s.replies.status={step:'COMPLETED',registrationRequestId:id,rewardPending:false,
+      rewardSnowballs:qty,snowballs:999,shards:100};
+    s.window.dispatchEvent(Object.assign(new Event('wish-tree:completed'),{detail:{request_uuid:id}}));
+    await flush();
+    assert.ok(s.find('100조각 · 작은 눈덩이 '+qty+'개'));
+    await s.click('자유 플레이 시작');
+    assert.equal(s.ui.blocking,false);
+  }
+});
+
+test('지급 대기는 완료를 막지 않고 정산 전에는 예상 수량을 표시하지 않는다',async()=>{
+  const s=setup({step:'NOTE_BOUGHT',notes:1});
+  await flush();
+  const id=webcrypto.randomUUID();
+  let confirm;
+  s.replies.status={step:'COMPLETED',registrationRequestId:id,rewardPending:true};
+  s.replies.settle=(_,state)=>new Promise(resolve=>{
+    confirm=()=>resolve({...state,rewardPending:false,rewardSnowballs:0});
+  });
+  s.window.dispatchEvent(Object.assign(new Event('wish-tree:completed'),{detail:{request_uuid:id}}));
+  await flush();
+  assert.ok(s.find('보상 지급 대기'));
+  assert.ok(!s.modal.all().some(el=>el.textContent?.includes('눈덩이')));
+  await s.click('자유 플레이 시작');
+  confirm();
+  await flush();
+  assert.deepEqual(s.notices,['완료 보상 지급 · 100조각 · 작은 눈덩이 0개']);
+});
 
 test('configured prompt, first interaction, Escape and reconnect', async () => {
   const s = setup({step:'NOT_STARTED'});
@@ -135,7 +182,7 @@ test('market retries the same transaction and draft survives closing until regis
   await s.click('쪽지 작성하기');
   assert.equal(input().value, '새해 소원');
   s.replies.send = {step:'COMPLETED',rewardPending:true,target:null};
-  s.replies.settle = {rewardPending:false,notes:0,shards:100,snowballs:50};
+  s.replies.settle = {rewardPending:false,notes:0,shards:100,snowballs:50,rewardSnowballs:50};
   await s.click('보내기');
   assert.equal(s.calls.at(-2).body, '새해 소원');
   await s.click('자유 플레이 시작');
@@ -178,7 +225,7 @@ test('study desks, rankings and other cabinets stay locked only during the tutor
 });
 
 test('pending reward notice waits for the map and is acknowledged once', async () => {
-  const s=setup({step:'COMPLETED',target:null,rewardNotice:true});
+  const s=setup({step:'COMPLETED',target:null,rewardNotice:true,rewardSnowballs:20,snowballs:999});
   await flush();
   s.ui.update(null,'campus',900,600,true);
   assert.equal(s.notices.length,0);
@@ -187,7 +234,7 @@ test('pending reward notice waits for the map and is acknowledged once', async (
   await flush();
   s.tick();
   assert.equal(s.notices.length,1);
-  assert.match(s.notices[0],/100조각.*50개/);
+  assert.match(s.notices[0],/100조각.*작은 눈덩이 20개/);
   assert.equal(s.calls.filter(c=>c.op==='notice_seen').length,1);
 });
 
@@ -233,7 +280,7 @@ test('recovered registration shows completion once, including after a status ret
     await flush();
     const done={step:'COMPLETED',target:null,panel:null,notes:0,rewardPending:!retry};
     s.replies.status=retry ? ()=>{throw Error('offline');} : done;
-    s.replies.settle={rewardPending:false,shards:100,snowballs:50};
+    s.replies.settle={rewardPending:false,shards:100,snowballs:50,rewardSnowballs:50};
     const id=await submitWithLostReplies(s);
     if (retry) {
       s.replies.status={...done,registrationId:id};

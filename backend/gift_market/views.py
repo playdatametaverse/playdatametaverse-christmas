@@ -1,4 +1,4 @@
-"""Gift market API. Price, quantity and limits come from the server, never from the request."""
+"""Gift market API. The request picks a quantity on sale; prices and limits come from the server."""
 from django.http import JsonResponse
 
 from event_inventory.service import InventoryError
@@ -32,7 +32,7 @@ def market(request):
 def orders(request):
     data = body(request)
     try:
-        order, created = service.purchase(request.user, data.get('product_code'), data.get('request_uuid'), received_at=getattr(request, 'event_received', None))
+        order, created = service.purchase(request.user, data.get('product_code'), data.get('unit_qty'), data.get('request_uuid'), received_at=getattr(request, 'event_received', None))
     except InventoryError as error:
         return JsonResponse({'error': error.code, 'message': str(error)}, status=error.status)
     return JsonResponse(order_data(request.user, order), status=409 if order.reject_reason else 201 if created else 200)

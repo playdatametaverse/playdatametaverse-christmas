@@ -164,4 +164,4 @@ class GatewayTests(TreeTestCase):
                                                   source_uuid=result["note_uuid"],
                                                   request_uuid=result["request_uuid"], note=-1)
         inventory.change_inventory.assert_any_call(self.user, reason_code="TUTORIAL_NOTE_REWARD",
-                                                  source_uuid=result["note_uuid"], snowball=20, reserve=30)
+                                                  source_uuid=result["note_uuid"], snowball=50)

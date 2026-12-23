@@ -23,7 +23,7 @@ from . import snowball, snow_combat
 from .cluster import Cluster
 from .motion import ControlError, SPEED, MotionController, ground_vector, world
 from .snow_session import SnowSession
-from .snowball_inventory import balance, change
+from .snowball_inventory import BIG_FIRE, PACK, balance, change
 
 
 class SnowballTests(SimpleTestCase):
@@ -80,7 +80,7 @@ class SnowballTests(SimpleTestCase):
                 self.assertEqual(s.inventory.await_count, shots)
         expected = [False, False, True, True, False]
         self.assertEqual([call.args[0]["big"] for call in socket.launch_snow.await_args_list], expected)
-        self.assertEqual([call.kwargs["big"] for call in s.inventory.await_args_list], expected)
+        self.assertEqual([call.kwargs["reason"] == BIG_FIRE for call in s.inventory.await_args_list], expected)
 
     def test_big_overlap_boundary_and_first_contact(self):
         body = world("campus").data["radius"]
@@ -145,6 +145,56 @@ class SnowballTests(SimpleTestCase):
                     self.assertEqual(snowball.guarded(active, facing, dx, dy), angle <= 45,
                                      (facing, sign*angle))
 
+    async def test_pack_deadline_and_freezing_use_the_same_clock(self):
+        for hit, expected in [(None, True), (4999, False), (5000, True)]:
+            c = MotionController(dict(x=700, y=875, floor="campus", dir="left"))
+            socket = SimpleNamespace(controller=c, state={}, arena=SimpleNamespace(visit="v"),
+                                     last_jump=-math.inf, jump_duration=.72, send_packet=AsyncMock())
+            s = SnowSession(socket, None)
+            s.counts = {"small": 0, "big": 0}
+            s.inventory = AsyncMock(return_value=True)
+            token = uuid4()
+            with patch("campus.snow_session.combat") as combat:
+                async def tick(ms):
+                    combat.return_value = ("state", {"serverTime": ms, "frozen": bool(hit and ms >= hit),
+                                                     "lastHit": hit or 3000, "damage": 1})
+                    await s.refresh(force=True)
+                await tick(1000)
+                self.assertEqual(s.start_pack({"actionId": token.hex})["durationMs"], 4000)
+                await tick(3000)
+                self.assertEqual(s.start_pack({"actionId": uuid4().hex})["id"], token.hex)
+                await tick(4998)
+                s.inventory.assert_not_awaited()
+                await tick(5000)
+                await tick(5100)
+            self.assertIsNone(s.pack)
+            if expected:
+                s.inventory.assert_awaited_once_with(token, reason=PACK)
+                self.assertEqual(socket.send_packet.await_args.args[0]["type"], "snow_pack_done")
+            else:
+                s.inventory.assert_not_awaited()
+
+    async def test_pack_requires_space_and_stationary_player_near_pile(self):
+        c = MotionController(dict(x=700, y=875, floor="campus", dir="left"))
+        socket = SimpleNamespace(controller=c, state={}, arena=SimpleNamespace(visit="v"),
+                                 last_jump=-math.inf, jump_duration=.72)
+        s = SnowSession(socket, None)
+        s.visit, s.combat_time = "v", 1000
+        s.inventory = AsyncMock()
+        for x, small, keys, token in [(606, 0, [], uuid4()), (700, 1000, [], uuid4()),
+                                      (700, 0, ["control"], uuid4()), (700, 0, [], "bad")]:
+            c.pose["x"] = x
+            c.input(keys)
+            s.counts = {"small": small, "big": 0}
+            with self.assertRaises(ControlError):
+                s.start_pack({"actionId": str(token)})
+        s.start_pack({"actionId": uuid4().hex})
+        c.pose["x"] = 606
+        with patch("campus.snow_session.combat", return_value=("state", {"serverTime": 5000, "frozen": False})):
+            await s.refresh(force=True)
+        self.assertIsNone(s.pack)
+        s.inventory.assert_not_awaited()
+
     async def test_pause_keeps_position_and_visit_until_fresh_input(self):
         from .consumers import CampusConsumer
         for x, y in ((700, 480), (606, 744), (700, 875)):
@@ -156,11 +206,12 @@ class SnowballTests(SimpleTestCase):
             c.input(["a"])
             c.route = [{"x": x-10, "y": y}]
             s.snow.held = ["z"]
+            s.snow.pack = (uuid4(), 5000)
             with patch("campus.consumers.freeze_state", AsyncMock(side_effect=[
                     {"paused": True, "revision": 1}, {"paused": False, "revision": 2}])):
                 await CampusConsumer.sync_freeze(s)
                 self.assertTrue(s.snow.paused)
-                self.assertFalse(c.keys or c.route or s.snow.held)
+                self.assertFalse(c.keys or c.route or s.snow.held or s.snow.pack)
                 await CampusConsumer.sync_freeze(s)
                 self.assertFalse(s.snow.paused)
                 c.tick(.03)
@@ -346,6 +397,28 @@ class InventoryTests(TestCase):
         self.assertEqual(change(self.user.pk, uuid4(), lambda: self.user, 4),
                          ({"small": 4, "big": 2}, True))
 
+    def test_craft_once_with_remaining_space_and_no_throw_cooldown(self):
+        self.stock.snowball_count = 950
+        self.stock.save()
+        action = uuid4()
+        for token, created in ((action, True), (action, False), (uuid4(), False)):
+            self.assertEqual(change(self.user.pk, token, lambda: self.user, reason=PACK),
+                             ({"small": 1000, "big": 2}, created))
+        self.assertEqual(self.stock.ledger.get().snowball_delta, 50)
+        self.assertEqual(change(self.user.pk, uuid4(), lambda: self.user), ({"small": 999, "big": 2}, True))
+        self.assertEqual(change(self.user.pk, action, lambda: self.user, reason=PACK),
+                         ({"small": 999, "big": 2}, False))
+        self.assertEqual(self.stock.ledger.count(), 2)
+
+    def test_craft_cancelled_by_logout_pause_and_closing(self):
+        for user, end in ((None, None), (self.user, 1)):
+            with self.assertRaises(ControlError):
+                change(self.user.pk, uuid4(), lambda: user, reason=PACK, event_end=end)
+        FreezeState.objects.update_or_create(pk=1, defaults=dict(paused=True, revision=3))
+        with self.assertRaises(ControlError):
+            change(self.user.pk, uuid4(), lambda: self.user, 3, reason=PACK)
+        self.assertFalse(self.stock.ledger.exists())
+
     def test_first_balance_starts_empty(self):
         user = get_user_model().objects.create(username="new-player")
         self.assertEqual(balance(user), {"small": 0, "big": 0})
@@ -356,7 +429,7 @@ class InventoryTests(TestCase):
         self.stock.save()
         action = uuid4()
         for first in (True, False):
-            self.assertEqual(change(self.user.pk, action, lambda: self.user, big=True),
+            self.assertEqual(change(self.user.pk, action, lambda: self.user, reason=BIG_FIRE),
                              ({"small": 0, "big": 0}, first))
         with self.assertRaises(ControlError):
             change(self.user.pk, action, lambda: self.user)
@@ -368,12 +441,12 @@ class InventoryTests(TestCase):
 
     def test_empty_big_shot_and_ledger_failure(self):
         with patch("christmas.models.InventoryLedger.save", side_effect=DatabaseError), self.assertRaises(DatabaseError):
-            change(self.user.pk, uuid4(), lambda: self.user, big=True)
+            change(self.user.pk, uuid4(), lambda: self.user, reason=BIG_FIRE)
         self.assertEqual(balance(self.user), {"small": 5, "big": 2})
         self.stock.big_snowball_count = 0
         self.stock.save()
         with self.assertRaisesMessage(ControlError, "큰 눈덩이"):
-            change(self.user.pk, uuid4(), lambda: self.user, big=True)
+            change(self.user.pk, uuid4(), lambda: self.user, reason=BIG_FIRE)
         self.assertFalse(self.stock.ledger.exists())
 
     def test_empty_shot_does_not_write(self):
@@ -418,6 +491,29 @@ class ConcurrentShotTests(TransactionTestCase):
     available_apps = ["identity", "christmas", "campus_control"]
 
     @skipUnlessDBFeature("has_select_for_update")
+    def test_concurrent_crafts_share_remaining_space(self):
+        user = get_user_model().objects.create(username="craft-race")
+        event = EventDefinition.objects.create(event_uuid=uuid4(), event_type="CAMPAIGN", event_name="snow")
+        stock = Inventory.objects.create(event=event, user=user, snowball_count=950, big_snowball_count=5)
+        FreezeState.objects.update_or_create(pk=1, defaults={"paused": False})
+        self.addCleanup(invalidate)
+        ready = Barrier(3)
+
+        def craft(action):
+            try:
+                ready.wait(timeout=5)
+                return change(user.pk, action, lambda: user, reason=PACK)[1]
+            finally:
+                connections.close_all()
+
+        token = uuid4()
+        with self.settings(SNOW_ARENA_EVENT_UUID=event.pk), ThreadPoolExecutor(max_workers=3) as pool:
+            self.assertCountEqual(pool.map(craft, [token, token, uuid4()]), [True, False, False])
+        stock.refresh_from_db()
+        self.assertEqual((stock.snowball_count, stock.big_snowball_count), (1000, 5))
+        self.assertEqual(stock.ledger.get().snowball_delta, 50)
+
+    @skipUnlessDBFeature("has_select_for_update")
     def test_one_big_snowball_two_requests(self):
         user = get_user_model().objects.create(username="last-shot")
         event = EventDefinition.objects.create(event_uuid=uuid4(), event_type="CAMPAIGN", event_name="snow")
@@ -429,7 +525,7 @@ class ConcurrentShotTests(TransactionTestCase):
         def fire():
             try:
                 ready.wait(timeout=5)
-                return change(user.pk, uuid4(), lambda: user, big=True)[1]
+                return change(user.pk, uuid4(), lambda: user, reason=BIG_FIRE)[1]
             except ControlError:
                 return False
             finally:

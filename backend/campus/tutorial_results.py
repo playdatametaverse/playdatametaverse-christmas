@@ -1,7 +1,8 @@
 """Tutorial projections of the owning services' committed records (DB-07 §§9–10)."""
-from django.db.models import F, Q
+from django.db.models import Q
 
-from christmas.models import GamePlay, InventoryLedger, MarketOrder, PendingResult, TutorialStepLog, WishNote
+from christmas.models import GamePlay, MarketOrder, PendingResult, TutorialStepLog, WishNote
+from event_inventory.service import tutorial_reward_snowballs
 from points.models import PointLedger
 
 from .tutorial import STEPS, require
@@ -64,14 +65,13 @@ def _notice(row):
     return {**_receipt(row), "status": "FAILED" if failed else "DONE"}
 
 
-def _registration_paid(participant):
-    """DB-07 §9.3 requires both legs, including any snowballs put into reserve."""
+def _registration_reward(participant):
+    """Only a point credit and a matching stock receipt confirm this registration."""
     points = PointLedger.objects.filter(profile_id=participant.user_id,
         request_uuid=participant.first_note_id, reason_code="TUTORIAL_NOTE_REWARD", delta=100)
-    snow = InventoryLedger.objects.filter(inventory__event_id=participant.event_id,
-        inventory__user_id=participant.user_id, note_id=participant.first_note_id,
-        reason_code="TUTORIAL_NOTE_REWARD", snowball_delta=50-F("reserve_delta"))
-    return points.exists() and snow.exists()
+    if points.exists():
+        return tutorial_reward_snowballs(participant.event_id, participant.user_id, participant.first_note_id)
+    return None
 
 
 def project(participant, opened_at=None):
@@ -119,7 +119,10 @@ def project(participant, opened_at=None):
         require(note and participant.tutorial_completed_at, "첫 등록 결과를 확인해 주세요.")
         record(participant, 17, note["pk"], note["created_at"])
         state.update(registrationId=str(note["pk"]), registrationRequestId=str(note["request_uuid"]))
-        if not _registration_paid(participant):
+        awarded = _registration_reward(participant)
+        if awarded is not None and not state["rewardPending"]:
+            state["rewardSnowballs"] = awarded
+        else:
             state["rewardPending"] = True
             pending.add("TUTORIAL_REWARD")
     state["notices"] = [n for n in notices if n["status"] == "FAILED" or n["kind"] not in pending][:32]

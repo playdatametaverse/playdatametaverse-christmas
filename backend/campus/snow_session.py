@@ -2,7 +2,7 @@
 import asyncio
 import logging
 import time
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from django.db import DatabaseError
 from django.conf import settings
@@ -25,11 +25,13 @@ class SnowSession:
         self.retry_at = 0
         self.retry_delay = 1
         self.until = self.next_fire = self.refresh_at = 0
-        self.visit = self.counts = None
+        self.pack = self.visit = self.counts = None
+        self.combat_time = None
         self.warm = self.blocked = False
         self.rejected = None
 
     def stop(self):
+        self.pack = None
         self.held.clear()
         self.rejected = None
 
@@ -82,7 +84,7 @@ class SnowSession:
             op = "pause"
         self.refresh_at = time.monotonic() + (10 if op == "pause" else .1)
         try:
-            status, state = await combat(self.cluster, visit, op, int(warm))
+            status, state = await combat(self.cluster, visit, op, int(warm), include_time=True)
             if status == "missing":
                 # Never recreate an expired visit with zero damage in the arena.
                 await s.close(code=1011)
@@ -91,6 +93,16 @@ class SnowSession:
                 self.visit, self.warm = visit, warm
         except ControlError:
             state = {"unavailable": True}
+        # Compare the deadline and the freezing hit on the same Redis clock.
+        self.combat_time = state.pop("serverTime", None)
+        if self.pack:
+            token, deadline = self.pack
+            if (self.combat_time is None or not self.near_pile() or self.paused
+                    or (state["frozen"] and state["lastHit"] < deadline)):
+                self.pack = None
+            elif self.combat_time >= deadline:
+                self.pack = None
+                await self.complete_pack(token)
         s.state["combat"] = {**state, "warming": warm}
         self.blocked = state.get("frozen", True)
         if self.blocked:
@@ -100,13 +112,47 @@ class SnowSession:
             c.route.clear()
             c.pose.update(moving=False, running=False, guarding=False)
 
-    async def inventory(self, action=None, big=False):
+    def near_pile(self):
+        c = self.socket.controller
+        return bool(self.socket.arena.visit and zone(c.pose) == "packing"
+                    and c.world.distance(c.world.objects["arena-pile"], c.pose) <= 48)
+
+    def start_pack(self, args):
+        s = self.socket
+        c = s.controller
+        if self.pack:
+            return {"packing": True, "id": self.pack[0].hex}
+        if not self.near_pile():
+            raise ControlError("눈 뭉치는 방의 눈더미에 가까이 가 주세요.")
+        if self.paused or self.blocked or self.combat_time is None or self.counts is None:
+            raise ControlError("지금은 눈을 뭉칠 수 없어요.")
+        if c.keys or c.route or self.held or time.monotonic() - s.last_jump < s.jump_duration:
+            raise ControlError("멈춘 뒤 눈을 뭉쳐 주세요.")
+        if self.counts["small"] >= 1000:
+            raise ControlError("작은 눈덩이는 1,000개까지 보관할 수 있어요.")
+        try:
+            token = UUID(str(args.get("actionId")))
+        except ValueError as exc:
+            raise ControlError("제작 번호를 확인해 주세요.") from exc
+        self.pack = (token, self.combat_time + 4000)
+        return {"packing": True, "id": token.hex, "durationMs": 4000}
+
+    async def complete_pack(self, token):
+        try:
+            changed = await self.inventory(token, reason=stock.PACK)
+            await self.socket.send_packet({"type": "snow_pack_done", "id": token.hex,
+                                           "changed": changed, "inventory": self.counts})
+        except ControlError as error:
+            await self.socket.send_packet({"type": "control_error", "message": str(error)})
+
+    async def inventory(self, action=None, reason=stock.FIRE):
         s = self.socket
         try:
             if action is None:
                 self.counts = await socket_db.run(stock.balance, s.user)
                 return self.counts
-            self.counts, changed = await socket_db.run(stock.change, s.user.pk, action, s.session_user, self.revision, big)
+            self.counts, changed = await socket_db.run(
+                stock.change, s.user.pk, action, s.session_user, self.revision, reason, s.event_end)
             return changed
         except DatabaseError as exc:
             self.counts = None
@@ -153,7 +199,7 @@ class SnowSession:
             raise ControlError("눈싸움 상태를 확인할 수 없어요.") from exc
         cooldown = 0
         try:
-            if await self.inventory(action, big=big):
+            if await self.inventory(action, reason=stock.BIG_FIRE if big else stock.FIRE):
                 cooldown = 500
                 self.next_fire = time.monotonic()+.5
                 await s.launch_snow(shot)

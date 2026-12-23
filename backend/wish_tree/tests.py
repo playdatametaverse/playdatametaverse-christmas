@@ -381,6 +381,7 @@ class RegistrationTests(TreeTestCase):
                                                 snowball_reserve=0, updated_at=received)
         self.gateway.participant.return_value = (False, "NOTE_BOUGHT")
         self.gateway.reward_status.return_value = "DONE"
+        self.gateway.reward_snowballs.return_value = 50
         self.gateway.complete_first_note.side_effect = self.record_first
         self.service = Tree(self.ctx, self.gateway, received)
         self.entry = dict(request_uuid=str(uuid4()), body="첫 소원", page_no=1, topic_code="WISH")
@@ -558,6 +559,7 @@ class RegistrationTests(TreeTestCase):
         first = self.service.register(self.entry)
         self.assertEqual(first["reward_status"], "PENDING")
         self.gateway.reward_status.return_value = "DONE"
+        self.gateway.reward_snowballs.return_value = 50
         retry = self.service.register(self.entry)
         self.assertEqual(retry["note_uuid"], first["note_uuid"])
         self.assertEqual(retry["reward_status"], "DONE")

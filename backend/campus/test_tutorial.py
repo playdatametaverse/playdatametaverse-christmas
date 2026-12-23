@@ -20,7 +20,7 @@ class TutorialModeTests(SimpleTestCase):
     def setUp(self):
         state = dict(step="NOT_STARTED", target="npc1", sites={"npc1":[10,20,30],"npc2":[40,50,60]},
                      guideId="npc2", now=10, closesAt=0, panel=None, round=None, shards=21, notes=0,
-                     snowballs=8, reserve=0, rewardPending=False, privateData="hidden")
+                     snowballs=8, rewardPending=False, privateData="hidden")
         self.state = state
         self.provider = SimpleNamespace(GAME_SCRIPT="game-01.js", GAME_CSS="game-01.css",
             **{key: Mock(return_value=state) for key in ("enter", *tutorial_integration.ROUTES)})

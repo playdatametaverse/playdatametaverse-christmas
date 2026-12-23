@@ -84,7 +84,8 @@
             (op==='send' && kind==='NOTE_REGISTER') ||
             (['finish','quit'].includes(op) && state.step==='GAME01_DONE' && kind.startsWith('GAME_')) ||
             (op==='settle' && kind==='TUTORIAL_REWARD'))) continue;
-        messages.push(resultNames[kind]+(status==='DONE' ? ' 완료' : ' 실패'));
+        if (kind==='TUTORIAL_REWARD' && status==='DONE') messages.push('완료 보상 지급 · ' + rewardText());
+        else messages.push(resultNames[kind]+(status==='DONE' ? ' 완료' : ' 실패'));
       }
       if (messages.length) toast(messages.join(' · '));
       if (!receipts.length) return;
@@ -161,7 +162,7 @@
       viewport.dataset.tutorialActive=String(locked());
       cutoff = state.closesAt ? performance.now() + (state.closesAt-state.now)*1000 : Infinity;
       window.CampusStock?.market({balance:state.shards,products:[{product_code:'NOTE',held:state.notes}],
-        snow:{small:state.snowballs,big:state.bigSnowballs,reserve:state.reserve}});
+        snow:{small:state.snowballs,big:state.bigSnowballs}});
       wallet.textContent = state.rewardPending ? '보상 지급 대기' : '';
       objective.textContent = goals[state.step]?.[0] || '';
     }
@@ -302,6 +303,7 @@
         panel('기프트 마켓', '보유 중인 반짝임의 조각 ' + state.shards + '개');
         const row = el('div', modal, '쪽지 1장 · 100조각', 'ct-product');
         button('구매', () => request('buy'), 'ct-primary', row);
+        button('큰 눈덩이 1개 · 12조각', null, 'ct-secondary').disabled = true;
         button('큰 눈덩이 5개 · 50조각', null, 'ct-secondary').disabled = true;
       } else if (op === 'buy') {
         hide();
@@ -328,6 +330,12 @@
         if (state.rewardPending) settleReward();
       }
     }
+    function rewardText() {
+      const count = state.rewardSnowballs;
+      if (state.rewardPending) return '보상 지급 대기';
+      if (!Number.isInteger(count) || count < 0 || count > 50) return '보상 지급 수량 확인 중';
+      return '100조각 · 작은 눈덩이 ' + count + '개';
+    }
     async function settleReward() {
       const origin = connection;
       try {
@@ -335,16 +343,14 @@
         if (origin !== connection) return;
         sync(snapshot);
         if (modal.open && modal.dataset.completion === 'yes') completion();
-        else if (!completionWaiting) toast('완료 보상 지급 · 100조각과 작은 눈덩이 50개');
+        else if (!completionWaiting) toast('완료 보상 지급 · ' + rewardText());
         showNotices('settle');
       } catch {
         if (origin === connection) toast('보상 지급 대기 · 다음 접속 시 다시 확인합니다.');
       }
     }
     function completion() {
-      panel('튜토리얼 완료!', '반짝임의 조각 100개와 작은 눈덩이 50개' +
-        (state.rewardPending ? ' · 보상 지급 대기' : '를 받았어요!') +
-        (state.reserve ? ' 보관 중인 작은 눈덩이는 사용하면 자동 보충돼요.' : ''), null);
+      panel('튜토리얼 완료!', rewardText(), null);
       modal.dataset.completion = 'yes';
       button('자유 플레이 시작', () => {modal.dataset.completion = ''; hide();});
     }
@@ -493,7 +499,7 @@
       }
       if (state?.rewardNotice && !noticeShown && !blocked && !pending && presence.connected) {
         noticeShown=true;
-        toast('지난 접속의 완료 보상이 지급됐어요. 100조각 · 작은 눈덩이 50개');
+        toast('지난 접속의 완료 보상이 지급됐어요. ' + rewardText());
         request('notice_seen');
       }
       if (!pending && presence.connected) activeGame?.tick();

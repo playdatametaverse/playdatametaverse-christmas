@@ -28,10 +28,6 @@
     if(!stock)return;
     write('snowSmall',stock.small);
     write('snowBig',stock.big);
-    if(valid(stock.reserve)){
-      $('reserveHint').textContent='튜토리얼 보관분 '+count(stock.reserve)+'개';
-      $('smallStock').setAttribute('aria-describedby','reserveHint');
-    }
   }
   function market(snapshot){
     wallet(snapshot.balance);
@@ -40,6 +36,17 @@
     snow(snapshot.snow);
   }
   window.CampusStock={market,snow};
+
+  const viewport=$('viewport'),hud=$('snowHud');
+  const alignHud=new ResizeObserver(()=>{
+    if(menu.hasAttribute('popover')||menu.hidden||hud.hidden)return;
+    const gap=12,space=menu.offsetLeft-gap;
+    const fits=space>=hud.offsetWidth+gap;
+    const top=menu.offsetTop+(fits?0:menu.offsetHeight+gap);
+    viewport.style.setProperty('--snow-top',top+'px');
+    hud.style.left=fits?Math.min(viewport.clientWidth/2,space-hud.offsetWidth/2)+'px':'50%';
+  });
+  for(const element of [viewport,menu,hud])alignHud.observe(element);
 
   // Modal dialogs live in the browser top layer. Lift the same read-only bar
   // above them without moving the focused content or duplicating counters.
