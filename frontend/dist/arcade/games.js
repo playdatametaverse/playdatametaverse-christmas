@@ -135,6 +135,7 @@ function paintTiles(hit=new Set()){
 function exchange(i,j){
  if(g.first){
   if(!g.first.includes(i)||!g.first.includes(j)||i===j)return
+  if(parent.CampusClosing?.remaining()<=0)return;
   if(tutorialSession){
    g.lock=true;g.awaitingFirst=true
    tutorialSession.firstSwap([i,j])

@@ -33,7 +33,7 @@
   }
   function tick(t){
    const current=JSON.stringify(scope());if(current!==lastScope){reset();return;}
-   for(const actor of actors()){const jump=actor._campusJump;if(jump&&(age(actor,t)>DURATION+LANDING||(jump.context==='world'&&(actor.floor!==jump.floor||actor.inClassroom))))delete actor._campusJump;}
+   for(const actor of actors()){const jump=actor._campusJump;if(jump&&(actor.combat?.frozen||age(actor,t)>DURATION+LANDING||(jump.context==='world'&&(actor.floor!==jump.floor||actor.inClassroom))))delete actor._campusJump;}
   }
   document.getElementById('campusJumpButton')?.addEventListener('click',trigger);
   window.addEventListener('campus:guide-open',reset);

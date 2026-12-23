@@ -340,3 +340,70 @@ test('a delayed reshuffle confirmation cannot swallow the final score',async()=>
   assert.equal(s.calls.at(-1).score,900);
   assert.ok(s.find('30초 완주!'));
 });
+
+test('대기 판은 다시 시작하지 않고 정산 결과만 조회한 뒤 표시한 결과를 확인한다', async () => {
+  const s=setup({step:'MARKET_INTRO',waiting:['GAME_REWARD']});
+  await flush();
+  assert.ok(s.find('처리 결과 확인 중'));
+  assert.equal(s.tick(4999),null);
+  assert.deepEqual(s.calls.map(c=>c.op),['status']);
+  const id=webcrypto.randomUUID();
+  s.replies.status={step:'GAME01_DONE',waiting:[],shards:100,
+    notices:[{kind:'GAME_REWARD',id,status:'DONE'}]};
+  s.tick(1);
+  await flush();
+  assert.equal(s.modal.open,false);
+  assert.deepEqual(s.calls.map(c=>c.op),['status','status','notice_seen']);
+  assert.equal(s.calls.at(-1).receipts[0].id,id);
+  assert.match(s.notices[0],/게임 보상 지급 완료/);
+  assert.match(s.tick().name,/기프트 마켓/);
+});
+
+test('트리 작성 버튼은 외부 화면을 중복 개설하지 않고 작성 시도만 전달한다', async () => {
+  const s=setup({step:'NOTE_BOUGHT'});
+  await flush();
+  s.window.CampusWishTree={open(){}};
+  s.replies.tree={panel:'tree'};
+  s.replies.write={panel:'write'};
+  await s.open();
+  s.window.dispatchEvent(new Event('wish-tree:write'));
+  await flush();
+  assert.deepEqual(s.calls.map(c=>c.op),['status','tree','write']);
+  assert.ok(!s.modal.open);
+});
+
+test('공통 소원트리 완료창은 한 번만 열리고 서버 확정 후 자유 플레이로 전환된다',async()=>{
+  const s=setup({step:'NOTE_BOUGHT',notes:1});
+  const tree=s.window.CampusWishTree={open(){this.blocking=true;},showsCompletion:true};
+  await flush();
+  s.replies.tree={panel:'tree'};
+  s.replies.write={panel:'write'};
+  await s.open();
+  for(let i=0;i<2;i++){
+    s.window.dispatchEvent(new Event('wish-tree:write'));
+    await flush();
+  }
+  const id=webcrypto.randomUUID();
+  s.replies.status={step:'COMPLETED',target:null,registrationRequestId:id,notes:0};
+  s.window.dispatchEvent(Object.assign(new Event('wish-tree:completed'),{detail:{request_uuid:id}}));
+  await flush();
+  tree.blocking=false;
+  s.ui.treeClosed();
+  s.tick();
+  assert.equal(s.calls.filter(c=>c.op==='write').length,2);
+  assert.equal(s.viewport.dataset.tutorialActive,'false');
+  assert.ok(!s.modal.open);
+  assert.ok(!s.calls.some(c=>c.op==='send'));
+});
+
+test('첫 교환 전 마감 시 진행 중인 판 번호로 종료를 요청한다',async()=>{
+  const s=setup({step:'MARKET_INTRO',closesAt:101,round:{id:'abc',until:null}},
+    {mount(){return {tick(){},destroy(){}};}});
+  await flush();
+  s.replies.quit={round:null,now:101};
+  s.tick(1000);
+  await flush();
+  assert.equal(s.calls.at(-1).op,'quit');
+  assert.equal(s.calls.at(-1).roundId,'abc');
+  assert.ok(s.find('운영이 마감되었어요.'));
+});

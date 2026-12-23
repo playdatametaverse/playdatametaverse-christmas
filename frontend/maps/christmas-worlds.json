@@ -176,8 +176,8 @@
           ]
         },
         {
-          "id": "lift",
-          "name": "엔코아 18층 엘리베이터",
+          "id": "lobby-east",
+          "name": "산타 썰매 정류장",
           "x": 2206.5,
           "y": 817.5,
           "w": 175.5,
@@ -218,7 +218,7 @@
         },
         {
           "id": "storage",
-          "name": "창고",
+          "name": "선물 배송 준비실",
           "x": 2043,
           "y": 36,
           "w": 163.5,
@@ -335,13 +335,7 @@
           "x1": 2206.5,
           "y1": 780,
           "x2": 2206.5,
-          "y2": 865.5
-        },
-        {
-          "x1": 2206.5,
-          "y1": 913.5,
-          "x2": 2206.5,
-          "y2": 946.5
+          "y2": 817.5
         },
         {
           "x1": 2206.5,
@@ -670,6 +664,13 @@
         {
           "id": "reference-campus-86",
           "type": "winter-art",
+          "name": "기프트 마켓",
+          "action": "gift_market",
+          "interactionPoint": [
+            1885,
+            195
+          ],
+          "interactionRadius": 90,
           "x": 1830.5,
           "y": 151,
           "w": 170,
@@ -2132,51 +2133,13 @@
           "index": 4
         },
         {
-          "id": "lift",
-          "type": "winter-lift",
-          "x": 2262,
-          "y": 818,
-          "w": 76,
-          "h": 12,
-          "solid": true,
-          "name": "엔코아 18층 엘리베이터",
-          "interactionRadius": 13
-        },
-        {
-          "id": "bull",
-          "type": "winter-target",
-          "x": 2100,
-          "y": 78,
-          "w": 26,
-          "h": 6,
-          "solid": true
-        },
-        {
           "id": "photo",
           "type": "winter-photo",
-          "x": 2269,
-          "y": 632,
-          "w": 54,
-          "h": 54,
-          "solid": true,
-          "collisionPolygon": [
-            [
-              2267,
-              685
-            ],
-            [
-              2270,
-              688
-            ],
-            [
-              2325,
-              633
-            ],
-            [
-              2322,
-              630
-            ]
-          ]
+          "x": 2294,
+          "y": 603,
+          "w": 4,
+          "h": 112,
+          "solid": true
         },
         {
           "id": "manager-yebin",
@@ -2611,6 +2574,42 @@
           "h": 48,
           "solid": true,
           "renderHeight": 165
+        },
+        {
+          "id": "delivery-packing",
+          "type": "winter-packing",
+          "x": 2056,
+          "y": 42,
+          "w": 84,
+          "h": 26,
+          "solid": true
+        },
+        {
+          "id": "delivery-parcels",
+          "type": "winter-parcels",
+          "x": 2146,
+          "y": 44,
+          "w": 34,
+          "h": 31,
+          "solid": true
+        },
+        {
+          "id": "delivery-sleigh",
+          "type": "winter-sleigh",
+          "x": 2261,
+          "y": 841,
+          "w": 94,
+          "h": 38,
+          "solid": true
+        },
+        {
+          "id": "delivery-stop",
+          "type": "winter-stop",
+          "x": 2219,
+          "y": 837,
+          "w": 30,
+          "h": 33,
+          "solid": true
         }
       ],
       "entrance": {

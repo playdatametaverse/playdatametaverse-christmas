@@ -143,6 +143,7 @@ class TutorialMapTests(SimpleTestCase):
                 pos = dict(floor="campus", dir="up", x=rect["x"] + rect["w"]/2,
                            y=rect["y"] + rect["h"] + 20)
                 socket = CampusConsumer()
+                socket.snow = Mock()
                 socket.controller = MotionController(pos)
                 socket.state = {}
                 self.assertEqual(socket.controller.hints()["nearbyId"], desk["id"])

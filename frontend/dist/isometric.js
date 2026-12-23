@@ -1129,7 +1129,7 @@
     let seasonRepaintPending=false;
     window.addEventListener?.('campus-seasonal-assets-ready',event=>{
       if(!winterSeason)return;
-      const affected=sprites.filter(s=>(s.o.seasonalArt||s.o.christmasArt||s.o.type==='winter-manager'||s.o.type==='winter-info-desk'||s.o.type==='winter-monument'||s.o.type==='winter-cart'||s.o.type==='winter-gift-art')&&(event.detail?.keys?event.detail.keys.includes(s.o.christmasArt||`${s.o.seasonalArt}-1`):(!event.detail?.key||s.o.seasonalArt===event.detail.key||!s.o.seasonalArt)));
+      const affected=sprites.filter(s=>(s.o.seasonalArt||s.o.christmasArt||['winter-photo','winter-arcade','winter-manager','winter-info-desk'].includes(s.o.type)||s.o.type==='winter-monument'||s.o.type==='winter-cart'||s.o.type==='winter-gift-art')&&(event.detail?.keys?event.detail.keys.includes(s.o.christmasArt||`${s.o.seasonalArt}-1`):(!event.detail?.key||s.o.seasonalArt===event.detail.key||!s.o.seasonalArt)));
       if(!affected.length)return;
       for(const sprite of affected){
         const depth=sprite.depth;Object.assign(sprite,cacheSprite(sprite.o,()=>furniture(sprite.o,groundHeight(sprite.o.x+sprite.o.w/2,sprite.o.y+sprite.o.h/2))));sprite.depth=depth;
@@ -1146,8 +1146,7 @@
       if(actor.guideNpc){window.CampusGuideSprite?.draw(ctx);ctx.restore();return;}
       ctx.translate(0,-jumpHeight);ctx.scale(1/jumpScale,jumpScale);
       ctx.translate(0,-(actor.stairMotion?.lift||0));ctx.rotate(actor.stairMotion?.lean||0);
-      window.CampusPoke?.react(ctx,actor,t,P);window.CampusPoke?.draw(ctx,actor,t,P,true);
-      const poked=window.CampusPoke?.pose(actor,t)||actor,body=window.CampusJump?.pose(poked,t)||poked;
+      const body=window.CampusJump?.pose(actor,t)||actor;
       ctx.save();
       if(actor.running&&actor.moving&&!Number.isInteger(actor.stairFrame)){
         const phase=Math.sin((actor.walkTime||0)*Math.PI*8);
@@ -1159,9 +1158,9 @@
         ctx.fillStyle=actor.color||'#4e9b91';ctx.fillRect(-5,-21,10,18);
         ctx.fillStyle='#e9bc98';ctx.fillRect(-5,-30,10,9);
       }
-      window.CampusPoke?.guard(ctx,actor,t);
+      window.CampusSnow?.guard(ctx,actor,t);
       ctx.restore();
-      window.CampusPoke?.draw(ctx,actor,t,P,false);window.CampusPoke?.contact(ctx,actor,t,P);
+      window.CampusSnow?.actor(ctx,actor,t);
       ctx.restore();
       if(labelText)drawName(ctx,actor,zoom,labelText,self,t);
     }
@@ -1178,8 +1177,75 @@
       ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';
       ctx.fillText(text,0,0);ctx.restore();
     }
+    const photoBoard = D.objects.find(o=>o.type==='winter-photo');
+    const photoOrigin = photoBoard && projectGround(photoBoard.x+photoBoard.w/2,photoBoard.y+photoBoard.h/2);
+    // The board hides the ground behind it. Paint the marks over the board at
+    // the projected standing positions, without moving the players on the server.
+    const photo=window.WinterPhoto;
+    const photoSpots=photoOrigin && photo ? photo.offsets.map(offset=>{
+      const x=photoBoard.x-12;
+      const y=photoBoard.y+photoBoard.h/2+((x-photoBoard.x-photoBoard.w/2)*P.c-offset)/P.s;
+      return {offset,x,y,mark:projectGround(x,y)};
+    }) : [];
+    const portraits=new Map();
+    function choosePortraits(players,t){
+      portraits.clear();
+      for(const spot of photoSpots){
+        let winner=null,best=Infinity;
+        for(const actor of players){
+          if(!window.CampusAvatars||actor.moving||actor.guarding||actor.seated||actor.guideNpc||actor.managerNpc||
+             actor.x>=photoBoard.x||window.CampusJump?.height(actor,t))continue;
+          const dx=actor.x-spot.x,dy=actor.y-spot.y;
+          if(Math.abs(dx)>9||Math.abs(dy)>13)continue;
+          const distance=dx*dx+dy*dy;
+          if(distance<best||(distance===best&&String(actor.id)<String(winner.id))){
+            winner=actor;best=distance;
+          }
+        }
+        spot.actor=winner;
+        if(winner)portraits.set(winner,spot);
+      }
+    }
+    function drawPhotoSpots(ctx,t){
+      for(const {offset,mark,actor} of photoSpots){
+        ctx.save();
+        if(actor){
+          ctx.translate(photoOrigin.x+offset,photoOrigin.y+photo.faceY(offset));
+          photo.clip??=new Path2D(photo.facePath);
+          ctx.clip(photo.clip);
+          // Idle sheet face centre is near (64,52), feet anchored at row 124.
+          ctx.translate(0,22.5);
+          window.CampusAvatars.draw(ctx,{avatar:actor.avatar,dir:'down',moving:false},t);
+        }else{
+          ctx.translate(mark.x,mark.y);
+          ctx.fillStyle='#103c43de';ctx.strokeStyle='#ffe099';ctx.lineWidth=1;
+          ctx.beginPath();ctx.ellipse(0,0,9,6.5,-.5,0,Math.PI*2);ctx.fill();ctx.stroke();
+          ctx.rotate(-.5);ctx.fillStyle='#fff4d1';
+          for(const side of [-1,1]){
+            ctx.save();ctx.translate(side*3,-side*.7);ctx.rotate(side*.22);
+            ctx.beginPath();ctx.ellipse(0,-1.4,1.65,2.4,0,0,Math.PI*2);ctx.fill();
+            ctx.fillRect(-1.3,1.7,2.6,1.8);ctx.restore();
+          }
+        }
+        ctx.restore();
+      }
+    }
     function drawName(ctx,actor,zoom,labelText,self,t=performance.now()) {
-      const q=projectActor(actor),scale=1/Math.max(zoom,.55);ctx.save();ctx.translate(q.x,q.y-(window.CampusJump?.height(actor,t)||0)-(window.CampusAvatars?.size||40)-12*scale);ctx.scale(scale,scale);ctx.font=`600 11px ${font}`;const w=Math.min(155,ctx.measureText(labelText).width+16);ctx.fillStyle='#ffffffec';ctx.beginPath();ctx.roundRect(-w/2,-9,w,18,5);ctx.fill();ctx.fillStyle=self?'#256b59':'#3e5764';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(labelText,0,0,w-8);ctx.restore();
+      const q=projectActor(actor),scale=1/Math.max(zoom,.55);
+      ctx.save();
+      ctx.font=`600 11px ${font}`;
+      const w=Math.min(155,ctx.measureText(labelText).width+16);
+      let x=q.x, y=q.y-(window.CampusJump?.height(actor,t)||0)-(window.CampusAvatars?.size||40)-12*scale;
+      const pose=portraits.get(actor);
+      if(pose){
+        const slot=pose.offset;
+        x=photoOrigin.x+Math.sign(slot)*Math.max(19,(w/2+3)*scale);
+        y=photoOrigin.y-slot*P.tilt-62-12*scale;
+      }
+      ctx.translate(x,y);ctx.scale(scale,scale);
+      ctx.fillStyle='#ffffffec';ctx.beginPath();ctx.roundRect(-w/2,-9,w,18,5);ctx.fill();
+      ctx.fillStyle=self?'#256b59':'#3e5764';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(labelText,0,0,w-8);ctx.restore();
     }
     // Sorting actors into the sprite list with a pairwise rule is not transitive, so a long prop could end up in
     // front of someone standing behind it. Instead slot each actor right after the last sprite on screen with it
@@ -1190,6 +1256,10 @@
         const q=projectActor(actor),area={x:q.x-14,y:q.y-50,w:28,h:54},depth=p(actor.x,actor.y).y;let at=0,inFrontAt=visible.length;
         visible.forEach((s,i)=>{
           if(!overlaps(s.b,area))return;
+          if(s.o.type==='winter-photo'){
+            if(actor.x<s.o.x)inFrontAt=Math.min(inFrontAt,i);else at=i+1;
+            return;
+          }
           if(s.groundOutline){
             const foot=p(actor.x,actor.y),front=artFrontDepth(s.groundOutline,foot.x);
             if(depth>=front)at=i+1;else inFrontAt=Math.min(inFrontAt,i);
@@ -1207,7 +1277,7 @@
     }
     function actorInView(actor,camera,width,height){
       const q=projectActor(actor),x=q.x*camera.zoom+camera.x,y=q.y*camera.zoom+camera.y;
-      // Keep partial bodies, 52px jumps, 72px pokes and capped 155px names at the viewport edge.
+      // Keep partial bodies, 52px jumps, snowballs and capped 155px names at the viewport edge.
       const side=100*camera.zoom+80,top=160*camera.zoom+24,bottom=100*camera.zoom+24;
       return x+side>=0&&x-side<=width&&y+bottom>=0&&y-top<=height;
     }
@@ -1221,13 +1291,16 @@
       const focused=hover||nearby;if(focused&&focused.id!=='roof-ad-board'&&focused.type!=='stairs'&&focused.type!=='floor-portal'&&focused.type!=='booth-interaction'){const r=footprint(focused);plane(r.x-3,r.y-3,r.w+6,r.h+6,groundHeight(r.x+r.w/2,r.y+r.h/2)+.5,'#37a29022','#258876');}
       const visible=sprites.filter(s=>{const b=s.b;return b.x*camera.zoom+camera.x<viewportWidth&&b.y*camera.zoom+camera.y<viewportHeight&&(b.x+b.w)*camera.zoom+camera.x>0&&(b.y+b.h)*camera.zoom+camera.y>0;});
       const drawnActors=actors.filter(actor=>actorInView(actor,camera,viewportWidth,viewportHeight));
+      const showPhoto=photoSpots.length && visible.some(s=>s.o.type==='winter-photo');
+      if(showPhoto)choosePortraits(drawnActors,t);
+      else portraits.clear();
       const entities=placeActors(visible,drawnActors);
       for(const e of entities){
-        if(e.actor){drawActor(ctx,e.actor,t,camera.zoom);continue;}
+        if(e.actor){if(!portraits.has(e.actor))drawActor(ctx,e.actor,t,camera.zoom);continue;}
         else drawSprite(ctx,e);
+        if(e.o.type==='winter-photo')drawPhotoSpots(ctx,t);
         if(e.o.type==='guard-sandbag'){
-          const target=window.CampusPoke?.targets(D.id).find(a=>a.id===e.o.id);
-          if(target){const q=projectGround(target.x,target.y);ctx.save();ctx.translate(q.x,q.y-12);window.CampusPoke.guard(ctx,target,t);ctx.restore();}
+          const q=projectGround(e.o.x+e.o.w/2,e.o.y+e.o.h/2);ctx.save();ctx.translate(q.x,q.y-12);window.CampusSnow?.guard(ctx,{guarding:true},t);ctx.restore();
         }
         if(e.o.type==='fountain')fountainWater(e.o,t);
         if(e.o.type==='floor-portal'){g=ctx;if(e.o.portalStyle==='compact')compactPortalEnergy(e.o,portalMotion?.matches?0:t);else portalEnergy(e.o,groundHeight(e.o.x+e.o.w/2,e.o.y+e.o.h/2),portalMotion?.matches?0:t);}

@@ -10,7 +10,7 @@ from django.template import Context, Engine
 from django.templatetags.static import static
 from django.utils.html import escape
 
-ALLOWED_TEMPLATES = {'index.html', 'accounts/login.html', 'accounts/signup.html',
+ALLOWED_TEMPLATES = {'event-exit.html', 'index.html', 'accounts/login.html', 'accounts/signup.html',
     'accounts/profile_setup.html', 'accounts/nickname.html', 'learning/standalone.html'}
 
 @lru_cache(maxsize=8)

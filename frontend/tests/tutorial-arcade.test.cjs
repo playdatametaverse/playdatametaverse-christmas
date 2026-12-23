@@ -24,7 +24,7 @@ function arcade(hash='#tutorial-01') {
   ctx.window=ctx.parent=ctx;
   const run=script=>vm.runInContext(script,ctx);
   const entry=source('arcade/index.html');
-  for(const [,file] of entry.matchAll(/<script src="([^"]+)"/g)) run(source('arcade/'+file));
+  for(const [,file] of entry.matchAll(/<script src="([^"]+)"/g)) run(source('arcade/'+file.split('?')[0]));
   run('swapMotion=burst=fallMotion=()=>{}');
   return {ctx,run,get,advance(ms){now+=ms;run('tick()');},
     drain(){for(let i=0;timers.length && i<100;i++) timers.shift()(); assert.equal(timers.length,0);}};

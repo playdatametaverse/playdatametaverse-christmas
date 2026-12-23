@@ -2,16 +2,16 @@
 (() => {
   'use strict';
   window.CampusPresence = {
-    create({player, width, height, floors, onAuthExpired, onRestore = () => {}, onState = () => {}, onControlEvent = () => {}, onPoke = () => {}, onJump = () => {}, onChat = () => {}, onChatError = () => {}, onConnectionChange = () => {}, onControlError = () => {}, onLogoutPending = () => {}}) {
+    create({player, width, height, floors, onAuthExpired, onRestore = () => {}, onState = () => {}, onControlEvent = () => {}, onSnow = () => {}, onJump = () => {}, onChat = () => {}, onChatError = () => {}, onConnectionChange = () => {}, onControlError = () => {}, onLogoutPending = () => {}}) {
       const configElement = document.getElementById('campusPresenceConfig');
       const status = document.getElementById('presenceStatus');
       const roster = document.getElementById('presencePeers');
       const peers = new Map();
-      if (!configElement) return {peers, connected:false, chatConnected:false, selfId:null, sendChat(){return false;}, setPoking(){}, setInput() {}, command(){return Promise.reject(new Error('연결이 필요해요.'));}, tick() {}, close() {}};
+      if (!configElement) return {peers, connected:false, chatConnected:false, selfId:null, sendChat(){return false;}, setInput() {}, command(){return Promise.reject(new Error('연결이 필요해요.'));}, tick() {}, close() {}};
       const config = JSON.parse(configElement.textContent);
       let socket = null, chatSocket = null, selfId = null, ready = false, chatReady = false, closed = false;
       let chatToken = null, chatTokenFloor = null, connectionAvailable = null;
-      let inputKeys = [], sequence = 0, poking = false, pokeContext = null;
+      let inputKeys = [], sequence = 0, snowKeys = [], snowSeq = 0;
       const pending = new Map();
       const allowedKeys = new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift','control']);
       let retry = null, retryDelay = 1000, heartbeat = null, guardKeepalive = null, lastSent = -Infinity, lastInput = '', authChecked = false;
@@ -79,7 +79,7 @@
         const renamed = peer.nickname !== p.nickname || peer.floor !== p.floor;
         // Room navigation teleports instead of drawing a trip through walls.
         if (peer.inView===false&&p.inView===true||peer.floor!==p.floor||Math.hypot(peer.x - p.x, peer.y - p.y) > 180) {peer.x = p.x; peer.y = p.y;}
-        Object.assign(peer, {targetX: p.x, targetY: p.y, dir: p.dir, color: p.color,
+        Object.assign(peer, {combat:p.combat, targetX: p.x, targetY: p.y, dir: p.dir, color: p.color,
           inView:p.inView??peer.inView, moving: p.moving, running:p.running, guarding:p.guarding, inArcade:p.inArcade===true, studying:p.studying===true, nickname: p.nickname, avatar:p.avatar, floor:p.floor, inClassroom:p.inClassroom, receivedAt: now});
         return renamed;
       }
@@ -95,22 +95,15 @@
       }
       function publish(t, force = false) {
         if (!ready || socket?.readyState !== WebSocket.OPEN || (!force && t - lastSent < 100)) return;
-        socket.send(JSON.stringify({type:'input',...(window.CampusArcade?.blocking?{inArcade:true}:{}),...(window.CampusFreeze?{freezeRevision:window.CampusFreeze.revision}:{}),keys:window.CampusFreeze?.blocking?[]:inputKeys,...(poking?{poking:true,...(force?{pokeContext}: {})}: {})}));
+        socket.send(JSON.stringify({type:'input',...(window.CampusArcade?.blocking?{inArcade:true}:{}),...(window.CampusFreeze?{freezeRevision:window.CampusFreeze.revision}:{}),keys:window.CampusFreeze?.blocking?[]:inputKeys,snowKeys:window.CampusFreeze?.blocking?[]:snowKeys,snowSeq:++snowSeq}));
         lastSent=t;
       }
-      function setInput(keys) {
-        if(window.CampusFreeze?.blocking)keys=[];
-        const next=[...new Set(keys)].filter(key=>allowedKeys.has(key)).sort(), encoded=JSON.stringify(next);
+      function setInput(keys,held=[]) {
+        if(window.CampusFreeze?.blocking){keys=[];held=[];}
+        snowKeys=[...held];
+        const next=[...new Set(keys)].filter(key=>allowedKeys.has(key)).sort(), encoded=JSON.stringify([next,snowKeys]);
         inputKeys=next;
         if(encoded!==lastInput){lastInput=encoded;publish(performance.now(),true);}
-      }
-      function setPoking(active,scope=null,keys=inputKeys) {
-        if(window.CampusFreeze?.blocking){active=false;keys=[];}
-        const next=[...new Set(keys)].filter(key=>allowedKeys.has(key)).sort(), encoded=JSON.stringify(next);
-        const value=active===true;
-        if(value===poking&&encoded===lastInput&&(!value||JSON.stringify(scope)===JSON.stringify(pokeContext)))return;
-        inputKeys=next;lastInput=encoded;poking=value;pokeContext=value?scope:null;
-        publish(performance.now(),true);
       }
       function command(action,data={}) {
         if(window.CampusFreeze?.blocking&&action!=='prepare_logout')return Promise.reject(new Error('캠퍼스 이용이 일시정지되어 있어요.'));
@@ -124,14 +117,14 @@
       }
       function rejectPending() {
         for(const {reject,timer} of pending.values()){clearTimeout(timer);reject(new Error('연결이 끊겼어요. 다시 연결해 주세요.'));}
-        pending.clear();inputKeys=[];lastInput='';poking=false;pokeContext=null;player.moving=false;player.running=false;player.guarding=false;
+        pending.clear();inputKeys=[];lastInput='';snowKeys=[];player.combat=null;player.moving=false;player.running=false;player.guarding=false;
       }
       function acceptSelf(p) {
         if(!validPeer(p)||p.id!==selfId)return;
         const floor=p.floor||'campus';
         applyIdentity(p);
         if(player.floor!==floor||!Number.isFinite(player.targetX)||Math.hypot(player.x-p.x,player.y-p.y)>80){player.x=p.x;player.y=p.y;}
-        Object.assign(player,{floor,targetX:p.x,targetY:p.y,dir:p.dir,moving:p.moving,running:p.running===true,guarding:p.guarding===true,inClassroom:p.inClassroom===true,receivedAt:performance.now()});
+        Object.assign(player,{combat:p.combat,floor,targetX:p.x,targetY:p.y,dir:p.dir,moving:p.moving,running:p.running===true,guarding:p.guarding===true,inClassroom:p.inClassroom===true,receivedAt:performance.now()});
       }
       function backoff() {
         // 2배씩 늘리되(최대 10초) 사람마다 0.5~1.5배로 흩뜨린다: 여럿이 함께 끊겨도 한순간에 다시 몰리지 않게(계획 6d)
@@ -197,8 +190,8 @@
             onControlEvent(message.event);
           } else if (ready && message.type === 'jump') {
             onJump(message);
-          } else if (ready && ['poke','poke_state','poke_hit'].includes(message.type)) {
-            onPoke(message);
+          } else if (ready && ['snow_approved','snow_fire','snow_end'].includes(message.type)) {
+            onSnow(message);
           } else if (ready && message.type === 'control_result') {
             const task=pending.get(message.requestId);
             if(task){pending.delete(message.requestId);clearTimeout(task.timer);if(message.error)task.reject(new Error(message.error));else task.resolve(message.result);}
@@ -227,9 +220,9 @@
             }
             let renamed=false;for(const p of message.players)renamed=updatePeer(p)||renamed;
             if(renamed)updateRoster();
-            // 같은 묶음에 실려 오는 점프·찌르기(서버가 소켓마다 초당 10프레임으로 줄였다)
+            // 같은 묶음에 실려 오는 점프·눈덩이(서버가 소켓마다 초당 10프레임으로 줄였다)
             if(Array.isArray(message.effects))for(const effect of message.effects){
-              if(effect?.type==='jump')onJump(effect);else if(['poke','poke_state','poke_hit'].includes(effect?.type))onPoke(effect);
+              if(effect?.type==='jump')onJump(effect);else if(['snow_approved','snow_fire','snow_end'].includes(effect?.type))onSnow(effect);
             }
           } else if (ready && message.type === 'leave') {
             if (peers.delete(message.id)) updateRoster();
@@ -237,6 +230,7 @@
         };
         current.onclose = event => {
           if (current !== socket) return;
+          if(event.code===4410&&window.CampusClosing){window.CampusClosing.closeEvent();return;}
           window.dispatchEvent(new Event('campus:study-disconnect'));
           rejectPending();ready = false; chatToken = null; notifyConnection();peers.clear(); roster.replaceChildren(); clearInterval(heartbeat);clearInterval(guardKeepalive);
           if (closed) return;
@@ -313,6 +307,7 @@
         };
         current.onclose = event => {
           if (current !== chatSocket) return;
+          if(event.code===4410&&window.CampusClosing){window.CampusClosing.closeEvent();return;}
           chatReady = false;notifyConnection();clearInterval(chatHeartbeat);
           if (closed) return;
           if (event.code === 4409) {close();setStatus('새 연결로 전환됨 · 이 창에서 계속하려면 새로고침하세요','disconnected');return;}
@@ -358,10 +353,11 @@
       logoutForm?.addEventListener('submit',async event=>{
         event.preventDefault();
         if(logoutPending)return;
-        logoutPending=true;onLogoutPending(true);setPoking(false,null,[]);
+        logoutPending=true;onLogoutPending(true);setInput([]);
         try{
           const result=await command('prepare_logout');
           if(result?.saved!==true)throw new Error('위치 저장을 확인하지 못했어요. 다시 시도해 주세요.');
+          window.dispatchEvent(new Event('wish-tree:session-end'));
           close();logoutForm.submit();
         }catch(error){
           logoutPending=false;onLogoutPending(false);onControlError(error.message);
@@ -377,7 +373,7 @@
       });
       connect();
       return {
-        peers, close, setInput, setPoking, command,
+        peers, close, setInput, command,
         syncArcade() {
           player.inArcade=!!window.CampusArcade?.blocking;
           publish(performance.now(),true);
@@ -394,7 +390,7 @@
           return true;
         },
         tick(t, dt) {
-          if(inputKeys.length||poking)publish(t); // 누르고 있는 동안만 0.1초마다 갱신한다(서버의 키 유효 시간 0.35초). 놓은 순간은 setInput 이 바로 보낸다
+          if(inputKeys.length||snowKeys.length)publish(t); // 누르고 있는 동안만 0.1초마다 갱신한다(서버의 키 유효 시간 0.35초). 놓은 순간은 setInput 이 바로 보낸다
           const blend = 1 - Math.exp(-dt * 18);
           for (const peer of [player,...peers.values()]) {
             if(peer.inView===false||!Number.isFinite(peer.targetX))continue;

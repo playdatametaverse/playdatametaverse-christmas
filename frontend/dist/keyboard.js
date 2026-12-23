@@ -1,16 +1,33 @@
 /* Physical key preferences are resolved to stable game actions before networking. */
 (() => {
   'use strict';
-  const defaults=Object.freeze({up:'KeyW',left:'KeyA',down:'KeyS',right:'KeyD',run:'ShiftLeft',guard:'ControlLeft',interact:'KeyE',poke:'KeyZ',jump:'Space'});
-  const actions=Object.keys(defaults),tokens={up:'w',left:'a',down:'s',right:'d',run:'shift',guard:'control',interact:'e',poke:'z',jump:' '};
-  const labels={up:'위로 이동',left:'왼쪽 이동',down:'아래로 이동',right:'오른쪽 이동',run:'달리기',guard:'방어',interact:'상호작용',poke:'찌르기',jump:'점프'};
+  const defaults=Object.freeze({up:'KeyW',left:'KeyA',down:'KeyS',right:'KeyD',run:'ShiftLeft',guard:'ControlLeft',interact:'KeyE',smallSnow:'KeyZ',bigSnow:'KeyF',jump:'Space'});
+  const actions=Object.keys(defaults),tokens={up:'w',left:'a',down:'s',right:'d',run:'shift',guard:'control',interact:'e',smallSnow:'z',bigSnow:'f',jump:' '};
+  const labels={up:'위로 이동',left:'왼쪽 이동',down:'아래로 이동',right:'오른쪽 이동',run:'달리기',guard:'방어',interact:'상호작용',smallSnow:'작은 눈덩이',bigSnow:'큰 눈덩이',jump:'점프'};
   const config=document.getElementById('campusPresenceConfig');
   let identity='preview';try{identity=JSON.parse(config?.textContent||'{}').preferencesKey||identity;}catch{}
   const storageKey=`campus-keys-v1:${identity}`;
   const isAllowed=code=>/^Key[A-Z]$/.test(code)||/^Digit[0-9]$/.test(code)||/^Numpad[0-9]$/.test(code)||/^Arrow(Up|Down|Left|Right)$/.test(code)||['Space','ShiftLeft','ShiftRight','ControlLeft','ControlRight','Backquote','Minus','Equal','BracketLeft','BracketRight','Backslash','Semicolon','Quote','Comma','Period','Slash'].includes(code);
-  let bindings={...defaults};
-  try{const saved=JSON.parse(localStorage.getItem(storageKey)||'null');if(saved&&actions.every(a=>isAllowed(saved[a]))&&new Set(actions.map(a=>saved[a])).size===actions.length)bindings={...saved};}catch{}
-  const keyName=code=>code==='Space'?'Space':code.startsWith('Key')?code.slice(3):code.startsWith('Digit')?code.slice(5):code.startsWith('Numpad')?'Num '+code.slice(6):code.startsWith('Arrow')?'↑↓←→'[['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].indexOf(code)]:code.replace(/(Left|Right)$/,'');
+  let bindings={...defaults}, migrationNotice='';
+
+  try{const saved=JSON.parse(localStorage.getItem(storageKey)||'null');if(saved?.poke&&!saved.smallSnow){
+      saved.smallSnow=saved.poke;delete saved.poke;
+    }
+    if(saved&&!saved.bigSnow&&actions.every(a=>a==='bigSnow'||isAllowed(saved[a]))){
+      const conflict=actions.find(a=>saved[a]==='KeyF');
+      if(conflict){
+        const replacement=['KeyZ',...Object.values(defaults)].find(code=>!Object.values(saved).includes(code));
+        saved[conflict]=replacement;
+        migrationNotice=`큰 눈덩이에 F가 배정되어 ${labels[conflict]} 키가 ${keyName(replacement)}(으)로 변경됐어요. Esc 설정에서 바꿀 수 있어요.`;
+      }
+      saved.bigSnow='KeyF';
+    }
+    if(saved&&actions.every(a=>isAllowed(saved[a]))&&new Set(actions.map(a=>saved[a])).size===actions.length){
+      bindings={...saved};
+      if(migrationNotice)localStorage.setItem(storageKey,JSON.stringify(bindings));
+    }else migrationNotice='';
+  }catch{}
+  function keyName(code){return code.startsWith('Control')?'Ctrl':code==='Space'?'Space':code.startsWith('Key')?code.slice(3):code.startsWith('Digit')?code.slice(5):code.startsWith('Numpad')?'Num '+code.slice(6):code.startsWith('Arrow')?'↑↓←→'[['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].indexOf(code)]:code.replace(/(Left|Right)$/,'');}
   function physical(event){
     const code=event.code||'';
     if(code)return code;
@@ -31,6 +48,8 @@
     for(const node of (document.querySelectorAll?.('[data-key-action]')||[]))node.textContent=keyName(bindings[node.dataset.keyAction]);
     const hint=document.getElementById('movementKeyHint');if(hint)hint.textContent=['up','left','down','right'].map(a=>keyName(bindings[a])).join('·');
     for(const node of (document.querySelectorAll?.('[data-key-bind]')||[]))node.textContent=keyName(bindings[node.dataset.keyBind]);
+    const canvas=document.getElementById('mapCanvas');
+    canvas?.setAttribute('aria-label',`18층 크리스마스 캠퍼스. 이동 ${['up','left','down','right'].map(a=>keyName(bindings[a])).join(' ')}, 상호작용 ${keyName(bindings.interact)}`);
     const jump=document.getElementById('campusJumpButton');if(jump)jump.setAttribute('aria-label',`점프, ${keyName(bindings.jump)}`);
   }
   function save(action,code){
@@ -51,7 +70,10 @@
     if(event.repeat)return;
     const code=physical(event),status=document.getElementById('keybindStatus');
     if(event.altKey||event.metaKey||!isAllowed(code)){status.textContent='이 키는 지정할 수 없어요. 다른 키를 눌러 주세요.';return;}
-    const target=capture;capture=null;save(target,code);status.textContent=`${labels[target]}: ${keyName(code)}로 설정했어요. 겹친 키는 서로 바뀌었어요.`;
+    const target=capture,other=actions.find(a=>a!==target&&bindings[a]===code);
+    capture=null;save(target,code);
+    status.textContent=`${labels[target]} 키를 ${keyName(code)}로 설정했어요.`+
+      (other?` ${labels[other]} 키는 ${keyName(bindings[other])}로 바뀌었어요.`:'');
   },true);
   document.addEventListener('click',event=>{
     const button=event.target.closest?.('[data-key-bind]');if(!button)return;
@@ -60,6 +82,6 @@
   });
   document.getElementById('keybindReset')?.addEventListener('click',()=>{capture=null;reset();document.getElementById('keybindStatus').textContent='기본 조작키로 되돌렸어요.';});
   document.getElementById('settingsDialog')?.addEventListener('close',()=>{capture=null;});
-  window.CampusKeyboard=Object.freeze({key,isGameKey:event=>Boolean(actions.find(a=>bindings[a]===physical(event)))||['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(physical(event))||(physical(event)==='ShiftRight'&&bindings.run==='ShiftLeft')||(physical(event)==='ControlRight'&&bindings.guard==='ControlLeft'),get bindings(){return {...bindings};},save,reset,label:action=>keyName(bindings[action])});
+  window.CampusKeyboard=Object.freeze({key,migrationNotice,isGameKey:event=>Boolean(actions.find(a=>bindings[a]===physical(event)))||['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(physical(event))||(physical(event)==='ShiftRight'&&bindings.run==='ShiftLeft')||(physical(event)==='ControlRight'&&bindings.guard==='ControlLeft'),get bindings(){return {...bindings};},save,reset,label:action=>keyName(bindings[action])});
   updateLabels();
 })();

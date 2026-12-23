@@ -1,0 +1,228 @@
+(() => {
+  'use strict';
+  const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const $=id=>document.getElementById(id);
+  const circle=(ctx,x,y,r,color)=>{
+    ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+  };
+  function guard(ctx,actor,t){
+    if(!actor.guarding&&!actor._campusGuardPulse)return;
+    const pulse=actor._campusGuardPulse?Math.max(0,1-(t-actor._campusGuardPulse.started)/420):0;
+    if(actor._campusGuardPulse&&pulse<=0)delete actor._campusGuardPulse;
+    const moving=!reducedMotion.matches,phase=moving?t/520:0,breath=moving?Math.sin(phase)*.65:0;
+    ctx.save();
+    // The low, open ring and side crescents leave the face and torso readable.
+    ctx.fillStyle='#6b39442c';ctx.beginPath();ctx.ellipse(0,1,27+pulse*3,5.5+pulse,0,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#6d3a42';ctx.lineWidth=3.2;ctx.globalAlpha=.85;
+    ctx.beginPath();ctx.ellipse(0,1,28+pulse*4,6+pulse,0,0,Math.PI*2);ctx.stroke();
+    ctx.strokeStyle='#f4cd84';ctx.lineWidth=1.5;ctx.globalAlpha=.96;
+    ctx.beginPath();ctx.ellipse(0,0,26+pulse*4,5+pulse,0,.12*Math.PI,.88*Math.PI);ctx.stroke();
+    ctx.beginPath();ctx.ellipse(0,0,26+pulse*4,5+pulse,0,1.12*Math.PI,1.88*Math.PI);ctx.stroke();
+    for(const side of [-1,1]){
+      const x=side*(23+pulse*2),top=-32+breath;
+      ctx.save();
+      ctx.fillStyle='#f6dcae38';ctx.globalAlpha=.7;
+      ctx.beginPath();ctx.moveTo(side*21,-7);ctx.bezierCurveTo(side*29,-13,side*31,top+12,side*18,top);ctx.lineTo(side*22,top+7);ctx.bezierCurveTo(side*29,top+14,side*27,-13,side*21,-7);ctx.fill();
+      ctx.globalAlpha=.96;ctx.lineCap='round';
+      ctx.strokeStyle='#6a3941';ctx.lineWidth=5.5;
+      ctx.beginPath();ctx.moveTo(side*22,-7);ctx.bezierCurveTo(side*30,-16,side*30,top+9,side*18,top);ctx.stroke();
+      ctx.strokeStyle='#f4c982';ctx.lineWidth=2.5;
+      ctx.beginPath();ctx.moveTo(side*22,-7);ctx.bezierCurveTo(side*30,-16,side*30,top+9,side*18,top);ctx.stroke();
+      ctx.strokeStyle='#fff2cf';ctx.lineWidth=.75;
+      ctx.beginPath();ctx.moveTo(side*23,-10);ctx.bezierCurveTo(side*28,-17,side*28,top+9,side*19,top+2);ctx.stroke();
+      // A small winter star crest anchors each edge.
+      ctx.translate(x,-19+breath);ctx.rotate(side*.23);
+      ctx.strokeStyle='#f2d9a5';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(0,11);ctx.lineTo(0,-9);ctx.stroke();
+      ctx.strokeStyle='#543038';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(0,5);ctx.lineTo(0,-11);ctx.stroke();
+      ctx.strokeStyle='#f1a6b4';ctx.lineWidth=1.5;
+      for(const y of [-7,-1]){ctx.beginPath();ctx.moveTo(-2.5,y);ctx.lineTo(2.5,y-1.5);ctx.stroke();}
+      ctx.fillStyle='#fff3d5';ctx.beginPath();ctx.moveTo(0,-15);ctx.lineTo(3.5,-11);ctx.lineTo(0,-7);ctx.lineTo(-3.5,-11);ctx.closePath();ctx.fill();
+      ctx.restore();
+    }
+    if(actor.guarding){
+      for(let i=0;i<4;i++){
+        const a=i*Math.PI/2+phase*.22,r=29;
+        ctx.fillStyle=i%2?'#f3b8c4':'#ffe8b2';ctx.globalAlpha=.65;
+        ctx.beginPath();ctx.arc(Math.cos(a)*r,Math.sin(a)*7-4,1.2,0,Math.PI*2);ctx.fill();
+      }
+    }
+    if(pulse>0){
+      const spread=1-pulse;ctx.globalAlpha=pulse;
+      ctx.strokeStyle='#fff1cc';ctx.lineWidth=2;
+      for(const side of [-1,1]){
+        ctx.beginPath();ctx.ellipse(0,-24,30+spread*19,24+spread*10,0,side<0?.65*Math.PI:-.35*Math.PI,side<0?1.35*Math.PI:.35*Math.PI);ctx.stroke();
+      }
+      for(let i=0;i<6;i++){
+        const a=i*Math.PI/3+Math.PI/6,r=31+spread*(moving?17:5),x=Math.cos(a)*r,y=Math.sin(a)*r*.64-22;
+        ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI/4);ctx.fillStyle=i%2?'#f5b3bf':'#ffe5ab';ctx.fillRect(-2,-2,4,4);ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  function actor(ctx,actor,t){
+    const c=actor.combat;
+    if(!c)return;
+    ctx.save();
+    if(c.frozen){
+      ctx.lineJoin='round';ctx.strokeStyle='#ecffff';ctx.lineWidth=1.6;
+      ctx.fillStyle='#6cceff99';ctx.beginPath();
+      for(const [x,y] of [[-19,0],[-22,-32],[-11,-42],[14,-40],[22,-31],[18,0],[0,5]])ctx.lineTo(x,y);
+      ctx.closePath();ctx.fill();ctx.stroke();
+      ctx.beginPath();ctx.moveTo(-22,-32);ctx.lineTo(1,-28);ctx.lineTo(22,-31);
+      ctx.moveTo(1,-28);ctx.lineTo(0,5);ctx.stroke();
+      const cracks=[[[-10,-41],[-4,-32],[-10,-24]],[[19,-7],[8,-11],[13,-17],[1,-20]],[[-19,-10],[-6,-17],[-4,-9],[2,-6]]];
+      cracks.forEach((path,i)=>{
+        if(c.frozenUntil-Date.now()>4000-i*1450)return;
+        ctx.beginPath();for(const [x,y] of path)ctx.lineTo(x,y);ctx.stroke();
+      });
+    }else if(c.protectedUntil){
+      ctx.globalAlpha=reducedMotion.matches ? .85:.62+.32*Math.sin(t/130);
+      circle(ctx,0,-17,25,'#fffbd74d');ctx.strokeStyle='#fff6ad';ctx.lineWidth=2;ctx.stroke();
+    }else if(c.damage){
+      if(Date.now()-c.lastHit<3000){
+        for(let i=-2;i<=2;i++)circle(ctx,i*4,-34+Math.abs(i),3.3,'#f6ffff');
+      }
+      if(c.warming&&!reducedMotion.matches){
+        for(let i=0;i<3;i++){
+          const p=(t/950+i/3)%1;ctx.globalAlpha=1-p;
+          circle(ctx,Math.sin(6*p+i)*5+10*(i-1),-27-p*20,3+p*3,'#fff8dd');
+        }
+        ctx.globalAlpha=1;
+      }
+      ctx.font='900 13px system-ui';ctx.textAlign='center';ctx.lineWidth=2.5;ctx.strokeStyle='#273449';
+      ctx.strokeText(c.damage,0,-60);ctx.fillStyle=c.damage>=7?'#ff5659':'white';ctx.fillText(c.damage,0,-60);
+    }
+    ctx.restore();
+  }
+
+  function create({presence,player,notify,blocked,send,focus}){
+    const hud=$('snowHud'),buttons=[...hud.querySelectorAll('[data-throw]')];
+    const held=new Set(),shots=new Map(),bursts=[];
+    let zone='outside',counts=null;
+    function stock(value){
+      hud.hidden=!value;
+      if(!value){counts=null;stop();return;}
+      if(!counts||counts.small!==value.small||counts.big!==value.big||counts.reserve!==value.reserve){
+        window.CampusStock?.snow(value);
+        window.dispatchEvent(new CustomEvent('campus:snow-stock',{detail:value}));
+      }
+      counts=value;
+      buttons[1].title=zone==='outside'?'큰 눈덩이는 눈싸움장에서만 던질 수 있습니다.':'큰 눈덩이 '+value.big+' / 25';
+      buttons[0].title='작은 눈덩이 '+value.small+' / 1,000';
+    }
+    function sync(state){
+      zone=state.arena?.zone||'outside';
+      const combat=state.main.combat||{};
+      stock(state.snow?.inventory);
+      hud.hidden=hud.hidden||!!state.interior;
+      $('snowHealth').hidden=zone==='outside';
+      const damage=combat.damage||0;
+      const status=combat.unavailable?'연결 확인 중':combat.frozen?'결빙 중':combat.protectedUntil?'보호 중':
+        zone==='warm'?'몸 녹이는 방':zone==='packing'?'눈 뭉치는 방':'눈싸움장';
+      const label=combat.frozen?status:status+'  ·  피해 '+damage+' / 10';
+      if($('snowStatus').textContent!==label)$('snowStatus').textContent=label;
+      $('snowMeter').style.setProperty('--damage',damage*10+'%');
+      hud.classList.toggle('frozen',!!combat.frozen);
+      for(const b of buttons)b.disabled=!!(combat.frozen||combat.unavailable||zone==='warm'||(zone==='outside'&&b.dataset.throw==='f'));
+    }
+    function update(){
+      for(const b of buttons)b.classList.toggle('held',b.dataset.throw===[...held].at(-1));
+      send(held);
+    }
+    function press(k){
+      if(blocked()||held.has(k)||!presence.connected)return;
+      if(zone==='warm')return notify('몸 녹이는 방에서는 던질 수 없어요.');
+      if(zone==='outside'&&k==='f')return notify('큰 눈덩이는 눈싸움장에서만 던질 수 있습니다.');
+      if(!counts)return notify('눈덩이 재고를 확인할 수 없어요.');
+      held.add(k);update();
+    }
+    function release(k){if(held.delete(k))update();}
+    function stop(){if(held.size){held.clear();update();}}
+    for(const b of buttons){
+      const k=b.dataset.throw;
+      b.onpointerdown=e=>{if(e.button===0){e.preventDefault();b.setPointerCapture(e.pointerId);press(k);}};
+      b.onlostpointercapture=b.onpointercancel=b.onpointerup=()=>release(k);
+      b.onclick=e=>{if(e.detail===0){press(k);release(k);}focus();};
+    }
+    const actorFor=id=>id===presence.selfId?player:presence.peers.get(id);
+    function burst(event,t){
+      const target=actorFor(event.targetId);
+      bursts.push({...event,start:t,lift:window.CampusJump.height(target,t)});
+    }
+    function receive(event){
+      if(event.inventory){
+        stock(event.inventory);
+        return;
+      }
+      if(window.CampusFreeze?.blocking||event.reason==='paused'
+          ||(event.freezeRevision!=null&&window.CampusFreeze&&event.freezeRevision!==window.CampusFreeze.revision))return;
+      const now=performance.now();
+      if(event.type==='snow_fire'){
+        // Snapshot the rendered hand once. The server still owns the ground path.
+        const from=actorFor(event.actorId);
+        const lift=window.CampusJump.height(from,now);
+        shots.set(event.id,{...event,start:now,crossed:new Set(),lift,
+          offsetX:(from?.x??event.x)-event.x,offsetY:(from?.y??event.y)-event.y});
+      }else if(event.type==='snow_end'){
+        const shot=shots.get(event.id);
+        if(shot){
+          shot.end=event;
+          shot.distance=Math.hypot(event.x-shot.x,event.y-shot.y);
+        }else burst(event,now);
+        const target=actorFor(event.targetId);
+        if(event.reason==='guard'&&target)target._campusGuardPulse={started:now};
+      }
+    }
+    function draw(ctx,t,project,zoom,floor){
+      if(!shots.size&&!bursts.length)return;
+      ctx.save();
+      const visible=[];
+      for(const [id,s] of shots){
+        const d=Math.max(0,(t-s.start)/1000*s.speed);
+        if(s.floor!==floor||d>4000||d>(s.range||Infinity)+100){shots.delete(id);continue;}
+        if(s.end&&d>=s.distance){
+          burst(s.end,t);shots.delete(id);continue;
+        }
+        const distance=Math.min(d,s.range||Infinity);
+        const x=s.x+s.dx*distance,y=s.y+s.dy*distance;
+        const progress=Math.min(1,d/Math.min(s.distance??Infinity,s.speed*.4));
+        const blend=progress*progress*(3-2*progress);
+        const lift=s.lift*(1-blend)+window.CampusJump.height(actorFor(s.end?.targetId),t)*blend;
+        const p=project(x+s.offsetX*(1-blend),y+s.offsetY*(1-blend)),r=(s.big?13:5)*zoom;
+        // Cosmetic only. Intersections never change either shot's path.
+        for(const other of visible){
+          if(s.crossed.has(other.s.id))continue;
+          // Closest approach during this frame, including fast head-on passes.
+          const ax=s.prevX??s.x,ay=s.prevY??s.y,bx=other.s.prevX??other.s.x,by=other.s.prevY??other.s.y;
+          const vx=x-ax-other.x+bx,vy=y-ay-other.y+by;
+          const u=Math.max(0,Math.min(1,((bx-ax)*vx+(by-ay)*vy)/(vx*vx+vy*vy||1)));
+          if(Math.hypot(ax-bx+vx*u,ay-by+vy*u)>s.radius+other.s.radius)continue;
+          s.crossed.add(other.s.id);bursts.push({x:ax+(x-ax)*u,y:ay+(y-ay)*u,floor,start:t,lift});
+        }
+        visible.push({s,x,y});
+        ctx.save();ctx.translate(p.x,p.y);
+        ctx.fillStyle='#21475b45';ctx.beginPath();ctx.ellipse(0,0,r,r*.36,0,0,Math.PI*2);ctx.fill();
+        ctx.translate(0,-(15+lift)*zoom);
+        if(s.big&&!reducedMotion.matches)ctx.rotate(Math.sign(s.dx||s.dy)*d/13);
+        circle(ctx,0,0,r+1,'#528faf');circle(ctx,0,0,r,'#aecfe6');circle(ctx,-r*.12,-r*.16,r*.84,'#fff');
+        circle(ctx,r*.32,r*.22,r*.13,'#d4efff');ctx.restore();
+      }
+      for(const {s,x,y} of visible){s.prevX=x;s.prevY=y;}
+      for(let i=bursts.length-1;i>=0;i--){
+        const b=bursts[i],age=(t-b.start)/380;
+        if(age>=1||b.floor!==floor){bursts.splice(i,1);continue;}
+        const p=project(b.x,b.y);ctx.globalAlpha=1-Math.max(0,age);
+        for(let j=0;j<12;j++){
+          const a=j*2.4,r=(reducedMotion.matches?6:age*(14+j*1.8))*zoom;
+          circle(ctx,p.x+Math.cos(a)*r,p.y-(15+b.lift)*zoom+Math.sin(a)*r+age*age*16,zoom*(1+j%3),j%2?'#fff':'#b6e5ff');
+        }
+      }
+      ctx.restore();
+    }
+    function pause(){stop();shots.clear();bursts.length=0;}
+    function reset(){pause();stock(null);}
+    return {press,release,stop,held,receive,sync,draw,pause,reset};
+  }
+  window.CampusSnow={create,actor,guard};
+})();

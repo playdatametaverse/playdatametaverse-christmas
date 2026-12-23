@@ -58,6 +58,9 @@ def main():
                    cwd=root / "backend", env=env, check=True)
     processes = []
     try:
+        if env.get("SNOW_ARENA_EVENT_UUID", "").strip():
+            processes.append(subprocess.Popen([sys.executable, "manage.py", "reconcile_event", "--watch"],
+                cwd=root / "backend", env=env))
         processes.append(subprocess.Popen([sys.executable, "run-campus.py", "--port",
             str(options.backend_port), "--bind", "127.0.0.1", "--noreload"],
             cwd=root / "backend", env=env))

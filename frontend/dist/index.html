@@ -13,8 +13,8 @@
   <link rel="stylesheet" href="campus-guide.css?v=20261105-event-guide">
   <link rel="stylesheet" href="avatars.css">
   <link rel="stylesheet" href="social.css">
-  <link rel="stylesheet" href="point-wallet.css">
-  <link rel="stylesheet" href="poke.css">
+  <link rel="stylesheet" href="gift-market.css">
+  <link rel="stylesheet" href="snowfight.css">
   <link rel="stylesheet" href="board-shortcut.css">
   <link rel="stylesheet" href="community.css">
   <link rel="stylesheet" href="session-policy.css">
@@ -30,6 +30,8 @@
   <link rel="preload" href="assets/fonts/PressStart2P-Regular.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" as="image" href="assets/seasonal/christmas/entry/arrival-village-v1.webp" fetchpriority="high">
   <link rel="stylesheet" href="christmas-entry.css?v=20261108-santa7">
+  <link rel="stylesheet" href="winter-menu.css">
+  <link rel="stylesheet" href="point-wallet.css">
 </head>
 <body>
   <section id="christmasEntry" class="christmas-entry" aria-labelledby="entryTitle" aria-busy="true">
@@ -53,26 +55,26 @@
 
       <div id="viewport" class="viewport">
         <canvas id="mapCanvas" tabindex="0" role="img" aria-label="PLAYDATA 캠퍼스 지도. 복도 오른쪽은 라운지 1, 왼쪽은 라운지 2입니다. 방향키 또는 WASD로 이동하고 가까운 시설에서 E로 상호작용합니다.">방향키로 움직이는 PLAYDATA 캠퍼스 지도</canvas>
+        <div id="winterMenu">
+          <div id="stockBar" role="group" aria-label="보유 수량">
+            <span class="stock-item shards" title="반짝임의 조각"><img src="assets/point-coin.svg" alt=""><strong id="mapWalletBalance">—</strong>조각<em id="stockGain" role="status" hidden></em></span>
+            <span class="stock-item" title="소원 쪽지"><i aria-hidden="true">✉</i><span class="stock-name">쪽지</span><strong id="stockNote">—</strong>장</span>
+            <span class="stock-item" id="smallStock" tabindex="0" role="group" aria-label="작은 눈덩이"><i class="snow-orb" aria-hidden="true"></i><span class="stock-name">작은 눈덩이</span><strong id="snowSmall">—</strong>개<span id="reserveHint" role="tooltip">보관 수량 확인 중</span></span>
+            <span class="stock-item" title="큰 눈덩이"><i class="snow-orb large" aria-hidden="true"></i><span class="stock-name">큰 눈덩이</span><strong id="snowBig">—</strong>개</span>
+          </div>
+          <button id="winterToggle" type="button" aria-label="이벤트 메뉴" aria-expanded="false" aria-controls="winterList">☰</button>
+          <div id="winterList" hidden>
+            <button type="button" data-page="help">설명</button>
+            <button type="button" data-page="contact">문의하기</button>
+            <button type="button" data-page="logout">로그아웃</button>
+          </div>
+        </div>
         <div class="map-status-tools">
           <div id="presenceStatus" class="presence-status" role="status" aria-live="polite" hidden></div>
           <div class="map-view-tools">
 
             <button id="privateMessagesOpen" type="button" aria-haspopup="dialog" aria-controls="privateMessagesDialog" hidden>쪽지함 <span id="dmBadge" hidden>0</span></button>
             <div class="map-controls" hidden><button id="zoomIn" aria-label="지도 확대" disabled>+</button><span id="zoomLabel">150%</span><button id="zoomOut" aria-label="지도 축소" disabled>−</button></div>
-            <div class="map-wallet-anchor">
-              <button id="mapWallet" type="button" class="map-wallet" data-state="loading" aria-expanded="false" aria-controls="mapWalletHistory" aria-label="보유 포인트를 불러오는 중, 포인트 내역">
-                <img class="map-wallet-coin" src="assets/point-coin.svg" width="40" height="40" alt="" aria-hidden="true" draggable="false">
-                <span class="map-wallet-copy" role="status" aria-live="polite" aria-atomic="true"><span class="map-wallet-label">보유 포인트</span><span class="map-wallet-value"><strong id="mapWalletBalance">—</strong><span class="map-wallet-unit">P</span></span></span>
-                <svg class="map-wallet-toggle" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                <span id="mapWalletGain" class="map-wallet-gain" hidden aria-hidden="true"></span>
-              </button>
-              <section id="mapWalletHistory" class="map-wallet-history" aria-labelledby="mapWalletHistoryTitle" hidden>
-                <div class="map-wallet-history-heading"><strong id="mapWalletHistoryTitle">포인트 내역</strong></div>
-                <p id="mapWalletHistoryStatus" class="map-wallet-history-status" role="status" aria-live="polite">내역을 불러오는 중…</p>
-                <ol id="mapWalletHistoryList" class="map-wallet-history-list" aria-label="최근 포인트 내역" tabindex="0" hidden></ol>
-                <div class="map-wallet-history-actions"><button id="mapWalletHistoryMore" type="button" hidden>더 보기</button><button id="mapWalletHistoryRetry" type="button" hidden>다시 불러오기</button></div>
-              </section>
-            </div>
           </div>
         </div>
         <ul id="presencePeers" class="sr-only" aria-label="다른 접속자"></ul>
@@ -91,6 +93,13 @@
           </div>
           <button id="openBoardShortcut" class="board-shortcut-open" type="button" aria-haspopup="dialog" aria-controls="boardDialog">PLAYDATA 게시판 <span aria-hidden="true">↗</span></button>
           <button id="openCafeteriaShortcut" class="board-shortcut-open" type="button" aria-haspopup="dialog" aria-controls="boardDialog">지하1층 구내식당 &amp; Talk <span aria-hidden="true">↗</span></button>
+        </section>
+        <section id="snowHud" aria-label="눈덩이 조작 및 피해 상태" hidden>
+          <div class="snow-stock">
+            <button type="button" data-throw="z"><kbd data-key-action="smallSnow">Z</kbd><i></i>작은 눈덩이</button>
+            <button type="button" data-throw="f"><kbd data-key-action="bigSnow">F</kbd><i></i>큰 눈덩이</button>
+          </div>
+          <div id="snowHealth" hidden><span id="snowStatus" role="status"></span><div id="snowMeter"></div></div>
         </section>
         <div id="interactionPrompt" class="interaction-prompt" hidden><kbd data-key-action="interact">E</kbd><span></span><button aria-label="가까운 시설 안내 보기">보기</button></div>
         <div id="toast" class="toast" role="status" hidden></div>
@@ -121,7 +130,7 @@
           <label class="setting-row"><span class="setting-copy"><strong>크리스마스 눈 효과</strong><small>내 화면의 눈 내림 표시</small></span><span class="setting-control"><span class="setting-state" aria-hidden="true">켬</span><input id="settingSnow" type="checkbox" role="switch" checked></span></label>
           <h3>키보드 조작</h3>
           <p class="settings-hint">동작을 누르고 원하는 키를 입력하세요. 이미 쓰는 키를 선택하면 두 키가 서로 바뀝니다.</p>
-          <div class="keybind-grid"><div class="keybind-row"><span>위로 이동</span><button type="button" data-key-bind="up" aria-label="위로 이동 키 변경"></button></div><div class="keybind-row"><span>왼쪽 이동</span><button type="button" data-key-bind="left" aria-label="왼쪽 이동 키 변경"></button></div><div class="keybind-row"><span>아래로 이동</span><button type="button" data-key-bind="down" aria-label="아래로 이동 키 변경"></button></div><div class="keybind-row"><span>오른쪽 이동</span><button type="button" data-key-bind="right" aria-label="오른쪽 이동 키 변경"></button></div><div class="keybind-row"><span>달리기</span><button type="button" data-key-bind="run" aria-label="달리기 키 변경"></button></div><div class="keybind-row"><span>방어</span><button type="button" data-key-bind="guard" aria-label="방어 키 변경"></button></div><div class="keybind-row"><span>상호작용</span><button type="button" data-key-bind="interact" aria-label="상호작용 키 변경"></button></div><div class="keybind-row"><span>찌르기</span><button type="button" data-key-bind="poke" aria-label="찌르기 키 변경"></button></div><div class="keybind-row"><span>점프</span><button type="button" data-key-bind="jump" aria-label="점프 키 변경"></button></div></div>
+          <div class="keybind-grid"><div class="keybind-row"><span>위로 이동</span><button type="button" data-key-bind="up" aria-label="위로 이동 키 변경"></button></div><div class="keybind-row"><span>왼쪽 이동</span><button type="button" data-key-bind="left" aria-label="왼쪽 이동 키 변경"></button></div><div class="keybind-row"><span>아래로 이동</span><button type="button" data-key-bind="down" aria-label="아래로 이동 키 변경"></button></div><div class="keybind-row"><span>오른쪽 이동</span><button type="button" data-key-bind="right" aria-label="오른쪽 이동 키 변경"></button></div><div class="keybind-row"><span>달리기</span><button type="button" data-key-bind="run" aria-label="달리기 키 변경"></button></div><div class="keybind-row"><span>방어</span><button type="button" data-key-bind="guard" aria-label="방어 키 변경"></button></div><div class="keybind-row"><span>상호작용</span><button type="button" data-key-bind="interact" aria-label="상호작용 키 변경"></button></div><div class="keybind-row"><span>작은 눈덩이</span><button type="button" data-key-bind="smallSnow" aria-label="작은 눈덩이 키 변경"></button></div><div class="keybind-row"><span>큰 눈덩이</span><button type="button" data-key-bind="bigSnow" aria-label="큰 눈덩이 키 변경"></button></div><div class="keybind-row"><span>점프</span><button type="button" data-key-bind="jump" aria-label="점프 키 변경"></button></div></div>
           <div class="keybind-actions"><button id="keybindReset" type="button">기본값 복원</button><span id="keybindStatus" role="status" aria-live="polite"></span></div>
           <h3>이용 안내</h3>
           <button id="campusGuideOpen" class="campus-guide-open" type="button"><span>처음 이용 안내 다시 보기</span><span aria-hidden="true">›</span></button>
@@ -144,7 +153,7 @@
           <span class="map-key-item"><kbd data-key-action="run">Shift</kbd><span>달리기</span></span>
           <span class="map-key-item"><kbd data-key-action="guard">Ctrl</kbd><span>방어</span></span>
           <span class="map-key-item"><kbd data-key-action="interact">E</kbd><span>상호작용</span></span>
-          <span class="map-key-item"><kbd data-key-action="poke">Z</kbd><span>찌르기</span></span>
+          <span class="map-key-item"><kbd data-key-action="smallSnow">Z</kbd><span>눈 던지기</span></span>
           <button id="campusJumpButton" class="jump-key-button" type="button" aria-label="점프, 스페이스바"><kbd data-key-action="jump">Space</kbd><span>점프</span></button>
           <button id="chatOpen" class="chat-open" type="button" aria-controls="chatPanel" aria-expanded="false" title="채팅 입력 (Enter)" disabled><kbd>Enter</kbd> 채팅</button>
           <span class="map-key-item"><kbd>Esc</kbd><span>설정</span></span>
@@ -244,6 +253,21 @@
       <span id="boardSelection" hidden></span>
     </div>
   </dialog>
+  <dialog id="winterPanel" aria-labelledby="winterTitle">
+    <header><h2 id="winterTitle"></h2><button type="button" data-dismiss aria-label="닫기">×</button></header>
+    <section data-view="help">
+      <div role="tablist" aria-label="이용 안내"></div>
+      <article role="tabpanel" id="winterPage" tabindex="0"></article>
+    </section>
+    <section data-view="contact" hidden>
+      <p>온라인 문의 접수는 준비 중이에요.</p>
+      <p>도움이 필요하면 담당 매니저님께 문제가 발생한 장소와 상황을 알려 주세요.</p>
+    </section>
+    <section data-view="logout" hidden>
+      <button type="button" data-dismiss>취소</button>
+      <button type="button" id="winterConfirm">로그아웃</button>
+    </section>
+  </dialog>
   <dialog id="exitDialog" class="exit-dialog" aria-labelledby="exitTitle" aria-describedby="exitDescription">
     <div class="dialog-top"><div><span class="eyebrow">캠퍼스 나가기</span><h2 id="exitTitle">나가시겠습니까?</h2></div></div>
     <div class="dialog-content"><p id="exitDescription">예를 선택하면 로그아웃하고 로그인 화면으로 돌아갑니다.</p><div class="dialog-actions"><button id="exitNo" type="button" class="btn quiet" autofocus>아니오</button><button id="exitYes" type="button" class="btn solid">예</button></div></div>
@@ -277,7 +301,7 @@
     </div>
     <div class="dialog-content">
       <dl>
-        <dt>던지기</dt><dd><kbd>Z</kbd> 작은 눈덩이 · <kbd>F</kbd> 큰 눈덩이</dd>
+        <dt>던지기</dt><dd><kbd data-key-action="smallSnow">Z</kbd> 작은 눈덩이<br>누르고 있으면 0.5초마다 던져요.</dd>
         <dt>회피</dt><dd>옆으로 움직여 눈덩이를 피하세요.</dd>
         <dt>방어</dt><dd><kbd data-key-action="guard">Ctrl</kbd> 키를 누르면 정면 공격을 막아요.</dd>
         <dt>결빙</dt><dd>피해가 10점 쌓이면 5초 동안 얼어요.</dd>
@@ -289,6 +313,18 @@
       <p>입장하기를 누른 뒤 이동키를 다시 눌러 파란 선을 넘으세요.</p>
       <p id="arenaError" role="alert" hidden></p>
       <button id="arenaEnter" type="button" class="btn solid">입장하기</button>
+    </div>
+  </dialog>
+
+  <dialog id="marketDialog" aria-labelledby="marketTitle">
+    <div class="dialog-top">
+      <div><span class="eyebrow">CHRISTMAS VILLAGE</span><h2 id="marketTitle">기프트 마켓</h2></div>
+      <button id="marketClose" type="button" class="close-button" aria-label="닫기">×</button>
+    </div>
+    <div class="dialog-content">
+      <p>구매를 누르면 바로 결제돼요. 되팔 수는 없어요.</p>
+      <ul id="marketProducts"></ul>
+      <p id="marketStatus" role="status"></p>
     </div>
   </dialog>
 
@@ -383,14 +419,14 @@
   </dialog>
   <!-- learning-panels -->
   <script src="booth-panel.js"></script>
-  <script src="christmas-map.js?v=20261108-santa7-songhee"></script>
+  <script src="christmas-map.js?v=ui05-delivery"></script>
   <script src="stair-motion.js"></script>
   <script src="avatars.js"></script>
   <script src="session-policy.js"></script>
   <script src="keyboard.js"></script>
   <script src="campus-freeze.js"></script>
   <script src="presence.js?v=20261105-event48-v2-arcade-status1"></script>
-  <script src="poke.js?v=20261104-coating-fast-v1"></script>
+  <script src="snowfight.js"></script>
   <script src="jump.js"></script>
   <script src="social.js?v=20261104-coating-fast-v1"></script>
   <script src="community.js?v=20261105-notices-v1"></script>
@@ -399,8 +435,8 @@
   <script src="winter-npcs.js"></script>
   <script src="christmas-theme.js?v=20261108-santa7"></script>
   <script src="booth-assets.js"></script>
-  <script src="winter-fixtures.js"></script>
-  <script src="isometric.js?v=20261108-santa7-arcade-status1"></script>
+  <script src="winter-fixtures.js?v=photo-spots-67"></script>
+  <script src="isometric.js?v=photo-spots-67"></script>
   <script src="christmas-transfer.js?v=20261108-santa7"></script>
   <script src="floor-transition-portal.js"></script>
   <script src="floor-transition.js"></script>
@@ -417,6 +453,7 @@
   <script src="roof-slideshow-config.js"></script>
   <script src="roof-slideshow.js"></script>
   {% endif %}
+  <script src="wish-entry.js" data-authenticated="{{ user.is_authenticated|yesno:'true,false' }}"></script>
   <script src="messages.js"></script>
   <script src="campus-world-actions.js"></script>
   <script src="arcade.js"></script>
@@ -426,7 +463,10 @@
   <script src="{{ view_config.tutorial.gameScript }}"></script>
   <script src="tutorial.js"></script>
   {% endif %}
-  <script src="campus.js?v=20261222-snow-arena-entry"></script>
+  <script src="gift-market.js"></script>
+  <script src="winter-menu.js"></script>
+  <script src="event-closing.js"></script>
+  <script src="campus.js?v=ui05-delivery"></script>
   <script src="campus-snb.js?v=20261104-snb-click-v1"></script>
   <script src="notice-notifications.js?v=20261105-notices-v1" defer></script>
   <button type="button" id="noticeNotificationsOpen" class="notice-launcher" aria-label="공지사항 알림" title="공지사항 알림" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12a8 8 0 0 1 16 0c0 9 3 9 3 11H5c0-2 3-2 3-11Z"/><path d="M12 27a4 4 0 0 0 8 0M16 2v2"/></svg><span id="noticeUnreadBadge" class="notice-unread-badge" hidden></span></button>

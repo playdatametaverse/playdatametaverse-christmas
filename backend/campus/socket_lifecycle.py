@@ -1,5 +1,6 @@
 """Keep per-connection cleanup outside handlers and their locks."""
 import asyncio
+import time
 from contextlib import suppress
 import logging
 
@@ -11,6 +12,26 @@ logger = logging.getLogger(__name__)
 
 
 class CleanupWebsocketConsumer(AsyncWebsocketConsumer):
+    event_end = None
+    expiry_task = None
+
+    async def allow_window(self):
+        from christmas.closing import socket_deadline
+        from . import socket_db
+        self.event_end = await socket_db.run(socket_deadline)
+        if self.event_end is None:
+            return True
+        if time.time() >= self.event_end:
+            await self.close(code=4410)
+            return False
+
+        async def expire():
+            await asyncio.sleep(max(0, self.event_end - time.time()))
+            await self.close(code=4410)
+
+        self.expiry_task = asyncio.create_task(expire())
+        return True
+
     async def __call__(self, scope, receive, send):
         transport_closed = asyncio.Event()
 
@@ -33,6 +54,8 @@ class CleanupWebsocketConsumer(AsyncWebsocketConsumer):
             else:
                 await application
         finally:
+            if self.expiry_task:
+                await self.finish_task(self.expiry_task)
             application.cancel()
             closed.cancel()
             await asyncio.gather(application, closed, return_exceptions=True)

@@ -1,6 +1,5 @@
 """Local Django settings for the campus map and user accounts."""
 import os
-from datetime import datetime
 from pathlib import Path
 from uuid import UUID
 
@@ -26,7 +25,8 @@ DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 CHRISTMAS_TUTORIAL_MODE = os.environ.get("CHRISTMAS_TUTORIAL_MODE", "off").strip().lower()
 if CHRISTMAS_TUTORIAL_MODE not in {"off", "integration"}:
     raise ValueError("CHRISTMAS_TUTORIAL_MODE must be off or integration")
-CHRISTMAS_TUTORIAL_PROVIDER = os.environ.get("CHRISTMAS_TUTORIAL_PROVIDER", "").strip()
+CHRISTMAS_TUTORIAL_PROVIDER = os.environ.get("CHRISTMAS_TUTORIAL_PROVIDER", "campus.tutorial_db").strip()
+CHRISTMAS_TUTORIAL_GATEWAY = os.environ.get("CHRISTMAS_TUTORIAL_GATEWAY", "").strip()
 default_hosts = ",".join(["localhost", "127.0.0.1", "[::1]", *local_lan_addresses()])
 ALLOWED_HOSTS = [
     host.strip()
@@ -41,6 +41,7 @@ CSRF_TRUSTED_ORIGINS = [
 ]
 
 INSTALLED_APPS = [
+    "wish_tree",
     "campus_control.apps.CampusControlConfig",
     "direct_messages.apps.DirectMessagesConfig",
     "daphne",
@@ -56,8 +57,10 @@ INSTALLED_APPS = [
     "eventing.apps.EventingConfig",
     "community.apps.CommunityConfig",
     "ad_bridge.apps.AdBridgeConfig",
+    "christmas.apps.ChristmasConfig",
 ]
 MIDDLEWARE = [
+    "christmas.closing.WindowMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "accounts.session_policy.CampusSessionPolicyMiddleware",
@@ -74,12 +77,16 @@ WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 # 기존 주소는 역할별 주소가 비어 있을 때 함께 사용한다.
 # DB-05 §3.2. The event owner supplies the season UUID. Without it admission stays closed.
-_event_id = os.environ.get("SNOW_ARENA_EVENT_UUID", "").strip()
+_event_id = os.environ.get("SNOW_ARENA_EVENT_UUID", "").strip() or os.environ.get("CHRISTMAS_EVENT_UUID", "").strip()
+_tutorial_integration = CHRISTMAS_TUTORIAL_MODE == "integration"
+if _tutorial_integration and not _event_id:
+    # christmas.0003_season_seed. All services must use one campaign.
+    _event_id = "81205387-1315-5ef5-a0e0-349cdd5fb5cf"
 SNOW_ARENA_EVENT_UUID = UUID(_event_id) if _event_id else None
-SNOW_ARENA_WINDOWS = (
-    (datetime.fromisoformat("2026-12-22T15:00+09:00"), datetime.fromisoformat("2026-12-22T18:00+09:00")),
-    (datetime.fromisoformat("2026-12-23T09:00+09:00"), datetime.fromisoformat("2026-12-24T18:00+09:00")),
-)
+CHRISTMAS_EVENT_UUID = SNOW_ARENA_EVENT_UUID
+# 기프트 마켓과 같은 시즌을 사용한다. 기준 데이터와 공통 보유품 서비스 준비 후 활성화한다.
+_tree_enabled = os.environ.get("WISH_TREE_ENABLED", "1" if _tutorial_integration else "0")
+WISH_TREE_GATEWAY = "wish_tree.gateway.ChristmasGateway" if _tree_enabled == "1" else None
 
 CAMPUS_REDIS_URL = os.environ.get("CAMPUS_REDIS_URL", "").strip()
 CAMPUS_MOVEMENT_REDIS_URL = os.environ.get("CAMPUS_MOVEMENT_REDIS_URL", "").strip() or CAMPUS_REDIS_URL
@@ -174,10 +181,12 @@ BOARD_MENU_UPDATE_TIME = "10:00"
 BOARD_MENU_TIME_ZONE = "Asia/Seoul"
 
 # Actual per-correct-answer rewards; shared by multiple-choice and fill-blank.
+# Optional event cutoff, ISO-8601. A naive timestamp is Seoul local time.
+LEARNING_CLOSE_AT = os.environ.get('LEARNING_CLOSE_AT', '')
 LEARNING_POINTS_BY_DIFFICULTY = {
-    'beginner': int(os.environ.get('LEARNING_POINTS_BEGINNER', '20')),
-    'intermediate': int(os.environ.get('LEARNING_POINTS_INTERMEDIATE', '50')),
-    'advanced': int(os.environ.get('LEARNING_POINTS_ADVANCED', '80')),
+    'beginner': int(os.environ.get('LEARNING_POINTS_BEGINNER', '10')),
+    'intermediate': int(os.environ.get('LEARNING_POINTS_INTERMEDIATE', '20')),
+    'advanced': int(os.environ.get('LEARNING_POINTS_ADVANCED', '30')),
 }
 if any(not 0 <= amount < 2**63 for amount in LEARNING_POINTS_BY_DIFFICULTY.values()):
     raise ValueError('Learning rewards must be non-negative signed 64-bit integers')

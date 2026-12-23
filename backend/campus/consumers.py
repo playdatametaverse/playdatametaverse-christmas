@@ -20,12 +20,13 @@ from django.utils import timezone
 from accounts.models import get_identity, needs_profile_setup
 from accounts.session_policy import check_session
 from eventing.events import ensure_platform_session, record_floor_transfer, touch_platform_session
-from . import cluster, session_registry, poke, socket_db, snow_arena
+from . import cluster, session_registry, snowball, socket_db, snow_arena
+from .snow_session import SnowSession
 from campus_control.service import async_state as freeze_state
 from .interest import InterestView, SpatialIndex
 from .motion import CLASSROOM_TRANSITION_DELAY, MotionController, ControlError, World, geometry, world
 from . import tutorial_runtime
-from .positions import DIRECTIONS, FLOOR_BOUNDS, get_position, save_position, validate_position
+from .positions import DIRECTIONS, FLOOR_BOUNDS, position_snapshot, save_position, validate_position
 from .chat_tokens import issue_actor_token
 from .socket_lifecycle import CleanupWebsocketConsumer
 
@@ -59,7 +60,7 @@ async def flush_moves(campus):
     """0.1초마다 변경을 묶고, view=nearby 연결에는 같은 층·주변 상태만 보낸다.
 
     받는 쪽 메시지 수가 '걷는 사람 수'에서 1 로 준다. 직렬화는 한 번이고 채널 계층(복사·전체 훑기)을 거치지 않는다.
-    그 사람에게 갈 꾸밈 효과(점프·찌르기)도 같은 메시지의 `effects` 에 싣는다(계획 §8): 소켓마다 초당 10프레임을 넘지 않는다.
+    그 사람에게 갈 꾸밈 효과(점프·눈덩이)도 같은 메시지의 `effects` 에 싣는다(계획 §8): 소켓마다 초당 10프레임을 넘지 않는다.
     브라우저는 이미 아는 사람만 갱신하므로, 떠난 뒤 늦게 도착한 묶음이 그 사람을 되살리지 않는다.
     여러 프로세스면(계획 M3) 이 프로세스 사람의 변경만 다른 프로세스에 알리고, 받은 것은 다음 자기 묶음에 합친다.
     """
@@ -143,7 +144,7 @@ async def send_to_sockets(campus, payloads):
         await deliver_effect(campus, effect["payload"], effect["to"], effect["near"])
 
 
-VIEW_RANGE = 1200  # 점프가 보이는 거리: 기본 확대(1.5)에서 2560×1440 화면의 모서리까지. 찌르기는 poke.SYNC_RANGE
+VIEW_RANGE = 1200  # 점프가 보이는 거리: 기본 확대(1.5)에서 2560×1440 화면의 모서리까지. 눈덩이도 같은 범위를 사용한다
 
 
 def nearby(state, floor, x, y, reach):
@@ -152,7 +153,7 @@ def nearby(state, floor, x, y, reach):
             and math.hypot(state["x"] - x, state["y"] - y) <= reach)
 
 
-BATCHED_EFFECTS = {"jump", "poke", "poke_state", "poke_hit"}  # 다음 0.1초 묶음에 싣는다. 채팅은 바로(묶음을 모르는 옛 탭도 받게)
+BATCHED_EFFECTS = {"jump", "snow_fire", "snow_end"}  # 다음 0.1초 묶음에 싣는다. 채팅은 바로(묶음을 모르는 옛 탭도 받게)
 
 
 async def deliver_effect(campus, payload, to=None, near=None):
@@ -178,9 +179,9 @@ async def deliver_effect(campus, payload, to=None, near=None):
 
 
 async def share_effect(campus, payload, to=None, near=None):
-    """찌르기·점프·채팅을 받을 사람에게 보낸다(계획 M8): 이 프로세스의 소켓에는 바로, 다른 프로세스에는 0.1초 묶음(cluster)에 한 번.
+    """눈덩이·점프·채팅을 받을 사람에게 보낸다(계획 M8): 이 프로세스의 소켓에는 바로, 다른 프로세스에는 0.1초 묶음(cluster)에 한 번.
 
-    받는 사람마다 채널 계층 메시지(찌르기는 받는 사람마다 Redis PUBLISH)를 만들던 것이 100명에서 프로세스를 넘치게 했다.
+    받는 사람마다 채널 계층 메시지(눈덩이는 받는 사람마다 Redis PUBLISH)를 만들던 것이 100명에서 프로세스를 넘치게 했다.
     """
     to = None if to is None else list(to)
     await deliver_effect(campus, payload, to, near)
@@ -250,6 +251,8 @@ class CampusConsumer(CleanupWebsocketConsumer):
         if not self.user.is_authenticated or not self.user.is_active:
             await self.close(code=4401)
             return
+        if not await self.allow_window():
+            return
         if await socket_db.run(needs_profile_setup, self.user):
             await self.close(code=4403)
             return
@@ -267,27 +270,27 @@ class CampusConsumer(CleanupWebsocketConsumer):
         self.arena = snow_arena.Arena(self.user.pk, self.session_user)
         self.last_seen = time.monotonic()
         self.last_move = 0
-        self.last_poke = -math.inf
         self.last_jump = -math.inf
-        self.poke_requested = False
-        self.poke_input_scope = None
-        self.poke_scope = None
-        self.poke_started = None
-        self.poke_stream_id = None
-        self.poke_direction = None
-        self.poke_watchers = set()
+        self.snow = SnowSession(self, room.cluster)
         self.last_checkpoint = self.last_seen
         self.position_changed_at = None
         identity = await socket_db.run(get_identity, self.user)
-        position = await socket_db.run(get_position, self.user)
+        position, saved_at = await socket_db.run(position_snapshot, self.user)
         live = await socket_db.run(cluster.stored_position, self.session_key, self.user.pk) if cluster.enabled() else None
-        if live and validate_position(live[0]):
-            # 같은 세션이 다른 프로세스에서 막 끊겼다(그 프로세스가 죽은 경우 등): DB 체크포인트(5초)보다 새 위치로 이어 붙는다(계획 M3)
-            position = validate_position(live[0])
+        if live and (saved_at is None or live[1] > saved_at) and (recent := validate_position(live[0])):
+            position = recent
+            self.position_dirty, self.position_changed_at = True, live[1]
         tutorial_locked = False
         if self.server_control and tutorial_runtime.enabled():
-            progress = await socket_db.run(tutorial_runtime.backend().dispatch, self.user.pk, self.player_id)
-            tutorial_locked = progress["step"] != "COMPLETED"
+            backend = tutorial_runtime.backend()
+            self.tutorial_connection = backend.open_connection(self.player_id, self.platform_session_uuid)
+            try:
+                progress = await socket_db.run(backend.dispatch, self.user.pk, self.tutorial_connection)
+                tutorial_locked = progress["step"] != "COMPLETED"
+            except (ControlError, DatabaseError):
+                # Stay locked. The first status request can retry and report the error to the user.
+                logging.getLogger(__name__).warning("Tutorial entry deferred", exc_info=True)
+                tutorial_locked = True
             if tutorial_locked:
                 x, y = world("campus").data["spawn"]
                 position = {"floor": "campus", "x": x, "y": y, "dir": "up"}
@@ -299,12 +302,9 @@ class CampusConsumer(CleanupWebsocketConsumer):
             self.controller.tutorial_locked = tutorial_locked
             await self.arena.restore(self.controller)
             corrected = self.controller.pose
-            self.position_dirty = any(corrected[key] != position[key] for key in ("x", "y", "floor", "dir"))
-            if self.position_dirty:
-                self.position_changed_at = timezone.now()
+            if any(corrected[key] != position[key] for key in ("x", "y", "floor", "dir")):
+                self.position_dirty, self.position_changed_at = True, timezone.now()
             self.state.update(corrected, color=geometry()["avatarColors"].get(identity.get("avatar"), "#dfa34d"))
-        if live:
-            self.position_dirty, self.position_changed_at = True, live[1]
         await room.cluster.start(room, lambda payloads, campus=room: send_to_sockets(campus, payloads))
         async with room.lock:
             for group in (room.group, self.session_group):
@@ -388,6 +388,8 @@ class CampusConsumer(CleanupWebsocketConsumer):
         await self.sync_freeze()
         self.guard_task = asyncio.create_task(self.check_session_loop())
         if self.server_control:
+            await self.snow.recover_inventory()
+            await self.snow.refresh()
             await self.send_control_state()
             self.motion_task = asyncio.create_task(self.motion_loop())
 
@@ -408,6 +410,8 @@ class CampusConsumer(CleanupWebsocketConsumer):
             self.wake_motion()  # 반영한 뒤에 깨운다(틱 처리 중에 온 입력도 다음 틱이 바로 본다, 계획 1e)
 
     async def handle_message(self, text_data):
+        if self.event_end is not None and time.time() >= self.event_end:
+            return
         if text_data is None or len(text_data) > 4096:
             await self.leave()
             await self.close(code=1009)
@@ -442,10 +446,14 @@ class CampusConsumer(CleanupWebsocketConsumer):
             if self.state.get("studying"):
                 return
             try:
-                requested = data.get("poking", False)
-                if type(requested) is not bool:
-                    raise ControlError("찌르기 입력을 확인해 주세요.")
                 async with self.control_lock:
+                    await self.snow.refresh()
+                    if self.snow.blocked:
+                        return
+                    self.controller.validate_input(data.get("keys"))
+                    if not self.snow.input(data, time.monotonic()):
+                        return
+                    aim, guarding = self.controller.aim, self.controller.pose["guarding"]
                     self.controller.input(data.get("keys"))
                     self.arena.after_input(self.controller)
                     # Transient presence only. Never reserve a cabinet or persist a session.
@@ -455,12 +463,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
                     else:
                         self.state.pop("inArcade", None)
                     self.last_seen = time.monotonic()
-                    if requested and "pokeContext" in data:
-                        self.poke_input_scope = data["pokeContext"]
-                    elif not requested:
-                        self.poke_input_scope = None
-                    self.poke_requested = requested and self.poke_input_scope == self.current_poke_scope()
-                    await self.tick_poke()
+                    await self.snow.fire(aim, guarding)
             except ControlError as error:
                 await self.send_packet({"type": "control_error", "message": str(error)})
             return
@@ -560,13 +563,14 @@ class CampusConsumer(CleanupWebsocketConsumer):
 
     async def send_control_state(self, only_changes=False):
         controller, interior = self.controller, self.controller.interior
-        key = (tuple(self.state.items()), tuple(controller.pose.items()), self.arena.notice, self.arena.wait_release,
+        key = (self.snow.counts, tuple(self.state.items()), tuple(controller.pose.items()), self.arena.notice, self.arena.wait_release,
                interior and (interior["subject"], tuple(interior["actor"].items())))  # 화면에 실리는 것의 바탕: 내 상태·서버 판정 위치·교실
         cooling = bool(interior) and time.monotonic() - controller.last_classroom_transition < CLASSROOM_TRANSITION_DELAY
         if only_changes and key == getattr(self, "control_key", None) and not cooling:
             return False  # 화면에 보일 것이 그대로다(가만히 있는 사람, 계획 1b). 교실 출입 대기 시간은 줄어드는 동안 계속 보낸다
         self.control_key = key
         packet = self.controller.snapshot()
+        packet["snow"] = {"inventory": self.snow.counts}
         packet["arena"] = {"zone": snow_arena.zone(controller.pose), "status": self.arena.notice,
                            "releaseRequired": self.arena.wait_release}
         packet["main"] = {**self.state, **packet["main"]}
@@ -587,17 +591,23 @@ class CampusConsumer(CleanupWebsocketConsumer):
             wake.set()
 
     def busy(self, now):
-        """입력 없이도 다음 틱에 바뀔 것이 있는가: 키 유효 시간 안·경로 이동·교실 안 걷기·교실 출입 대기·찌르기."""
+        """입력 없이도 다음 틱에 바뀔 것이 있는가: 키 유효 시간 안·경로 이동·교실 안 걷기·교실 출입 대기·눈덩이."""
         c = self.controller
-        return bool((c.keys and now - c.last_input <= poke.INPUT_LEASE) or c.route  # 키 유효 시간은 motion.tick 과 같은 0.35초
+        return bool((c.keys and now - c.last_input <= .35) or c.route  # 키 유효 시간은 motion.tick 과 같은 0.35초
                     or (c.interior and (c.interior["actor"]["moving"] or now - c.last_classroom_transition < CLASSROOM_TRANSITION_DELAY))
-                    or self.poke_requested or self.poke_started is not None)
+                    or self.snow.held)
 
     async def sync_freeze(self):
         state = await freeze_state()
         signature = (state['revision'], state['paused'], state.get('unavailable', False))
         if getattr(self, 'freeze_signature', None) != signature:
             self.freeze_signature = signature
+            self.snow.paused = state['paused']
+            self.snow.revision = state['revision']
+            self.snow.refresh_at = 0
+            if not self.snow.paused:
+                self.snow.counts = None
+                self.snow.retry_at = 0
             if state['paused']:
                 self.state.pop("inArcade", None)
                 self.state.pop("studying", None)
@@ -609,9 +619,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
                 c.pose.update(moving=False, running=False, guarding=False)
                 if c.interior:
                     c.interior['actor'].update(moving=False, running=False, guarding=False)
-            self.poke_requested = False
-            self.poke_input_scope = None
-            await self.stop_poke()
+            self.snow.stop()
             await self.send_packet({'type': 'campus_freeze', **state})
         return state
 
@@ -622,11 +630,13 @@ class CampusConsumer(CleanupWebsocketConsumer):
                 if resting:
                     # 가만히 있으면 30Hz 틱을 돌리지 않는다(계획 1e). 입력·명령·문 변경은 바로 깨우고, 시간으로 바뀌는 것은 REST_TICK 안에 살핀다
                     with suppress(TimeoutError):
-                        async with asyncio.timeout(REST_TICK):
+                        async with asyncio.timeout(.1 if self.arena.visit else REST_TICK):
                             await self.wake.wait()
                 else:
                     await asyncio.sleep(1 / 30)
                 self.wake.clear()
+                if self.event_end is not None and time.time() >= self.event_end:
+                    return
                 now = time.monotonic()
                 seconds = now - previous
                 previous = now
@@ -634,19 +644,27 @@ class CampusConsumer(CleanupWebsocketConsumer):
                     if self.player_id not in room.players or self.logout_prepared:
                         return
                     pause = await self.sync_freeze()
+                    await self.snow.recover_inventory()
                     previous_pose = self.controller.pose.copy()
-                    events = [] if pause['paused'] else self.controller.tick(seconds, now)
-                    transition = await self.arena.advance(self.controller, previous_pose, walking=True)
+                    await self.snow.refresh()
+                    events = [] if pause['paused'] or self.snow.blocked else self.controller.tick(seconds, now)
+                    transition = None if pause['paused'] else await self.arena.advance(
+                        self.controller, previous_pose, walking=True)
                     if transition:
                         events.append(transition)
                     await self.sync_arena_visit()
+                    await self.snow.refresh()
+                    self.state["aim"] = self.controller.aim
                     moved = self.pose_changed()
                     if moved:
                         await self.receive_movement({**self.controller.pose, "color": self.state["color"]}, authoritative=True)
                     if self.controller.interior and self.controller.interior["actor"]["moving"]:
                         await self.touch_activity(wait=False)
                     if not pause['paused']:
-                        await self.tick_poke()
+                        try:
+                            await self.snow.fire(self.controller.aim, self.controller.pose["guarding"])
+                        except ControlError as error:
+                            await self.send_packet({"type": "control_error", "message": str(error)})
                     sent = await self.send_control_state(only_changes=True)
                     for event in events:
                         await self.send_packet({"type": "control_event", "event": event})
@@ -673,7 +691,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
         c.keys.clear()
         c.route = []
         c.pose.update(moving=False, running=False, guarding=False)
-        self.poke_requested = False
+        self.snow.stop()
         self.state["studying"] = True
         return {"studying": True, "desk": desk_id}
 
@@ -704,6 +722,14 @@ class CampusConsumer(CleanupWebsocketConsumer):
                 return
             self.last_seen = time.monotonic()
             async with self.control_lock:
+                if action == "snow_inventory":
+                    result = await self.snow.inventory()
+                    await self.send_packet({"type": "control_result", "requestId": request_id, "result": result})
+                    return
+                if action != "prepare_logout":
+                    await self.snow.refresh(force=True)
+                    if self.snow.blocked:
+                        raise ControlError("지금은 눈싸움장 조작을 할 수 없어요.")
                 if action in ("study_enter", "study_leave"):
                     result = self.set_study_status(action, arguments)
                     await self.receive_movement({**self.controller.pose, "color": self.state["color"]}, authoritative=True)
@@ -722,7 +748,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
                     await self.touch_activity(wait=False)
                     return
                 if action == "tutorial" and tutorial_runtime.enabled():
-                    result = await socket_db.run(tutorial_runtime.backend().dispatch, self.user.pk, self.player_id,
+                    result = await socket_db.run(tutorial_runtime.backend().dispatch, self.user.pk, self.tutorial_connection,
                                                  self.controller.pose.copy(), arguments)
                     self.controller.tutorial_locked = result["step"] != "COMPLETED"
                     self.tutorial_round = result["round"]
@@ -733,11 +759,6 @@ class CampusConsumer(CleanupWebsocketConsumer):
                     raise ControlError("튜토리얼 완료 후 이용 가능")
                 if action == "manager_greet":
                     result = await self.greet_manager(arguments)
-                    await self.send_packet({"type": "control_result", "requestId": request_id, "result": result})
-                    await self.touch_activity()
-                    return
-                if action == "poke":
-                    result = await self.receive_poke(arguments)
                     await self.send_packet({"type": "control_result", "requestId": request_id, "result": result})
                     await self.touch_activity()
                     return
@@ -763,6 +784,11 @@ class CampusConsumer(CleanupWebsocketConsumer):
         except ControlError as error:
             await self.send_packet({"type": "control_result", "requestId": request_id, "error": str(error)})
         except DatabaseError:
+            if action == "tutorial":
+                logging.getLogger(__name__).exception("Tutorial database unavailable")
+                await self.send_packet({"type": "control_result", "requestId": request_id,
+                                        "error": "튜토리얼 처리 결과를 다시 확인해 주세요."})
+                return
             if action in {"manager_greet"}:
                 logging.getLogger(__name__).exception("Could not save an NPC conversation")
                 message = "인사 기록을 저장하지 못했어요. 다시 시도해 주세요." if action == "manager_greet" else "대화 기록을 저장하지 못했어요. 다시 시도해 주세요."
@@ -780,8 +806,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
         self.controller.input([])
         self.controller.route.clear()
         self.controller.pose["moving"] = False
-        self.poke_requested = False
-        await self.stop_poke()
+        self.snow.stop()
         saving = getattr(self, "saving", None)
         if saving is not None:
             await asyncio.shield(saving)
@@ -803,7 +828,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
         return {"saved": True}
 
     async def receive_jump(self, arguments):
-        expected = self.current_poke_scope()
+        expected = self.jump_scope()
         if arguments != expected or self.controller.pending_transfer:
             raise ControlError("현재 공간에서 다시 점프해 주세요.")
         now = time.monotonic()
@@ -821,10 +846,6 @@ class CampusConsumer(CleanupWebsocketConsumer):
             pose = self.controller.pose
             await share_effect(room, packet, near=(pose["floor"], pose["x"], pose["y"], VIEW_RANGE))
         return {"type": "jump", "id": packet["id"]}
-
-
-
-
 
     async def greet_manager(self, arguments):
         obj_id = arguments.get("objectId")
@@ -848,139 +869,26 @@ class CampusConsumer(CleanupWebsocketConsumer):
         return {"type":"manager_greeting", "managerName":obj["name"],
                 "dialogue":"메리 크리스마스! 18층 시그니처 홀에서 소원 트리를 찾아보세요."}
 
+    async def launch_snow(self, shot):
+        async def emit(packet):
+            await share_effect(room, packet, near=(packet["floor"], packet["x"], packet["y"], VIEW_RANGE))
+            if not room.players:
+                await room.cluster.moved([])
+        in_background(snowball.fly(shot, self.everyone, room.cluster, emit, self.event_end))
+        await emit(shot)
 
-
-
-
-
-
-
-
-    async def receive_poke(self, arguments):
-        actor = self.controller.interior["actor"] if self.controller.interior else self.controller.pose
-        if actor.get("guarding") or self.controller.pending_transfer:
-            raise ControlError("막기나 이동이 끝난 뒤 찔러 주세요.")
-        interior = self.controller.interior
-        expected = {"context": "classroom", "subject": interior["subject"]} if interior else {"context": "world", "floor": self.controller.pose["floor"]}
-        if arguments != expected:
-            raise ControlError("화면이 바뀌었어요. 현재 화면에서 다시 눌러 주세요.")
-        now = time.monotonic()
-        if now - self.last_poke < poke.COOLDOWN:
-            raise ControlError("잠시 후 다시 찔러 주세요.")
-        async with room.lock:
-            if self.player_id not in room.players:
-                raise ControlError("연결된 뒤 이용해 주세요.")
-            self.last_poke = now
-            if interior:
-                pose = interior["actor"]
-                direction = interior.get("poke_direction", pose["dir"])
-                active_world = world(interior["subject"])
-                targets = poke.classroom_targets(interior["subject"])
-            else:
-                pose = self.controller.pose
-                direction = self.controller.poke_direction
-                active_world = self.controller.world
-                targets = [player for player_id, player in self.everyone() if player_id != self.player_id and player["floor"] == pose["floor"]] + poke.world_targets(active_world)
-            target_id = poke.find_target(pose, targets, active_world, direction)
-            blocked = bool(target_id and next((target for target in targets if target.get("id") == target_id), {}).get("guarding"))
-            packet = {"type": "poke", "id": uuid4().hex, "actorId": self.player_id,
-                      "targetId": target_id, "dir": direction, "floor": self.controller.pose["floor"],
-                      "blocked": blocked, **expected}
-            await self.send_poke_to(self.poke_audience(expected), packet)
-        # Database work must not hold the room-wide movement lock.
-
-        return {"type": "poke", "hit": target_id is not None and not blocked, "blocked": blocked}
-
-    def current_poke_scope(self):
+    def jump_scope(self):
         interior = self.controller.interior
         return {"context": "classroom", "subject": interior["subject"]} if interior else {"context": "world", "floor": self.controller.pose["floor"]}
 
     def everyone(self):
-        """교실 밖 사람(이 프로세스와 다른 프로세스, 계획 M3) — 찌르기 대상·관객."""
+        """교실 밖 사람(이 프로세스와 다른 프로세스, 계획 M3) — 눈덩이 대상·관객."""
         for player_id, player in room.players.items():
             if player_id not in room.interiors:
                 yield player_id, player
         for player_id, row in room.cluster.remote.items():
             if not row["state"].get("inClassroom"):
                 yield player_id, row["state"]
-
-    def poke_audience(self, scope):
-        if scope["context"] == "classroom":
-            return {self.player_id}
-        pose = self.controller.pose
-        return {self.player_id} | {player_id for player_id, player in self.everyone() if player["floor"] == scope["floor"]
-                                   and math.hypot(player["x"] - pose["x"], player["y"] - pose["y"]) <= poke.SYNC_RANGE}
-
-    async def send_poke_to(self, recipients, payload):
-        # Cosmetic effects go directly to nearby sockets, never to the global presence group.
-        await share_effect(room, payload, to=recipients)
-
-    def poke_state(self, active, now):
-        return {"type": "poke_state", "id": self.poke_stream_id, "actorId": self.player_id,
-                "active": active, "dir": self.poke_direction, "floor": self.state["floor"],
-                "phaseMs": int(max(0, now - self.poke_started) * 1000) % 250,
-                "stroke": int(max(0, now - self.poke_started) * 1000) // 250 % 2, **self.poke_scope}
-
-    async def stop_poke(self):
-        if getattr(self, "poke_started", None) is None:
-            return
-        await self.send_poke_to(self.poke_watchers, self.poke_state(False, time.monotonic()))
-        self.poke_started = None
-        self.poke_watchers = set()
-        self.poke_scope = None
-
-    async def tick_poke(self):
-        now = time.monotonic()
-        actor=self.controller.interior["actor"] if self.controller.interior else self.controller.pose
-        if (self.controller.pending_transfer or actor.get("guarding") or not self.poke_requested or now - self.controller.last_input > poke.INPUT_LEASE
-                or time.time() * 1000 >= self.policy_status.get("expiresAt", 0)):
-            await self.stop_poke()
-            return
-        scope = self.current_poke_scope()
-        if self.poke_scope is not None and scope != self.poke_scope:
-            # Old key holds must not carry through a floor transfer or classroom doorway.
-            self.poke_requested = False
-            await self.stop_poke()
-            return
-        if now - self.last_poke < poke.COOLDOWN:
-            return
-        starting = self.poke_started is None
-        if starting:
-            self.poke_started = now
-            self.poke_stream_id = uuid4().hex
-            self.poke_scope = scope
-        interior = self.controller.interior
-        pose = interior["actor"] if interior else self.controller.pose
-        direction = interior.get("poke_direction", pose["dir"]) if interior else self.controller.poke_direction
-        changed_direction = self.poke_direction != direction
-        self.poke_direction = direction
-        self.last_poke = now
-        manager_id = None
-        async with room.lock:
-            if self.player_id not in room.players:
-                await self.stop_poke()
-                return
-            audience = self.poke_audience(scope)
-            departed = self.poke_watchers - audience
-            if departed:
-                await self.send_poke_to(departed, self.poke_state(False, now))
-            refresh = now - getattr(self, "last_poke_sync", -math.inf) >= .5
-            updated = audience if starting or changed_direction or refresh else audience - self.poke_watchers
-            if starting or changed_direction or refresh:self.last_poke_sync = now
-            if updated:
-                await self.send_poke_to(updated, self.poke_state(True, now))
-            self.poke_watchers = audience
-            active_world = world(interior["subject"]) if interior else self.controller.world
-            targets = poke.classroom_targets(interior["subject"]) if interior else [
-                player for player_id, player in self.everyone() if player_id != self.player_id and player["floor"] == pose["floor"]] + poke.world_targets(active_world)
-            target_id = poke.find_target(pose, targets, active_world, direction)
-            if target_id is not None:
-                blocked=bool(next((target for target in targets if target.get("id")==target_id),{}).get("guarding"))
-                await self.send_poke_to(audience, {
-                    "type": "poke_hit", "id": uuid4().hex, "actorId": self.player_id,
-                    "targetId": target_id, "dir": direction, "floor": self.state["floor"], "blocked":blocked, **scope,
-                })
-
 
     async def touch_activity(self, wait=True):
         now = time.monotonic()
@@ -1028,7 +936,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
         })
 
     async def presence_packet(self, event):
-        # 채널 계층으로 오는 방송은 이동뿐이다. 찌르기·점프는 share_effect로 보낸다.
+        # 채널 계층으로 오는 방송은 이동뿐이다. 눈덩이·점프는 share_effect로 보낸다.
         if self.player_id in room.players and event["sender"] != self.player_id:
             payload = event["payload"]
             if self.nearby_moves and payload.get("type") == "move":
@@ -1139,10 +1047,6 @@ class CampusConsumer(CleanupWebsocketConsumer):
     async def presence_check(self, event):
         if self.player_id not in room.players:
             return
-        # Reuse the normal session guard rather than querying the database for each stroke.
-        if (getattr(self, "poke_requested", False) and self.poke_started is not None
-                and time.monotonic() - self.controller.last_input <= poke.INPUT_LEASE):
-            await self.touch_activity()
         started = time.monotonic()
         try:
             identity = await self.current_identity()
@@ -1172,18 +1076,14 @@ class CampusConsumer(CleanupWebsocketConsumer):
         if game:
             self.tutorial_round = None
             try:
-                await socket_db.run(tutorial_runtime.backend().dispatch, self.user.pk, player_id, None,
+                await socket_db.run(tutorial_runtime.backend().dispatch, self.user.pk, self.tutorial_connection, None,
                                     {"op": "quit", "roundId": game["id"], "id": str(uuid4())})
-            except ControlError:
+            except (ControlError, DatabaseError):
                 # A replacement socket already reconciles the previous round.
                 logging.getLogger(__name__).info("Tutorial round deferred to reconnect")
         await self.finish_task(getattr(self, "saving", None), cancel=False)
         if player_id in room.players:
-            self.poke_requested = False
-            try:
-                await self.stop_poke()
-            except Exception:
-                logging.getLogger(__name__).exception("Could not stop campus poke during cleanup")
+            self.snow.stop()
             try:
                 await self.checkpoint(force=True)
             except Exception:

@@ -5,7 +5,7 @@
 프로세스마다 채널 계층(campus.cluster 그룹)에 '프로세스 채널' 하나를 두고 서로 알린다.
 - 입장·퇴장: 생기는 즉시. 받은 프로세스는 자기 소켓에 join·leave 를 보낸다(welcome 과 join 사이에 빈틈이 없게).
 - 이동: 0.1초 묶음(flush_moves)마다 이 프로세스 사람의 변경만. 받은 쪽은 다음 자기 묶음에 합친다.
-- 효과(찌르기·점프·채팅, 계획 M8): 같은 0.1초 묶음에 실어 한 번. 받은 쪽은 자기 소켓 가운데 받을 사람에게 보낸다.
+- 효과(눈덩이·점프·채팅, 계획 M8): 같은 0.1초 묶음에 실어 한 번. 받은 쪽은 자기 소켓 가운데 받을 사람에게 보낸다.
 - 전체 목록: 1초마다. 새로 뜬 프로세스는 이것을 받을 시간을 기다린 뒤 첫 소켓을 받는다.
 - 3초 동안 소식이 없는 프로세스의 사람은 지운다(프로세스가 죽었을 때 유령 방지).
 Redis 연결 풀에서는 같은 프로세스의 메시지도 순서가 바뀔 수 있다. 그래서 메시지마다 번호(seq)를 달고,
@@ -44,12 +44,14 @@ class Cluster:
     """한 방(room)의 다른 프로세스 사본과 이 프로세스의 알림."""
 
     def __init__(self):
-        self.remote = {}  # player_id → {"state", "channel", "session", "proc"}
+        self.remote = {}  # player_id → {"state", "channel", "session", "proc", "seq"}
         self.remote_moves = {}  # 다음 자기 묶음에 실을 다른 프로세스 사람의 상태
         self.effects = []  # 다음 묶음에 실을 이 프로세스의 효과({"payload", "to", "near"})
         self.effects_in = []  # 다른 프로세스에서 와서 이 프로세스 소켓에 보낼 효과
         self.heard = {}  # proc → 마지막으로 소식을 들은 시각
         self.tombstones = {}  # player_id → (떠난 메시지의 proc, seq, 시각)
+        self.snapshots = {}
+        self.start_lock = asyncio.Lock()
         self.seq = 0
         self.started = None
         self.tasks = []
@@ -88,31 +90,37 @@ class Cluster:
     # ── 받기 ────────────────────────────────────────────────
     def stale(self, player_id, proc, seq):
         tomb = self.tombstones.get(player_id)
-        return tomb is not None and tomb[0] == proc and tomb[1] > seq
+        row = self.remote.get(player_id)
+        return ((tomb is not None and tomb[0] == proc and tomb[1] >= seq)
+                or (row is not None and row["proc"] == proc and row["seq"] >= seq))
 
     def apply(self, message):
         """다른 프로세스의 메시지를 사본에 반영하고, 이 프로세스의 소켓에 보낼 join·leave 를 돌려준다."""
         proc, seq, kind = message["proc"], message["seq"], message["kind"]
         out = []
-        if proc == PROC:
+        if proc == PROC or seq <= self.snapshots.get(proc, -1):
             return out
         tell = out.append
         self.heard[proc] = time.monotonic()
         if kind == "join":
             self.add(message["entry"], proc, seq, tell)
         elif kind == "leave":
+            if self.stale(message["id"], proc, seq):
+                return out
             self.tombstones[message["id"]] = (proc, seq, time.monotonic())
             self.drop(message["id"], tell)
         elif kind == "moves":
             for state in message["players"]:
                 row = self.remote.get(state["id"])
-                if row is not None and row["proc"] == proc:
+                if row is not None and row["proc"] == proc and row["seq"] < seq:
+                    row["seq"] = seq
                     row["state"] = state
                     self.remote_moves[state["id"]] = state
             self.effects_in.extend(message.get("effects", ()))
         elif kind == "snapshot":
+            self.snapshots[proc] = seq
             listed = {entry["id"] for entry in message["players"]}
-            for player_id in [pid for pid, row in self.remote.items() if row["proc"] == proc and pid not in listed]:
+            for player_id in [pid for pid, row in self.remote.items() if row["proc"] == proc and row["seq"] < seq and pid not in listed]:
                 self.drop(player_id, tell)
             for entry in message["players"]:
                 self.add(entry, proc, seq, tell)
@@ -122,7 +130,9 @@ class Cluster:
         if self.stale(entry["id"], proc, seq):
             return
         known = entry["id"] in self.remote
-        self.remote[entry["id"]] = {"state": entry["state"], "channel": entry["channel"], "session": entry["session"], "proc": proc}
+        if known and self.remote[entry["id"]]["state"] != entry["state"]:
+            self.remote_moves[entry["id"]] = entry["state"]
+        self.remote[entry["id"]] = {"seq": seq, "state": entry["state"], "channel": entry["channel"], "session": entry["session"], "proc": proc}
         if not known:
             tell({"type": "join", "player": entry["state"]})
 
@@ -138,6 +148,7 @@ class Cluster:
         tell = out.append
         for proc in [p for p, at in self.heard.items() if now - at > SILENT_SECONDS]:
             del self.heard[proc]
+            self.snapshots.pop(proc, None)
             for player_id in [pid for pid, row in self.remote.items() if row["proc"] == proc]:
                 self.drop(player_id, tell)
         for player_id in [pid for pid, tomb in self.tombstones.items() if now - tomb[2] > TOMBSTONE_SECONDS]:
@@ -150,12 +161,13 @@ class Cluster:
         deliver(payloads) 는 이 프로세스의 모든 소켓에 보낸다."""
         if not enabled():
             return
-        if self.started is None:
-            self.started = time.monotonic()
-            layer = get_channel_layer()
-            self.channel = await layer.new_channel()
-            await layer.group_add(GROUP, self.channel)
-            self.tasks = [asyncio.create_task(self.listen(layer, deliver)), asyncio.create_task(self.heartbeat(room, deliver))]
+        async with self.start_lock:
+            if self.started is None:
+                layer = get_channel_layer()
+                self.channel = await layer.new_channel()
+                await layer.group_add(GROUP, self.channel)
+                self.tasks = [asyncio.create_task(self.listen(layer, deliver)), asyncio.create_task(self.heartbeat(room, deliver))]
+                self.started = time.monotonic()
         wait = READY_SECONDS - (time.monotonic() - self.started)
         if wait > 0:
             await asyncio.sleep(wait)
@@ -163,7 +175,16 @@ class Cluster:
     async def listen(self, layer, deliver):
         # PubSub 계층의 receive 는 취소되면 구독을 끊는다: 시간 제한 없이 기다리고, 끊김 확인은 heartbeat 가 한다
         while True:
-            message = await layer.receive(self.channel)
+            try:
+                message = await layer.receive(self.channel)
+            except Exception:
+                logger.warning("Reconnecting movement subscription", exc_info=True)
+                await asyncio.sleep(1)
+                try:
+                    await layer.group_add(GROUP, self.channel)
+                except Exception:
+                    logger.warning("Subscription unavailable", exc_info=True)
+                continue
             try:
                 await deliver(self.apply(message))
             except Exception:  # noqa: BLE001 — 메시지 하나가 듣기를 멈추게 하지 않는다
@@ -172,7 +193,10 @@ class Cluster:
     async def heartbeat(self, room, deliver):
         while True:
             await asyncio.sleep(SNAPSHOT_SECONDS)
-            await deliver(self.expire())
+            try:
+                await deliver(self.expire())
+            except Exception:
+                logger.exception("Could not deliver expired campus players")
             if room.players:
                 await self.send("snapshot", players=[self.entry(socket) for socket in list(room.sockets.values())])
 

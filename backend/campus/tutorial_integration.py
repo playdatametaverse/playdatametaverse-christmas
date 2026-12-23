@@ -3,7 +3,10 @@
 GUIDE-01 검수 01의 비로그인 관람 경로는 임시 보류한다.
 기존 로그인 및 프로필 확인을 거친 계정으로만 튜토리얼을 시작하거나 이어간다.
 
-CHRISTMAS_TUTORIAL_PROVIDER에 backend 기준 Python 모듈 경로를 설정한다.
+기본 제공자는 campus.tutorial_db이다. 시즌은 SNOW_ARENA_EVENT_UUID 또는 0003 기본값을 사용한다.
+마켓은 gift_market.service, 소원트리는 기존 화면과 HTTP API, 눈덩이는 SnowSession을 사용한다.
+CHRISTMAS_TUTORIAL_GATEWAY는 게임 서버 등 추가 서비스 연결 모듈 경로이다.
+다른 제공자를 사용할 때만 CHRISTMAS_TUTORIAL_PROVIDER를 지정한다.
 run-tutorial-integration.cmd --check-tutorial 로 서비스와 게임 파일 연결을 점검한다.
 
 모듈에서 제공할 동기 함수
@@ -12,14 +15,15 @@ run-tutorial-integration.cmd --check-tutorial 로 서비스와 게임 파일 연
         ROUTES에서 data["op"]에 해당하는 함수 하나를 호출한다.
         서버의 계정, 접속 ID, 위치를 사용한다. 접속 종료 시 quit의 pose는 None이다.
         data["id"]는 공통 포인트 모듈의 UUIDv4 문자열이며 재시도에도 동일하다. 행사·계정·요청 ID별로 한 번만 확정한다.
-        단계와 거리 검사는 tutorial.advance를 재사용할 수 있다.
+        단계와 거리 검사는 tutorial.validate_action을 재사용할 수 있다.
 
 enter 및 명령 응답은 snapshot의 전체 상태를 반환한다. step은 tutorial.STEPS,
 sites는 {오브젝트ID: [x, y, 접근반경]}, target은 현재 목표 ID(완료 후 None)다.
 now, closesAt(미설정 0), round.until(첫 교환 전 None)은 Unix 초 단위다.
 round는 진행 중에만 {id, until, ...게임 공개 데이터}를 내려준다.
 최초 등록 ID가 요청 ID와 다르면 registrationRequestId도 함께 반환한다.
-미확정·실패는 ControlError로 알리고 재조회 시 동일 거래의 상태를 반환한다.
+waiting은 재처리 중인 결과 종류이다. 재접속과 대기 중에는 status로 기존 처리 결과만 다시 조회한다.
+화면이 notices의 최종 결과를 표시한 뒤 notice_seen의 receipts에 [{kind, id}]를 보낸다.
 본문·닉네임은 트리 저장에만 사용하며 응답이나 통계에 포함하지 않는다.
 
 기본 GAME_SCRIPT는 실제 게임과 연결하는 tutorial-arcade.js다.
@@ -113,7 +117,8 @@ def snapshot(result):
     if game is not None:
         require(result["step"] == "MARKET_INTRO" and isinstance(game, dict) and game.get("id") and "until" in game and
                 (game["until"] is None or (type(game["until"]) in (int, float) and math.isfinite(game["until"]))), error)
-    optional = ("registrationId", "registrationRequestId", "purchaseId", "completedRoundId",
+    optional = ("registrationId", "registrationRequestId", "purchaseId", "completedRoundId", "waiting", "notices",
+                "bigSnowballs",
                 "guideId", "rewardNotice")
     return {key: result[key] for key in (*required, *optional) if key in result}
 
@@ -122,6 +127,11 @@ def _account_provider(user_id):
     # The map and movement socket check authentication before reaching this adapter.
     require(user_id, "로그인 후 튜토리얼을 진행해 주세요.")
     return provider()
+
+
+def open_connection(player_id, session_id):
+    factory = getattr(provider(), "Connection", None)
+    return factory(player_id, session_id) if factory else player_id
 
 
 def dispatch(user_id, connection, pose=None, data=None):
@@ -138,6 +148,8 @@ def dispatch(user_id, connection, pose=None, data=None):
     data = {**data, "id": request_uuid}
     handler = getattr(services, HANDLER[op])
     result = snapshot(handler(user_id, connection, pose, data))
+    if result.get("waiting") and op != "throw":
+        return result
     if op in CONFIRMED:
         require(result["step"] == CONFIRMED[op], "처리 결과가 아직 확정되지 않았어요.")
     if op == "settle":

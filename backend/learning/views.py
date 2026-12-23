@@ -10,7 +10,8 @@ from config.presentation import presentation_response as render
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_GET
 from django.views.decorators.csrf import ensure_csrf_cookie
-from . import services
+from django.utils import timezone
+from . import daily, services
 from points.models import PointLedger
 from points.service import PointError, wallet_balance
 from .point_integration import REASON_CODE, SET_REASON, pending_amount
@@ -87,6 +88,8 @@ def session_data(session):
                            'started_at': i.started_at.isoformat() if i.started_at else None,
                            'answered': bool(list(i.answers.all())),
                            **services.question_progress(i)} for i in items]}
+    data['server_time'] = timezone.now().isoformat()
+    data['closes_at'] = daily.deadline(session.started_at).isoformat()
     data['passed'] = (session.correct_count >= 7) if session.completed_at and session.total_questions == 10 else None
     data['pass_threshold'] = 7
     correct_answers = [answer for item in items for answer in item.answers.all() if answer.is_correct]
@@ -95,7 +98,7 @@ def session_data(session):
         Q(reason_code=REASON_CODE, request_uuid__in=[a.attempt_uuid for a in correct_answers]) |
         Q(reason_code=SET_REASON, request_uuid=session.settlement_uuid)
     ).aggregate(total=Sum('delta'), count=Count('pk'))
-    data['points_summary'] = {'status': 'connected', 'eligible_count': correct,
+    data['points_summary'] = {'status': 'connected', 'eligible_count': sum(a.response_snapshot.get('points', {}).get('eligible', False) for a in correct_answers),
                               'pending_total': 0 if session.completed_at else pending_amount(correct_answers),
                               'quoted_total': sum(quoted) if all(isinstance(value, int) for value in quoted) else None,
                               'granted_total': paid['total'] or 0, 'granted_count': paid['count'],
@@ -135,13 +138,27 @@ def csrf(request):
     return JsonResponse({'detail': 'CSRF cookie set'})
 
 
+@endpoint('GET')
+def availability(request):
+    subject = request.GET.get('subject')
+    if subject not in services.Subject.values:
+        raise services.LearningError('과목을 확인해 주세요.')
+    return JsonResponse(daily.availability(request.user, subject))
+
+
 @endpoint('POST')
 def content_open(request):
     data = body(request)
+    subject = data.get('subject', 'python')
+    if subject not in services.Subject.values:
+        raise services.LearningError('과목을 확인해 주세요.')
+    status = daily.availability(request.user, subject)
+    if status['closed']:
+        raise services.LearningError('학습 운영이 마감됐어요.', 'learning_closed', 409)
     content, point_wallet = services.open_learning_content(request.user, request.session.get(SESSION_KEY),
         data.get('subject', 'python'), data.get('question_type'))
-    return JsonResponse({'content_uuid': str(content.pk), 'wallet_balance': point_wallet.balance,
-                         'points_by_difficulty': {level: points_for(level) for level in services.Difficulty.values}}, status=201)
+    return JsonResponse({'availability': status, 'content_uuid': str(content.pk), 'wallet_balance': point_wallet.balance,
+                         'points_by_difficulty': {level: (points_for(level) if status['reward_enabled'] else 0) for level in services.Difficulty.values}}, status=201)
 
 
 @endpoint('POST')
@@ -153,7 +170,10 @@ def sessions(request):
 
 @endpoint('GET')
 def session_detail(request, session_id):
-    return JsonResponse(session_data(services.owned_session(request.user, session_id)))
+    session = services.owned_session(request.user, session_id)
+    data = session_data(session)
+    data['availability'] = daily.availability(request.user, session.subject)
+    return JsonResponse(data)
 
 
 @endpoint('GET')
@@ -171,10 +191,11 @@ def question_detail(request, session_id, order):
 
 @endpoint('POST')
 def answers(request, session_id, order):
+    received_at = getattr(request, 'event_received', None) or timezone.now()
     data = body(request)
     services.parse_uuid4(data.get('submission_request_uuid'))
     result = services.submit_answer(request.user, session_id, order, data.get('answer'), data.get('submission_request_uuid'),
-        choice_uuid=data.get('choice_uuid'), platform_session_uuid=request.session.get(SESSION_KEY))
+        received_at=received_at, choice_uuid=data.get('choice_uuid'), platform_session_uuid=request.session.get(SESSION_KEY))
     return JsonResponse(services.answer_payload(result), status=201)
 
 
@@ -182,4 +203,5 @@ def answers(request, session_id, order):
 def completion(request, session_id):
     session = services.complete_session(request.user, session_id, request.session.get(SESSION_KEY))
     data = session_data(session)
+    data['availability'] = daily.availability(request.user, session.subject)
     return JsonResponse(data)

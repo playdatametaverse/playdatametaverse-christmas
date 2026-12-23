@@ -63,15 +63,49 @@
     let state, connection, pending=false, extra=false, closeAction, activeGame, serverNearby;
     let draft = {}, cutoff=Infinity, finalScore=null, deferredEnd=null;
     let noticeShown=false, sendingId=null;
+    let nextCheck=0;
+    const shownReceipts = new Set();
+    const resultNames = {
+      GAME_RESULT:'게임 결과 저장', GAME_REWARD:'게임 보상 지급', PURCHASE:'쪽지 구매',
+      NOTE_REGISTER:'첫 소원 등록', TUTORIAL_REWARD:'등록 보상 지급',
+    };
+    function showNotices(op) {
+      const receipts=[];
+      const messages=[];
+      for (const {id,kind,status} of state.notices || []) {
+        if (!resultNames[kind] || !['DONE','FAILED'].includes(status)) continue;
+        const key=kind+'-'+id;
+        if (shownReceipts.has(key)) continue;
+        shownReceipts.add(key);
+        receipts.push({kind,id});
+        // The action's own result panel already displays these successes.
+        if (status==='DONE' && ((op==='buy' && kind==='PURCHASE') ||
+            (kind==='NOTE_REGISTER' && window.CampusWishTree?.blocking) ||
+            (op==='send' && kind==='NOTE_REGISTER') ||
+            (['finish','quit'].includes(op) && state.step==='GAME01_DONE' && kind.startsWith('GAME_')) ||
+            (op==='settle' && kind==='TUTORIAL_REWARD'))) continue;
+        messages.push(resultNames[kind]+(status==='DONE' ? ' 완료' : ' 실패'));
+      }
+      if (messages.length) toast(messages.join(' · '));
+      if (!receipts.length) return;
+      const origin=connection;
+      presence.command('tutorial',{op:'notice_seen', id:token(), receipts}).catch(()=>{
+        if (origin===connection) for (const r of receipts) shownReceipts.delete(r.kind+'-'+r.id);
+      });
+    }
     // PR #26 only signals that a registration may have finished. The socket
     // re-reads the authenticated account before unlocking or showing rewards.
-    let treeRequest=null, treeStatus=false, completionWaiting=false;
+    let treeRequest=null, treeStatus=false, completionWaiting=false, checkClosedTree=false;
     window.addEventListener('wish-tree:completed', event => {
       const id=event.detail?.request_uuid;
       if (!presence.connected || connection!==presence.selfId || state?.step!=='NOTE_BOUGHT' ||
           typeof id!=='string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id)) return;
       treeRequest=id.toLowerCase();
       if (!pending) refreshTree();
+    });
+    window.addEventListener('wish-tree:write', () => {
+      if (presence.connected && connection===presence.selfId && !pending &&
+          state?.step==='NOTE_BOUGHT' && ['tree','write'].includes(state.panel)) request('write');
     });
     function refreshTree() {
       treeStatus=true;
@@ -122,21 +156,14 @@
     };
     function sync(snapshot) {
       state = snapshot;
+      nextCheck = performance.now() + 5000;
       guide = state.guideId || 'campus-guide-kkuwang';
       viewport.dataset.tutorialActive=String(locked());
       cutoff = state.closesAt ? performance.now() + (state.closesAt-state.now)*1000 : Infinity;
-      wallet.textContent = '✦ ' + state.shards + '조각  ·  쪽지 ' + state.notes +
-        '장  ·  눈덩이 ' + state.snowballs + '개' + (state.rewardPending ? '  ·  보상 지급 대기' : '');
-      wallet.title = '눈덩이 보관 ' + state.reserve + '개';
+      window.CampusStock?.market({balance:state.shards,products:[{product_code:'NOTE',held:state.notes}],
+        snow:{small:state.snowballs,big:state.bigSnowballs,reserve:state.reserve}});
+      wallet.textContent = state.rewardPending ? '보상 지급 대기' : '';
       objective.textContent = goals[state.step]?.[0] || '';
-    }
-    function throwSnow() {
-      if (!state || pending || !presence.connected || isDialogOpen()) return;
-      if (!state.snowballs) {
-        wallet.animate?.([{background:'#a33138'},{background:'#144b3c'}],{duration:450});
-        return;
-      }
-      request('throw');
     }
     // The same token is used for both automatic and manual recovery.
     async function request(op, fields={}, requestId=token()) {
@@ -145,6 +172,7 @@
       pending = true;
       modal.setAttribute('aria-busy', 'true');
       const data = {...fields, op, id:requestId};
+      if (op==='buy') window.CampusTutorial.orderId=requestId;
       if (op==='send') sendingId=requestId;
       if (op === 'finish') panel('저장 대기', '100조각 지급 대기', null);
       let result;
@@ -183,6 +211,7 @@
       pending = false;
       modal.removeAttribute('aria-busy');
       sync(result);
+      if (op==='buy' || op==='status') window.CampusTutorial.orderId=null;
       // A cascade can finish while the server is confirming a reshuffle.
       if (deferredEnd && state.round?.id===deferredEnd.fields.roundId) {
         const {action,fields}=deferredEnd;
@@ -190,8 +219,17 @@
         return request(action,fields);
       }
       showResult(op);
+      showNotices(op);
     }
     function showResult(op) {
+      if (state.waiting?.length && locked()) {
+        panel('처리 결과 확인 중', state.waiting.map(k=>resultNames[k]).join(' · ')+
+          ' 처리 중이에요. 기존 요청을 다시 확인합니다.', null);
+        modal.dataset.recovery='yes';
+        button('다시 확인', () => request('status'));
+        button('로그아웃', () => logoutForm.requestSubmit(), 'ct-secondary');
+        return;
+      }
       if (state.closesAt && state.now >= state.closesAt && !state.round && locked()) {
         draft = {};
         panel('운영이 마감되었어요.', state.step === 'GAME01_DONE' ? '게임 보상 100조각이 반영되었어요.' : '진행 상황을 저장했어요.', null);
@@ -211,8 +249,10 @@
           treeRequest=null;
           if (recovered) {
             extra=true;
-            if (window.CampusWishTree?.blocking) completionWaiting=true;
-            else completion();
+            if (!fromTree || !window.CampusWishTree?.showsCompletion) {
+              if (window.CampusWishTree?.blocking) completionWaiting=true;
+              else completion();
+            }
           }
           if (state.rewardPending) settleReward();
         } else if (fromTree) {
@@ -262,9 +302,10 @@
         panel('기프트 마켓', '보유 중인 반짝임의 조각 ' + state.shards + '개');
         const row = el('div', modal, '쪽지 1장 · 100조각', 'ct-product');
         button('구매', () => request('buy'), 'ct-primary', row);
-        button('눈덩이 10개 · 50조각', null, 'ct-secondary').disabled = true;
+        button('큰 눈덩이 5개 · 50조각', null, 'ct-secondary').disabled = true;
       } else if (op === 'buy') {
         hide();
+        window.dispatchEvent(new Event('campus:inventory'));
         toast('쪽지 1장 구매 완료');
       } else if (op === 'tree') {
         if (window.CampusWishTree?.open) {
@@ -278,7 +319,7 @@
           button(topic, () => {}, 'ct-secondary', topics).disabled = topic !== '소원';
         }
         button('쪽지 작성하기', () => request('write'));
-      } else if (op === 'write') write();
+      } else if (op === 'write' && !window.CampusWishTree?.open) write();
       else if (op === 'send') {
         sendingId=null;
         draft = {};
@@ -294,15 +335,16 @@
         if (origin !== connection) return;
         sync(snapshot);
         if (modal.open && modal.dataset.completion === 'yes') completion();
-        else if (!completionWaiting) toast('완료 보상 지급 · 100조각과 눈덩이 50개');
+        else if (!completionWaiting) toast('완료 보상 지급 · 100조각과 작은 눈덩이 50개');
+        showNotices('settle');
       } catch {
         if (origin === connection) toast('보상 지급 대기 · 다음 접속 시 다시 확인합니다.');
       }
     }
     function completion() {
-      panel('튜토리얼 완료!', '반짝임의 조각 100개와 눈덩이 50개' +
+      panel('튜토리얼 완료!', '반짝임의 조각 100개와 작은 눈덩이 50개' +
         (state.rewardPending ? ' · 보상 지급 대기' : '를 받았어요!') +
-        (state.reserve ? ' 보관 중인 눈덩이는 사용하면 자동 보충돼요.' : ''), null);
+        (state.reserve ? ' 보관 중인 작은 눈덩이는 사용하면 자동 보충돼요.' : ''), null);
       modal.dataset.completion = 'yes';
       button('자유 플레이 시작', () => {modal.dataset.completion = ''; hide();});
     }
@@ -421,17 +463,29 @@
         state = null;
         extra = pending = false;
         treeStatus = noticeShown = completionWaiting = false;
+        checkClosedTree=false;
+        shownReceipts.clear();
         treeRequest=null;
         sendingId=null;
         draft = {};
         if (modal.open) hide();
         request('status');
       }
-      if (state && locked() && !pending && state.now < state.closesAt && performance.now() >= cutoff && !state.round?.until) {
-        request('status');
+      if (state && presence.connected && !pending && locked()) {
+        if (state.waiting?.length && performance.now() >= nextCheck) {
+          nextCheck = performance.now() + 5000;
+          request('status');
+        } else if (state.now < state.closesAt && performance.now() >= cutoff && !state.round?.until) {
+          if (state.round) request('quit', {roundId:state.round.id});
+          else request('status');
+        }
       }
       serverNearby=nearby?.id;
       if (treeRequest && !pending && presence.connected) refreshTree();
+      if (checkClosedTree && !pending && presence.connected) {
+        checkClosedTree=false;
+        if (state?.step==='NOTE_BOUGHT') request('status');
+      }
       if (completionWaiting && !blocked && !pending && presence.connected && !window.CampusWishTree?.blocking) {
         completionWaiting=false;
         completion();
@@ -439,7 +493,7 @@
       }
       if (state?.rewardNotice && !noticeShown && !blocked && !pending && presence.connected) {
         noticeShown=true;
-        toast('지난 접속의 완료 보상이 지급됐어요. 100조각 · 눈덩이 50개');
+        toast('지난 접속의 완료 보상이 지급됐어요. 100조각 · 작은 눈덩이 50개');
         request('notice_seen');
       }
       if (!pending && presence.connected) activeGame?.tick();
@@ -477,7 +531,7 @@
       tip.textContent = text;
       return door ? {...nearby,tutorialHint:!!text} : null;
     }
-    return {update, interact, throwSnow,
+    return {update, interact, treeClosed(){checkClosedTree=true;},
       get blocking(){return modal.open || (pending && locked());}};
   }
   window.CampusTutorial = {create};
