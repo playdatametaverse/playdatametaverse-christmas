@@ -131,6 +131,18 @@ class EventTableTests(TestCase):
         self.blocked("event_ledger_request_unique", self.ledger,
                      reason_code="PURCHASE", order=self.order(), request_uuid=request)
 
+    def test_snowball_craft(self):
+        action = uuid4()
+        self.ledger(reason_code="SNOWBALL_CRAFT", action_uuid=action, snowball_delta=100, snowball_after=100)
+        self.blocked("event_ledger_action_unique", self.ledger, reason_code="SNOWBALL_CRAFT", action_uuid=action)
+        self.blocked("event_ledger_source_valid", self.ledger, reason_code="SNOWBALL_CRAFT")
+        self.blocked("event_ledger_source_valid", self.ledger,
+                     reason_code="SNOWBALL_CRAFT", action_uuid=uuid4(), order=self.order())
+        self.blocked("event_ledger_source_valid", self.ledger,
+                     reason_code="SNOWBALL_CRAFT", action_uuid=uuid4(), note=self.note())
+        self.blocked("event_ledger_after_range", self.ledger,
+                     reason_code="SNOWBALL_CRAFT", action_uuid=uuid4(), snowball_after=1001)
+
     def test_ledger_values(self):
         order, note = self.order(), self.note()
         self.blocked("event_ledger_source_valid", self.ledger, reason_code="PURCHASE")
