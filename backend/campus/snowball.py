@@ -42,7 +42,7 @@ def wall(track, x, y, arena):
 
 
 def contacts(players, shot, start, end):
-    """First contact of a swept circle, ordered by distance along this segment."""
+    """Order player contacts by distance along the flight path."""
     dx, dy = shot["dx"], shot["dy"]
     active = world(shot["floor"])
     body = active.data["radius"]
@@ -54,6 +54,11 @@ def contacts(players, shot, start, end):
             continue
         x, y = player["x"]-shot["x"], player["y"]-shot["y"]
         front, side = dx*x+dy*y, abs(dx*y-dy*x)
+        if not shot["big"]:
+            # Widen only the lateral axis. Keep tangencies out despite rotation rounding.
+            side /= 1.5
+            if math.isclose(side, radius + body, rel_tol=0, abs_tol=1e-9):
+                continue
         if front < start or side >= radius+body:
             continue
         distance = max(start, front-math.sqrt((radius+body)**2-side**2))

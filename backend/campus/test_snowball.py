@@ -82,6 +82,30 @@ class SnowballTests(SimpleTestCase):
         self.assertEqual([call.args[0]["big"] for call in socket.launch_snow.await_args_list], expected)
         self.assertEqual([call.kwargs["reason"] == BIG_FIRE for call in s.inventory.await_args_list], expected)
 
+    def test_small_shot_widens_only_across_its_path(self):
+        pose = dict(x=700, y=480, floor="campus")
+        body = world("campus").data["radius"]
+        for arena in (False, True):
+            for direction in snowball.VECTORS:
+                shot = snowball.launch(uuid4(), "me", pose, direction, arena)
+                dx, dy = shot["dx"], shot["dy"]
+                self.assertEqual(shot["radius"], body * .5)
+                reach = body + shot["radius"]
+
+                def hit(front, side):
+                    target = dict(pose, x=pose["x"] + front*dx - side*dy,
+                                  y=pose["y"] + front*dy + side*dx, arenaVisit="v" if arena else None)
+                    return snowball.contacts([("p", target)], shot, 0, shot["range"])
+
+                with self.subTest(arena=arena, direction=direction):
+                    for sign in (-1, 1):
+                        edge = 1.5 * reach
+                        self.assertEqual(hit(50, sign*(edge-.001))[0][-1], 1)
+                        self.assertFalse(hit(50, sign*edge))
+                        self.assertFalse(hit(50, sign*(edge+.001)))
+                    self.assertAlmostEqual(hit(50, 0)[0][0], 50-reach)
+                    self.assertFalse(hit(shot["range"] + reach + .001, 0))
+
     def test_big_overlap_boundary_and_first_contact(self):
         body = world("campus").data["radius"]
         shot = dict(actorId="me", floor="campus", arena=True, big=True, x=0, y=0,
