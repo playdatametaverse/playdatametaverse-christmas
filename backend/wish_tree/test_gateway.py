@@ -49,7 +49,13 @@ class GatewayTests(TreeTestCase):
         self.assertEqual(state["wallet"]["note_count"], 1)
         self.assertFalse(state["can_read"])
         self.member.delete()
-        self.assertEqual(urls.overview(self.request).status_code, 403)
+        denied = urls.overview(self.request)
+        self.assertEqual(denied.status_code, 403)
+        self.assertJSONEqual(denied.content, {
+            "code": "NOT_ELIGIBLE",
+            "message": "행사 참여 정보를 확인할 수 없어요. 페이지를 새로고침해 주세요.",
+            "retryable": False,
+        })
         self.request.user.is_staff = True
         self.assertEqual(urls.overview(self.request).status_code, 200)
         self.assertTrue(self.gateway.context(self.request, self.at).operator)
