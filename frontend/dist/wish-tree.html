@@ -4,11 +4,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>소원 트리</title>
 <link rel="stylesheet" href="wish-tree.css">
+<link rel="stylesheet" href="wish-ops.css">
 </head>
 <body>
 <main id="app">
 <div id="scene"><div id="notes"></div></div>
 <section id="topics"><nav id="tabs" aria-label="쪽지 주제"></nav><h2 id="subject" aria-live="polite"></h2></section><header><h1>소원 트리</h1><div id="count" aria-live="polite"></div><nav id="pages" hidden aria-label="트리 페이지"><button id="prev" aria-label="이전 페이지">‹</button><span id="pageNo"></span><button id="next" aria-label="다음 페이지">›</button></nav></header>
+<button id="deskEntry" aria-haspopup="dialog" hidden>신고 내역 <span id="deskBadge" hidden></span></button>
 <button id="reset">맵으로 돌아가기</button>
 <p id="hint" aria-live="polite"></p>
 <footer>
@@ -65,6 +67,25 @@
 <button id="exitTree" autofocus>닫기</button>
 </dialog>
 <dialog id="locked" aria-labelledby="lockedTitle"><h2 id="lockedTitle">아직 잠겨 있어요</h2><p>‘소원’ 탭에 첫 쪽지를 등록하면 모든 주제가 열려요.</p><button id="firstWrite">쪽지 작성하기</button><button id="lockClose">닫기</button></dialog>
+<dialog id="desk" aria-labelledby="deskTitle">
+  <button id="deskClose" aria-label="신고 내역 닫기" autofocus></button>
+  <h2 id="deskTitle">신고 내역</h2>
+  <nav aria-label="신고 내역 구분">
+    <button data-queue="pending">미처리 <span></span></button>
+    <button data-queue="hidden">숨김 <span></span></button>
+    <button data-queue="history">처리 이력 <span></span></button>
+  </nav>
+  <div id="deskStatus" role="status" hidden></div>
+  <div id="deskEmpty">목록을 불러오는 중입니다.</div>
+  <div id="deskContent" hidden>
+    <div id="deskList" aria-label="쪽지 목록"></div>
+    <section aria-label="신고 상세">
+      <div id="deskDetail" tabindex="0"></div>
+      <div id="deskActions"></div>
+    </section>
+  </div>
+</dialog>
+<script src="wish-ops.js"></script>
 <script src="wish-art.js"></script>
 <script src="wish-tree.js"></script>
 </body></html>

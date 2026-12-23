@@ -52,7 +52,7 @@ class GatewayTests(TreeTestCase):
         self.assertEqual(urls.overview(self.request).status_code, 403)
         self.request.user.is_staff = True
         self.assertEqual(urls.overview(self.request).status_code, 200)
-        self.assertFalse(self.gateway.context(self.request, self.at).can_read_reported_body)
+        self.assertTrue(self.gateway.context(self.request, self.at).operator)
         with self.settings(SNOW_ARENA_EVENT_UUID=uuid4()):
             self.assertEqual(urls.overview(self.request).status_code, 503)
 
@@ -65,7 +65,7 @@ class GatewayTests(TreeTestCase):
         self.assertEqual(urls.cases(self.request).status_code, 403)
         self.request.user.is_staff = True
         self.assertEqual(urls.cases(self.request).status_code, 200)
-        self.assertFalse(self.gateway.context(self.request, self.at).can_read_reported_body)
+        self.assertTrue(self.gateway.context(self.request, self.at).operator)
 
     def test_statistics_follow_staff_promotion_without_changing_affiliation(self):
         self.tree_service.register(self.entry)
@@ -88,16 +88,59 @@ class GatewayTests(TreeTestCase):
         closed = self.gateway.context(self.request, end)
         with self.assertRaisesRegex(Problem, "WINDOW_CLOSED"):
             Tree(closed, self.gateway, end).require_open()
-        self.member.is_test = True
-        self.member.save(update_fields=["is_test"])
+        from accounts.models import Profile
+        from eventing.models import ClassGroup
+        profile, _ = Profile.objects.update_or_create(
+            user=self.user, defaults={"nickname": "테스트", "cohort": ClassGroup.objects.get(code="test-account")})
         data = self.gateway.participation_inputs(self.ctx, "MAIN")
         self.assertEqual(data["roles"], {self.user.pk: "STUDENT"})
-        self.assertEqual(data["student_total"], 86)
+        self.assertEqual(data["student_total"], 0)
         self.assertEqual(data["test_accounts"], {self.user.pk})
+        profile.cohort = self.member.class_group
+        profile.save(update_fields=["cohort"])
+        self.member.is_test = True
+        self.member.save(update_fields=["is_test"])
+        self.assertFalse(self.gateway.participation_inputs(self.ctx, "MAIN")["test_accounts"])
         OpenWindow.objects.create(event_id=self.event, phase="MAIN", window_no=2,
                                   starts_at=self.at, ends_at=end)
         with self.assertRaisesRegex(Problem, "TEMPORARY_FAILURE"):
             self.gateway.context(self.request, self.at)
+
+    def test_missing_or_unrelated_schedule_never_opens_tree(self):
+        from christmas.models import OpenWindow
+        from .tests import create_season
+
+        self.window.delete()
+        OpenWindow.objects.create(event_id=create_season("unrelated"), window_no=1, phase="MAIN",
+                                  starts_at=self.at, ends_at=self.at + timedelta(hours=1))
+        self.assertFalse(self.gateway.available())
+        context = self.gateway.context(self.request, self.at)
+        with self.assertRaisesRegex(Problem, "WINDOW_CLOSED"):
+            Tree(context, self.gateway, self.at).require_open()
+
+    def test_database_schedule_controls_availability_and_receipt_statistics(self):
+        from christmas.models import OpenWindow
+
+        self.tree_service.register(self.entry)
+        self.request.user.is_staff = True
+
+        def students(phase):
+            ctx = self.gateway.context(self.request, self.at)
+            params = self.gateway.participation_inputs(ctx, phase)
+            return Tree(ctx, self.gateway, self.at).participation(phase=phase, **params)["STUDENT"]
+
+        self.assertTrue(self.gateway.available())
+        self.assertEqual(students("MAIN")["registrations"], 1)
+        self.assertIsNone(students("MAIN")["rate_pct"])
+        self.window.starts_at = self.at + timedelta(minutes=10)
+        self.window.save()
+        self.assertFalse(self.gateway.available())
+        self.assertEqual(students("MAIN")["registrations"], 0)
+        OpenWindow.objects.create(event_id=self.event, phase="PRE_OPEN", window_no=2,
+                                  starts_at=self.at, ends_at=self.window.starts_at)
+        self.assertTrue(self.gateway.available())
+        self.assertEqual(students("PRE_OPEN")["registrations"], 1)
+        self.assertEqual(students("MAIN")["registrations"], 0)
 
     def test_missing_inventory_service_never_grants_or_debits(self):
         with patch.dict("sys.modules", {"event_inventory": None}):

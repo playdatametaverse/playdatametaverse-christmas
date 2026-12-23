@@ -1,16 +1,19 @@
 import hashlib
 import json
+from decimal import Decimal, ROUND_HALF_UP
 from uuid import UUID
 
 from django.core import signing
 from django.db import IntegrityError, transaction
-from django.db.models import Count, F, Max, Q, Value
+from django.db.models import Case, Count, Exists, F, Max, OuterRef, Q, Value, When
+from django.db.models.functions import Coalesce, Substr
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.functional import cached_property
 
 from .domain import TOPICS, TRANSITIONS, Problem, register_input, require, topic_code
-from .models import Heart, Note, Receipt, Report, WishTree
+from . import live
+from .models import Change, Heart, Note, Receipt, Report, WishTree
 from .ports import Context, EventGateway, RewardDelayed
 
 
@@ -43,7 +46,7 @@ class Tree:
         totals = dict(self.public.values_list("topic_code").annotate(total=Count("pk")))
         topics = [dict(topic_code=k, label=label, title=title, public_count=totals.get(k, 0),
                        enabled=state["can_read"] or k == "WISH") for k, (label, title) in TOPICS.items()]
-        return dict(**state, topics=topics, tree_code=self.tree.tree_code,
+        return dict(**state, can_moderate=self.ctx.operator, topics=topics, tree_code=self.tree.tree_code,
                     server_time=self.received, closes_at=self.ctx.closes_at)
 
     def positions(self, topic, page):
@@ -211,78 +214,151 @@ class Tree:
     def report(self, uid, reason):
         self.require_open()
         note = self.find(uid, lock=True)
-        Report.objects.get_or_create(note=note, user_id=self.ctx.user, defaults=dict(reason_text=reason))
+        _, created = Report.objects.get_or_create(note=note, user_id=self.ctx.user, defaults=dict(reason_text=reason))
+        if created:
+            live.notify(self.ctx.tree)
         return {"reported_by_me": True}
 
-    def cases(self, cursor, limit):
+    def revision(self):
         require(self.ctx.operator, "OPERATOR_REQUIRED")
-        qs = self.notes.annotate(report_count=Count("reports"), last_report_at=Max("reports__created_at")
-                                 ).filter(report_count__gt=0).order_by("-last_report_at", "-pk")
+        return [Report.objects.filter(note__tree_id=self.ctx.tree).count(),
+                Change.objects.filter(note__tree_id=self.ctx.tree).count()]
+
+    def cases(self, cursor, limit, tab="pending"):
+        require(self.ctx.operator, "OPERATOR_REQUIRED")
+        require(tab in ("summary", "pending", "hidden", "history"))
+        # 신고와 처리 이력을 동시에 JOIN하면 신고 수 × 처리 수로 늘어난다.
+        pending = Report.objects.filter(note_id=OuterRef("pk"), resolved_note_action__isnull=True)
+        actions = Change.objects.filter(note_id=OuterRef("pk"))
+        queues = {
+            "pending": self.public.filter(Exists(pending)),
+            "hidden": self.notes.filter(visibility="HIDDEN"),
+            "history": self.notes.filter(Exists(actions)),
+        }
+        if tab == "summary":
+            # 접수와 이력은 추가만 된다. 배지가 같아도 새 신고/처리를 감지한다.
+            revision = self.revision()
+            counts = self.notes.aggregate(
+                pending=Count("pk", filter=Q(visibility="PUBLIC") & Exists(pending)),
+                hidden=Count("pk", filter=Q(visibility="HIDDEN")),
+                history=Count("pk", filter=Exists(actions)))
+            return dict(counts=counts, revision=revision)
+
+        stamp = (Max("reports__created_at", filter=Q(reports__resolved_note_action__isnull=True))
+                 if tab == "pending" else Coalesce(actions.order_by("-acted_at").values("acted_at")[:1], "created_at"))
+        qs = queues[tab].annotate(
+            report_count=Count("reports"), last_report_at=Max("reports__created_at"),
+            pending_count=Count("reports", filter=Q(reports__resolved_note_action__isnull=True)),
+            latest=stamp, last_action=actions.order_by("-acted_at", "-pk").values("action")[:1],
+            preview=Case(When(visibility="DELETED", then=Value("")),
+                         default=Substr("body", 1, 50), output_field=Note._meta.get_field("body")),
+        ).order_by("-latest", "-pk")
+        salt = "wish-tree-" + tab
         if cursor:
             try:
-                raw, pk = signing.loads(cursor, salt="wish-tree")
-                stamp = parse_datetime(raw)
-                require(stamp)
-                qs = qs.filter(Q(last_report_at__lt=stamp) | Q(last_report_at=stamp, pk__lt=UUID(pk)))
+                raw, pk = signing.loads(cursor, salt=salt)
+                at = parse_datetime(raw)
+                require(at)
+                qs = qs.filter(Q(latest__lt=at) | Q(latest=at, pk__lt=UUID(pk)))
             except (signing.BadSignature, ValueError, TypeError):
                 raise Problem() from None
-        items = list(qs.values("note_uuid", "visibility", "report_count", "last_report_at")[:limit+1])
+        items = list(qs.values("note_uuid", "visibility", "topic_code", "page_no", "slot_no",
+                               "report_count", "pending_count", "last_report_at", "latest", "last_action", "preview")[:limit+1])
         nxt = None
         if len(items) > limit:
             tail = items[limit-1]
-            nxt = signing.dumps([tail["last_report_at"].isoformat(), str(tail["note_uuid"])], salt="wish-tree")
+            nxt = signing.dumps([tail["latest"].isoformat(), str(tail["note_uuid"])], salt=salt)
         return dict(items=items[:limit], next_cursor=nxt)
 
     def _moderation_note(self, uid):
         require(self.ctx.operator, "OPERATOR_REQUIRED")
-        # 일반 검토·처리에서는 작성자, 닉네임, 본문을 DB에서 읽지 않는다.
-        note = self.notes.select_for_update().only("note_uuid", "visibility", "slot_no").filter(pk=uid).first()
+        note = self.notes.select_for_update().only(
+            "note_uuid", "visibility", "topic_code", "page_no", "slot_no").filter(pk=uid).first()
         require(note, "NOTE_NOT_FOUND")
         return note
 
     def reported_body(self, uid):
         require(self.ctx.operator, "OPERATOR_REQUIRED")
-        require(self.ctx.can_read_reported_body is True, "BODY_ACCESS_REQUIRED")
-        # 일반 열람 자격과 분리한다. 별도 승인이 있어도 숨김·삭제된 글은 제외한다.
-        result = self.public.filter(pk=uid, reports__isnull=False).values("note_uuid", "body").first()
+        result = self.notes.filter(pk=uid, visibility__in=("PUBLIC", "HIDDEN"),
+                                   reports__isnull=False).values("note_uuid", "body").first()
         require(result, "NOTE_NOT_FOUND")
         return result
 
     @transaction.atomic
     def review(self, uid):
         note = self._moderation_note(uid)
-        history = list(note.history.order_by("acted_at", "pk").values(
-            "action", "from_visibility", "to_visibility", "acted_at", actor_type=Value("OPERATOR")))
-        reports = list(note.reports.order_by("created_at").values("report_uuid", "reason_text", "created_at"))
+        history = list(note.history.order_by("-acted_at", "-pk").values(
+            "note_action_uuid", "action", "from_visibility", "to_visibility", "acted_at", "from_page_no", "from_slot_no",
+            "to_page_no", "to_slot_no", actor_type=Value("OPERATOR"), operator=F("actor__username"),
+        ).annotate(report_count=Count("resolved_reports")))
+        reports = list(note.reports.order_by("-created_at", "-pk").values(
+            "report_uuid", "reason_text", "created_at", "resolved_note_action_id"))
         result = dict(note_uuid=uid, visibility=note.visibility, version=str(len(history)),
+                      topic_code=note.topic_code, page_no=note.page_no, slot_no=note.slot_no,
                       reports=reports, history=history)
-        if self.ctx.can_read_reported_body is True and reports and note.visibility == "PUBLIC":
-            result["can_read_reported_body"] = True
+        if reports and note.visibility != "DELETED":
+            result.update(can_read_reported_body=True, body=note.body)
         return result
 
+    def _republish(self, note):
+        capacity = self.tree.page_capacity
+        original_page, slot = note.page_no, note.slot_no
+        page = original_page
+        while page <= 32767:
+            occupied = self.public.filter(topic_code=note.topic_code, page_no=page)
+            used = set(occupied.values_list("slot_no", flat=True))
+            candidates = [i for i in range(1, capacity + 1) if i not in used]
+            if page == original_page and slot in candidates:
+                candidates.remove(slot)
+                candidates.insert(0, slot)
+            for candidate in candidates:
+                try:
+                    with transaction.atomic():
+                        note.page_no, note.slot_no = page, candidate
+                        note.save(update_fields=["visibility", "visibility_changed_at", "page_no", "slot_no"])
+                    return
+                except IntegrityError:
+                    if not occupied.filter(slot_no=candidate).exists():
+                        raise
+            page += 1
+        raise Problem("PAGE_FULL")
+
     @transaction.atomic
-    def change(self, uid, action, version):
+    def change(self, uid, action, version, report_ids=None):
         note = self._moderation_note(uid)
-        require(isinstance(action, str) and action in ("HIDE", "REPUBLISH", "DELETE")
+        require(isinstance(action, str) and action in ("KEEP", "HIDE", "REPUBLISH", "DELETE")
                 and isinstance(version, str) and version.isascii() and version.isdecimal())
-        require(version == str(note.history.count()), "VERSION_CONFLICT")
         before = note.visibility
+        current = str(note.history.count())
+        if action == "DELETE" and before == "DELETED":
+            return dict(visibility=before, version=current)
+        require(version == current, "VERSION_CONFLICT")
         target = TRANSITIONS.get((before, action))
         require(target, "INVALID_TRANSITION")
-        if target == "PUBLIC":
-            require(note.slot_no <= self.tree.page_capacity, "SLOT_OCCUPIED")
+        pending = note.reports.filter(resolved_note_action__isnull=True)
+        if action in ("KEEP", "HIDE"):
+            require(isinstance(report_ids, list) and all(isinstance(pk, str) for pk in report_ids))
+            expected = {str(pk) for pk in pending.values_list("pk", flat=True)}
+            require(expected, "INVALID_TRANSITION")
+            require(len(expected) == len(report_ids) and expected == set(report_ids), "REPORTS_CHANGED")
+        old = note.page_no, note.slot_no
         note.visibility = target
         note.visibility_changed_at = timezone.now()
-        try:
-            with transaction.atomic():
-                note.save(update_fields=["visibility", "visibility_changed_at"])
-        except IntegrityError:
-            if target == "PUBLIC":
-                raise Problem("SLOT_OCCUPIED") from None
-            raise
-        note.history.create(actor_id=self.ctx.user,
-                            from_visibility=before, to_visibility=target, action=action)
-        return dict(visibility=target, version=str(note.history.count()))
+        move = {}
+        if action == "REPUBLISH":
+            self._republish(note)
+            if old != (note.page_no, note.slot_no):
+                move = dict(from_page_no=old[0], from_slot_no=old[1],
+                            to_page_no=note.page_no, to_slot_no=note.slot_no)
+        elif action != "KEEP":
+            note.save(update_fields=["visibility", "visibility_changed_at"])
+        decision = note.history.create(actor_id=self.ctx.user, action=action,
+                                       from_visibility=before, to_visibility=target, **move)
+        if action != "REPUBLISH":
+            pending.update(resolved_note_action=decision)
+        live.notify(self.ctx.tree)
+        return dict(visibility=target, version=str(int(current)+1), topic_code=note.topic_code,
+                    page_no=note.page_no, slot_no=note.slot_no)
 
     def metrics(self, accounts):
         """공개 상태와 별도로 집계하는 계정별 등록 수. 공식 통계는 participation 사용."""
@@ -299,14 +375,16 @@ class Tree:
             authors += 1
             repeat += int(total >= 2)
             public += visible
+        # DB-08 B1의 round(numeric, 2)와 같은 반올림 규칙.
+        avg = (Decimal(registrations) / authors).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) if authors else None
         return dict(registrations=registrations, authors=authors, repeat_authors=repeat,
-                    average=registrations / authors if authors else None, public=public)
+                    average=float(avg) if authors else None, public=public)
 
     def participation(self, *, phase, windows, roles, test_accounts, excluded_notes, student_total):
         """DB-08 B1. 역할·회차와 제외 명단은 서버에서 확정한 값만 받는다.
 
         같은 회차의 여러 개방 구간을 합쳐 중복 작성자를 한 번만 센다.
-        예시·이관·비정상 확정 쪽지는 제외하고 삭제·숨김은 유효 등록으로 유지한다.
+        원본 쪽지 기준으로 집계한다. 결과 영수증 유무·이관 여부·공개 상태는 제외 조건이 아니다.
         """
         require(self.ctx.operator, "OPERATOR_REQUIRED")
         require(phase in ("PRE_OPEN", "MAIN") and type(student_total) is int and student_total >= 0)
@@ -316,10 +394,7 @@ class Tree:
             during |= Q(received_at__gte=start, received_at__lt=end)
         require(bool(during))
         confirmed = self.notes.filter(
-            during, is_sample=False, abnormal_confirmed_at__isnull=True, legacy_note_ref__isnull=True,
-            receipts__event_uuid=self.tree.event_id, receipts__request_kind="NOTE_REGISTER",
-            receipts__status="DONE", receipts__result_code="REGISTERED",
-            receipts__user_uuid=F("author_id"), receipts__request_uuid=F("request_uuid"),
+            during, is_sample=False, abnormal_confirmed_at__isnull=True,
         ).exclude(author__in=test_accounts).exclude(pk__in=excluded_notes)
         result = {}
         for role in ("STUDENT", "OPERATOR"):

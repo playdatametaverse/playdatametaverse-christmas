@@ -57,6 +57,7 @@ window.closeWish = function() {
   if (Date.now() >= deadline) return exitAtDeadline();
   if (busy) return;
   if (deleteDialog.open) deleteDialog.close();
+  else if ($('desk').open) window.WishDesk.close();
   else if (reportComplete.open) {
     reportComplete.close();
     $('dismiss').focus({preventScroll:true});
@@ -195,6 +196,10 @@ async function load(next=topic, number=seen.get(next), refreshTotal=false) {
   syncCounts=false;
   listRetry(false);
   state=tree; topic=next; page=list;
+  window.WishDesk?.enable(tree.can_moderate, api, () => {
+    syncCounts=true;
+    run(() => load());
+  });
   seen.set(topic,page.page_no);
   host?.wallet(state.wallet);
   render();
@@ -545,6 +550,10 @@ $('deleteNote').onclick = () => {
 };
 $('cancelDelete').onclick = window.closeWish;
 $('confirmDelete').onclick = () => run(async()=>{
+  if ($('desk').open && deleteDialog.open) {
+    deleteDialog.close();
+    return window.WishDesk.confirmDelete();
+  }
   if (!deleteDialog.open || !modal.open || detail.can_delete!==true) return;
   const {note_uuid,version}=detail;
   $('confirmDelete').disabled=$('cancelDelete').disabled=true;
@@ -564,6 +573,7 @@ $('confirmDelete').onclick = () => run(async()=>{
   selected.button.style.visibility='';
   selected=detail=null;
   if (!error) {
+    window.WishDesk?.notify();
     page.items=page.items.filter(n=>n.note_uuid!==note_uuid);
     if (page.page_no===page.latest_page) page.has_next=false;
     snapshot.set(topic,Math.max(0,snapshot.get(topic)-1));
@@ -608,6 +618,7 @@ $('reportBox').onsubmit=e=>{
     try {
       await api('notes/'+detail.note_uuid+'/reports/','POST',{reason_text:$('reason').value.trim()});
       if (closed || !modal.open) return;
+      window.WishDesk?.notify();
       detail.reported_by_me=true;
       tools();
       reportBox(false);

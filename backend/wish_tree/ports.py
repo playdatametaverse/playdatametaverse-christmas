@@ -17,8 +17,6 @@ class Context:
     operator: bool  # API 진입 시 request.user.is_staff로 확정한다.
     opens_at: datetime
     closes_at: datetime
-    # DB-07 §4.7. 신고 관리 화면의 원문 조회는 트리 공개 쪽지 열람과 별도 승인한다.
-    can_read_reported_body: bool = False
 
 
 class ParticipationInputs(TypedDict):
@@ -31,7 +29,7 @@ class ParticipationInputs(TypedDict):
 
 class EventGateway(Protocol):
     def participation_inputs(self, ctx: Context, phase: str) -> ParticipationInputs:
-        """공식 회차 구간, 역할, 제외 대상과 교육생 모집단을 서버에서 조회한다."""
+        """공식 회차와 역할·제외 대상을 조회한다. 확정 교육생 모수가 없으면 0을 전달한다."""
         ...
     def context(self, request, received_at: datetime) -> Context: ...
     def wallet(self, ctx: Context, lock: bool = False) -> dict: ...

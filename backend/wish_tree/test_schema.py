@@ -36,7 +36,7 @@ CONSTRAINTS = {
         models.CheckConstraint(condition=GreaterThan(Length(Trim("reason_text")), 0), name="ewish_reason"),
     ],
     "change": [
-        models.CheckConstraint(condition=Q(action__in=["DELETE", "HIDE", "REPUBLISH"]), name="ewish_action"),
+        models.CheckConstraint(condition=Q(action__in=["DELETE", "HIDE", "KEEP", "REPUBLISH"]), name="ewish_action"),
     ],
     "receipt": [
         models.UniqueConstraint(fields=["user_uuid", "request_kind", "request_uuid"],
@@ -52,7 +52,7 @@ def create_test_tables(editor):
     existing = set(editor.connection.introspection.table_names())
     for name, constraints in CONSTRAINTS.items():
         state.models["wish_tree", name].options["constraints"] = constraints
-    for name in ("eventdefinition", "wishtree", "note", "heart", "report", "change", "receipt"):
+    for name in ("eventdefinition", "wishtree", "note", "heart", "change", "report", "receipt"):
         model = state.apps.get_model("wish_tree", name)
         if model._meta.db_table not in existing:
             editor.create_model(model)
