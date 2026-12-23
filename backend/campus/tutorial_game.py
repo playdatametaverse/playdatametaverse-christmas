@@ -132,7 +132,8 @@ def settle(user_id, pk):
     """An external owner can supply the same ledger receipt and PAID status."""
     owner = dict(user_id=user_id, event_id=settings.CHRISTMAS_EVENT_UUID)
     query = GamePlay.objects.filter(**owner, pk=pk, play_kind="TUTORIAL", status="FINISHED")
-    if settings.CHRISTMAS_TUTORIAL_SETTLE:
+    direct = settings.CHRISTMAS_TUTORIAL_MODE == "integration" and settings.CHRISTMAS_TUTORIAL_SETTLE
+    if direct:
         lock_wallet(query.get().user)
     row = query.select_for_update().get()
     if not row.evidence.get("campus") or not row.result_saved_at:
@@ -140,7 +141,14 @@ def settle(user_id, pk):
     pending = PendingResult.objects.filter(**owner, play_id=pk, request_kind="GAME_REWARD")
     if row.reward_status != "PAID" and not pending.filter(status="PENDING").exists():
         return False
-    local = settings.CHRISTMAS_TUTORIAL_SETTLE and row.reward_status == "PENDING"
+    local = direct and row.reward_status == "PENDING"
+    if local:
+        # DB-07 §6.3. Leave the receipt pending and release the wallet immediately.
+        # Earlier free rounds belong to the game service, even during recovery.
+        earlier = Q(started_at__lt=row.started_at) | Q(started_at=row.started_at, pk__lt=row.pk)
+        unsettled = Q(status="RUNNING") | Q(reward_status="PENDING")
+        if GamePlay.objects.filter(earlier, unsettled, **owner).exists():
+            return False
     member = Participant.objects.select_for_update().get(**owner)
     if local and member.tutorial_step == "MARKET_INTRO":
         grant_points(row.user, 100, reason_code="TUTORIAL_GAME_REWARD", request_uuid=pk,

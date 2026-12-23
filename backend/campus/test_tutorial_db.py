@@ -465,14 +465,25 @@ class TutorialDatabaseTests(TestCase):
         self.assertEqual((state["step"], state["shards"], state["notes"], state["snowballs"]),
                          ("COMPLETED", 100, 0, 50))
         self.assertEqual(set(self.logs.values_list("step_code", flat=True)), {f"U{i:02d}" for i in range(1, 18)})
-        from .tutorial_results import step_counts
+        from .tutorial_results import completion_counts, step_counts, unfinished_counts
         participants = m.Participant.objects.filter(**self.owner)
+        # Test accounts still receive both rewards and log all steps. Only reporting filters them.
+        self.assertFalse(step_counts(self.window, participants).exists())
+        self.assertFalse(completion_counts(self.event.pk).exists())
+        cohort, _ = ClassGroup.objects.get_or_create(code="ordinary", defaults={"name": "ordinary"})
+        Profile.objects.filter(user=self.user).update(cohort=cohort)
         totals = {r["step_code"]: (r["reached_users"], r["actions"])
-                  for r in step_counts(self.window, participants)}
+                  for r in step_counts(self.window)}
         self.assertEqual(totals["U07"], (1, 3))
         self.assertEqual(totals["U09"], (1, 1))
         self.assertEqual(totals["U17"], (1, 1))
-        self.assertFalse(step_counts(self.window, participants.filter(is_test=False)).exists())
+        self.assertEqual(len(totals), 17)
+        self.assertFalse(unfinished_counts(self.event.pk).exists())
+        self.assertEqual(completion_counts(self.event.pk).get()["completed_main"], 0)
+        self.window.phase = "MAIN"
+        self.window.save(update_fields=["phase"])
+        self.assertEqual(completion_counts(self.event.pk).get(), {
+            "participant_role": "STUDENT", "completed_main": 1, "not_completed": 0})
         for code in ("U08", "U09", "U10", "U14", "U17"):
             self.assertEqual(self.logs.filter(step_code=code).count(), 1)
         self.assertEqual(PointLedger.objects.filter(reason_code="TUTORIAL_GAME_REWARD").count(), 1)
@@ -481,6 +492,73 @@ class TutorialDatabaseTests(TestCase):
             response = self.client.post("/api/christmas/arcade/start/",
                 dict(game=1, tutorial=tutorial, request_uuid=str(uuid4())), content_type="application/json")
             self.assertEqual(response.status_code, status, response.content)
+
+    def test_step_counts_use_current_cohort_including_operators(self):
+        from .tutorial_results import completion_counts, step_counts, unfinished_counts
+        cohort, _ = ClassGroup.objects.get_or_create(code="ops-team", defaults={"name": "ops"})
+        operator = get_user_model().objects.create(username="operator", is_staff=True)
+        profile = Profile.objects.create(user=operator, cohort=cohort, nickname="운영자")
+        dispatch(operator.pk, open_connection(uuid4().hex, str(uuid4())))
+        self.assertEqual(list(step_counts(self.window)), [
+            {"step_code": "U01", "reached_users": 1, "actions": 1}])
+        self.assertEqual(completion_counts(self.event.pk).get(), {
+            "participant_role": "OPERATOR", "completed_main": 0, "not_completed": 1})
+        self.assertEqual(unfinished_counts(self.event.pk).get(), {"tutorial_step": "NOT_STARTED", "users": 1})
+        profile.cohort = self.user.campus_profile.cohort
+        profile.save(update_fields=["cohort"])
+        self.assertFalse(step_counts(self.window).exists())
+        self.assertFalse(unfinished_counts(self.event.pk).exists())
+
+    @override_settings(CHRISTMAS_TUTORIAL_SETTLE=True)
+    def test_failed_reward_log_rolls_back_wallet_and_step_before_retry(self):
+        from django.db import DatabaseError
+        from .tutorial_results import record
+
+        def fail_reward_log(member, number, action, when):
+            if number == 10:
+                raise DatabaseError("reward log unavailable")
+            return record(member, number, action, when)
+
+        rid = self.native_round()
+        with patch("campus.tutorial_game.record", side_effect=fail_reward_log), self.assertLogs(
+                "campus.tutorial_game", level="ERROR"):
+            self.assertEqual(self.submit_game().status_code, 200)
+        self.p.refresh_from_db()
+        self.assertEqual(self.p.tutorial_step, "MARKET_INTRO")
+        self.assertEqual(m.GamePlay.objects.get(**self.owner, pk=rid).reward_status, "PENDING")
+        self.assertFalse(PointLedger.objects.exists())
+        self.assertFalse(PointWallet.objects.filter(balance__gt=0).exists())
+        for _ in range(2):
+            state = self.connect()
+            self.assertEqual((state["step"], state["shards"]), ("GAME01_DONE", 100))
+        self.assertEqual(PointLedger.objects.count(), 1)
+        self.assertEqual(self.logs.filter(step_code="U10").count(), 1)
+
+    @override_settings(CHRISTMAS_TUTORIAL_SETTLE=True)
+    def test_earlier_round_defers_tutorial_without_settling_other_games(self):
+        from .tutorial_game import recover
+        rid = self.native_round()
+        current = m.GamePlay.objects.get(**self.owner, pk=rid)
+        earlier = m.GamePlay.objects.create(**self.owner, game=current.game, session=self.session,
+            started_at=current.started_at-timedelta(seconds=1), start_request_uuid=uuid4())
+        self.assertEqual(self.submit_game().status_code, 200)
+        current.refresh_from_db()
+        self.assertEqual(current.reward_status, "PENDING")
+        self.assertFalse(PointLedger.objects.exists())
+        earlier.status, earlier.reward_status = "FINISHED", "PENDING"
+        earlier.save(update_fields=["status", "reward_status"])
+        self.assertEqual(self.connect()["waiting"], ["GAME_REWARD"])
+        self.assertFalse(PointLedger.objects.exists())
+        earlier.reward_status = "PAID"
+        earlier.save(update_fields=["reward_status"])
+        later = m.GamePlay.objects.create(**self.owner, game=current.game, session=self.session,
+            started_at=current.started_at+timedelta(seconds=1), start_request_uuid=uuid4())
+        recover(self.user.pk)
+        recover(self.user.pk)
+        self.assertEqual(self.connect()["step"], "GAME01_DONE")
+        self.assertEqual(PointLedger.objects.get().request_uuid, current.pk)
+        later.refresh_from_db()
+        self.assertEqual((later.status, later.reward_status), ("RUNNING", "NONE"))
 
     @override_settings(CHRISTMAS_TUTORIAL_SETTLE=False)
     def test_native_recover_receipt_then_wait_for_external_ledger(self):

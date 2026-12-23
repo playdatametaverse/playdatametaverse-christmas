@@ -26,8 +26,8 @@ CHRISTMAS_TUTORIAL_MODE = os.environ.get("CHRISTMAS_TUTORIAL_MODE", "off").strip
 if CHRISTMAS_TUTORIAL_MODE not in {"off", "integration"}:
     raise ValueError("CHRISTMAS_TUTORIAL_MODE must be off or integration")
 CHRISTMAS_TUTORIAL_PROVIDER = os.environ.get("CHRISTMAS_TUTORIAL_PROVIDER", "campus.tutorial_db").strip()
-# Enable only when this service is assigned the tutorial payout.
-CHRISTMAS_TUTORIAL_SETTLE = os.environ.get("CHRISTMAS_TUTORIAL_SETTLE", "0") == "1"
+# Only the guided 01 round is settled here. Set 0 for an external payout owner.
+CHRISTMAS_TUTORIAL_SETTLE = os.environ.get("CHRISTMAS_TUTORIAL_SETTLE", "1") == "1"
 CHRISTMAS_TUTORIAL_GATEWAY = os.environ.get("CHRISTMAS_TUTORIAL_GATEWAY", "").strip()
 default_hosts = ",".join(["localhost", "127.0.0.1", "[::1]", *local_lan_addresses()])
 ALLOWED_HOSTS = [

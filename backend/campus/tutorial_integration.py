@@ -6,12 +6,14 @@ GUIDE-01 검수 01의 비로그인 관람 경로는 임시 보류한다.
 기본 제공자는 campus.tutorial_db이다. 시즌은 SNOW_ARENA_EVENT_UUID 또는 0003 기본값을 사용한다.
 마켓은 gift_market.service, 소원트리는 기존 화면과 HTTP API, 눈덩이는 SnowSession을 사용한다.
 CHRISTMAS_TUTORIAL_GATEWAY는 게임 서버 등 추가 서비스 연결 모듈 경로이다.
-CHRISTMAS_TUTORIAL_SETTLE=0(기본값)은 외부 게임 정산을 기다린다. 외부 정산은 판 ID를 요청 ID로
-TUTORIAL_GAME_REWARD +100을 기록하고 판을 PAID로 변경한다. 튜토리얼이 원장과 판을 대조해
-GAME01_DONE과 GAME_REWARD 대기 해제를 확정한다. 별도 지급자가 없는 환경에서 튜토리얼이
-직접 정산을 맡을 때만 CHRISTMAS_TUTORIAL_SETTLE=1을 사용한다. 두 지급자를 함께 실행하지 않는다.
+통합 모드에서는 CHRISTMAS_TUTORIAL_SETTLE=1(기본값)로 튜토리얼이 01 첫 완주 보상을 지급한다.
+외부 정산으로 이관할 때만 서버와 복구 작업 모두 0으로 설정한다. 지급자는 판 ID를 요청 ID로
+TUTORIAL_GAME_REWARD +100을 기록하고 같은 트랜잭션에서 PAID와 GAME01_DONE을 확정한다.
+일반 게임 정산은 직접 지급 중인 튜토리얼 판을 제외한다.
 reconcile_event --watch는 접수된 판과 보상 대기를 재처리한다. 단계별 대조에는
-tutorial_results.step_counts(운영창, 집계 대상 참여자 QuerySet)를 사용한다.
+tutorial_results.step_counts(운영창)을 사용한다. 현재 프로필 기수가 test-account인 계정은 제외한다.
+역할별 완료 수는 completion_counts(행사 ID), 미완료 계정의 마지막 단계별 수는
+unfinished_counts(행사 ID)로 조회한다. 미확정 등록을 모두 처리한 뒤 미완료 수를 확정한다.
 다른 제공자를 사용할 때만 CHRISTMAS_TUTORIAL_PROVIDER를 지정한다.
 run-tutorial-integration.cmd --check-tutorial 로 서비스와 게임 파일 연결을 점검한다.
 

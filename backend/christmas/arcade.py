@@ -194,7 +194,8 @@ def save_result(row, data, digest, at):
     else:
         row.score = value
         row.status = 'FINISHED'
+    # 계정과 판 번호로 저장 대상을 한정하고 분산 키인 계정은 변경하지 않는다.
     GamePlay.objects.filter(user_id=row.user_id, pk=row.pk).update(
-        evidence=row.evidence, duration_ms=elapsed, ended_at=at, result_saved_at=row.result_saved_at,
+        evidence=row.evidence, duration_ms=row.duration_ms, ended_at=row.ended_at, result_saved_at=row.result_saved_at,
         first_success_at=row.first_success_at, clear_time_cs=row.clear_time_cs, score=row.score, status=row.status)
     return result(row)

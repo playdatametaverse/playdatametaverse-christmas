@@ -1,7 +1,8 @@
 """Tutorial projections of the owning services' committed records (DB-07 §§9–10)."""
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Q
 
-from christmas.models import GamePlay, MarketOrder, PendingResult, TutorialStepLog, WishNote
+from accounts.models import Profile
+from christmas.models import GamePlay, MarketOrder, OpenWindow, Participant, PendingResult, TutorialStepLog, WishNote
 from event_inventory.service import tutorial_reward_snowballs
 from points.models import PointLedger
 
@@ -20,15 +21,42 @@ def record(participant, number, action, when):
     return created
 
 
-def step_counts(window, participants):
-    """DB-08 E1. The reporting service supplies its eligible participant queryset."""
-    users = participants.filter(event_id=window.event_id).values("user_id")
+def _report_participants(event_id, participants=None):
+    """Use the current cohort even when reporting a previous window."""
+    if participants is None:
+        participants = Participant.objects.all()
+    test_users = Profile.objects.filter(cohort__code="test-account").values("user_id")
+    return participants.filter(event_id=event_id).exclude(user_id__in=test_users)
+
+
+def step_counts(window, participants=None):
+    """DB-08 E1. Count distinct participants and actions in one window."""
+    users = _report_participants(window.event_id, participants).values("user_id")
     return TutorialStepLog.objects.filter(
         event_id=window.event_id, user_id__in=users,
         occurred_at__gte=window.starts_at, occurred_at__lt=window.ends_at,
         step_code__in=[f"U{i:02d}" for i in range(1, 18)],
     ).values("step_code").annotate(reached_users=Count("user_id", distinct=True),
                                    actions=Count("pk")).order_by("step_code")
+
+
+def completion_counts(event_id):
+    """DB-08 E2. Pre-open completions are neither main completions nor unfinished."""
+    main = OpenWindow.objects.filter(
+        event_id=event_id, phase=OpenWindow.Phase.MAIN,
+        starts_at__lte=OuterRef("tutorial_completed_at"), ends_at__gt=OuterRef("tutorial_completed_at"))
+    done = Q(tutorial_step=Participant.TutorialStep.COMPLETED)
+    return _report_participants(event_id).values("participant_role").annotate(
+        completed_main=Count("pk", filter=done & Exists(main)),
+        not_completed=Count("pk", filter=~done),
+    ).order_by("participant_role")
+
+
+def unfinished_counts(event_id):
+    """DB-08 E3. Treat unfinished users as in progress until pending registrations settle."""
+    return _report_participants(event_id).exclude(
+        tutorial_step=Participant.TutorialStep.COMPLETED
+    ).values("tutorial_step").annotate(users=Count("pk")).order_by("tutorial_step")
 
 
 def plays(participant):
