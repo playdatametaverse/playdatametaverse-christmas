@@ -437,6 +437,9 @@ class WishReport(models.Model):
     reporter_user = user_ref("reporter_user_uuid")
     reason_text = models.CharField(max_length=400)
     created_at = models.DateTimeField(default=timezone.now)
+    # 이 신고를 닫은 처리. 비어 있으면 미처리다. 같은 쪽지의 처리인지는 서버가 검사한다.
+    resolved_note_action = ref("christmas.WishNoteAction", "resolved_note_action_uuid", null=True, blank=True,
+                               related_name="resolved_reports")
 
     class Meta:
         db_table = "event_wish_report"
@@ -444,19 +447,23 @@ class WishReport(models.Model):
             unique("event_report_user_unique", "note", "reporter_user"),
             check("event_report_reason_not_blank", not_blank("reason_text")),
         ]
+        indexes = [
+            models.Index(fields=["note"], name="event_report_open_idx",
+                         condition=Q(resolved_note_action__isnull=True)),
+        ]
 
 
 class WishNoteAction(models.Model):
-    """쪽지 공개 상태를 바꾼 이력. 신고가 쌓여 자동으로 숨긴 행만 운영자가 없다."""
+    """운영자가 쪽지를 처리한 이력. 유지는 공개 상태를 바꾸지 않고 신고만 닫는다."""
     class Action(models.TextChoices):
         DELETE = "DELETE", "삭제"
         HIDE = "HIDE", "숨김"
+        KEEP = "KEEP", "유지"
         REPUBLISH = "REPUBLISH", "재공개"
-        AUTO_HIDE = "AUTO_HIDE", "자동 숨김"
 
     note_action_uuid = uuid_pk()
     note = ref(WishNote, "note_uuid", related_name="actions")
-    operator_user = user_ref("operator_user_uuid", null=True, blank=True)
+    operator_user = user_ref("operator_user_uuid")
     action = models.CharField(max_length=16, choices=Action.choices)
     from_visibility = models.CharField(max_length=16, choices=WishNote.Visibility.choices)
     to_visibility = models.CharField(max_length=16, choices=WishNote.Visibility.choices)
@@ -468,11 +475,6 @@ class WishNoteAction(models.Model):
 
     class Meta:
         db_table = "event_wish_note_action"
-        constraints = [
-            check("event_note_action_operator_valid",
-                  Q(action="AUTO_HIDE", operator_user__isnull=True)
-                  | (~Q(action="AUTO_HIDE") & Q(operator_user__isnull=False))),
-        ]
 
 
 # 학습교실
