@@ -6,7 +6,7 @@
   let readyTimer;const readyKeys=new Set();
   const requiredArt=new Set(Object.values(window.CampusWorlds||{}).flatMap(w=>w.objects||[]).filter(o=>o.seasonalArt||o.christmasArt).map(o=>o.christmasArt||`${o.seasonalArt}-1`));
   document.documentElement.dataset.visualTheme='christmas';
-  const kinds=['hero','pedestal','flowerbox','workbench','stall','cafe','gate','refill-chest','gifts','snowman','sleigh','lantern','wreath','reindeer','candle','snowglobe','parcels','poinsettia','toytrain','firebasket'];
+  const kinds=['hero','pedestal','flowerbox','workbench','stall','cafe','gate','refill-chest','gifts','snowman','hall-sign','sleigh','lantern','wreath','reindeer','candle','snowglobe','parcels','poinsettia','toytrain','firebasket'];
   for(const kind of kinds)for(let variant=1;variant<=4;variant++){
     const key=`${kind}-${variant}`;if(!requiredArt.has(key))continue;const image=new Image();image.decoding='async';
     image.onload=()=>{readyKeys.add(key);clearTimeout(readyTimer);readyTimer=setTimeout(()=>{const keys=[...readyKeys];readyKeys.clear();window.dispatchEvent(new CustomEvent('campus-seasonal-assets-ready',{detail:{keys}}));},60);};
