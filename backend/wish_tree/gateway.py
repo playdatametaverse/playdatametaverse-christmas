@@ -1,5 +1,6 @@
 """DB-07 §4.1. 요청마다 생성하며 등록의 트랜잭션 경계는 Tree가 소유한다."""
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.db import DatabaseError
 from django.utils import timezone
 
@@ -13,7 +14,6 @@ from .ports import Context, RewardDelayed
 
 
 REWARD = "TUTORIAL_NOTE_REWARD"
-STUDENT_TOTAL = 86  # DB-08 §4. 참여자 행 수가 아닌 공식 교육생 모수.
 
 
 def inventory_service():
@@ -36,8 +36,12 @@ class ChristmasGateway:
         return WishTree.objects.filter(event_id=self.event, tree_code="christmas-signature-tree",
                                        zone__floor__code="campus", zone__code="class3-4").first()
 
+    def _windows(self):
+        # DB-08 B1. 진입·등록과 참여 집계 모두 같은 시즌의 개방 회차를 기준으로 한다.
+        return OpenWindow.objects.filter(event_id=self.event)
+
     def _window(self, at):
-        rows = list(OpenWindow.objects.filter(event_id=self.event, starts_at__lte=at, ends_at__gt=at)[:2])
+        rows = list(self._windows().filter(starts_at__lte=at, ends_at__gt=at)[:2])
         require(len(rows) <= 1, "TEMPORARY_FAILURE")
         return rows[0] if rows else None
 
@@ -141,13 +145,16 @@ class ChristmasGateway:
         return "FAILED" if paid or credited or pending else "NONE"
 
     def participation_inputs(self, ctx, phase):
-        windows = list(OpenWindow.objects.filter(event_id=self.event, phase=phase)
+        windows = list(self._windows().filter(phase=phase)
                        .values_list("starts_at", "ends_at"))
         require(windows, "TEMPORARY_FAILURE")
-        members = Participant.objects.filter(event_id=self.event).values_list(
-            "user_id", "participant_role", "is_test", "user__is_staff")
-        # 참여 후 부여한 관리자 권한도 반영하되 기존 소속과 참여자 행은 변경하지 않는다.
-        roles = {user: Participant.Role.OPERATOR if staff else role for user, role, _, staff in members}
+        # DB-08 §2.3. 분산 참여자 행과 조정 서버의 계정·기수 테이블을 직접 조인하지 않는다.
+        ids = list(Participant.objects.filter(event_id=self.event).values_list("user_id", flat=True))
+        members = get_user_model().objects.filter(pk__in=ids).values_list(
+            "pk", "is_staff", "campus_profile__cohort__code")
+        roles = {user: Participant.Role.OPERATOR if staff else Participant.Role.STUDENT
+                 for user, staff, _ in members}
+        # DB-08 §3.7. 전체 교육생 명단이 없어 고정 인원 기준 참여율은 계산하지 않는다.
         return dict(windows=windows, roles=roles,
-                    test_accounts={user for user, _, test, _ in members if test},
-                    excluded_notes=set(), student_total=STUDENT_TOTAL)
+                    test_accounts={user for user, _, cohort in members if cohort == "test-account"},
+                    excluded_notes=set(), student_total=0)

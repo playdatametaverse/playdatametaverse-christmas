@@ -172,27 +172,111 @@ class ModerationTests(TreeTestCase):
             with self.assertRaisesRegex(Problem, "OPERATOR_REQUIRED"):
                 fn()
 
-    def test_reported_body_requires_separate_approval_and_current_public_report(self):
+    def pending_ids(self):
+        return [str(pk) for pk in self.note.reports.filter(resolved_note_action__isnull=True)
+                .values_list("pk", flat=True)]
+
+    def test_staff_can_read_reported_public_and_hidden_but_not_deleted(self):
         uid = self.note.pk
-        ctx = replace(self.ops.ctx, can_read_reported_body=True)
-        reader = Tree(ctx, self.ops.gateway, self.ops.received)
         with self.assertRaisesRegex(Problem, "NOTE_NOT_FOUND"):
-            reader.reported_body(uid)
-        self.author.report(uid, "확인 요청")
-        with self.assertRaisesRegex(Problem, "BODY_ACCESS_REQUIRED"):
             self.ops.reported_body(uid)
-        other = Tree(replace(ctx, tree=uuid4()), reader.gateway, reader.received)
+        self.author.report(uid, "확인 요청")
+        other = Tree(replace(self.ops.ctx, tree=uuid4()), self.ops.gateway, self.ops.received)
         with self.assertRaisesRegex(Problem, "NOTE_NOT_FOUND"):
             other.reported_body(uid)
-        review = reader.review(uid)
-        self.assertTrue(review["can_read_reported_body"])
-        self.assertFalse({"author", "nickname", "body"} & review.keys())
-        self.assertEqual(reader.reported_body(uid), {"note_uuid": uid, "body": self.note.body})
-        for action, version in (("HIDE", "0"), ("DELETE", "1")):
-            self.ops.change(uid, action, version)
-            self.assertNotIn("can_read_reported_body", reader.review(uid))
-            with self.assertRaisesRegex(Problem, "NOTE_NOT_FOUND"):
-                reader.reported_body(uid)
+        for version, action in enumerate(["HIDE", "DELETE"]):
+            review = self.ops.review(uid)
+            self.assertEqual(review["body"], self.note.body)
+            self.assertFalse({"author", "nickname", "author_id"} & review.keys())
+            self.assertEqual(self.ops.reported_body(uid), {"note_uuid": uid, "body": self.note.body})
+            self.ops.change(uid, action, str(version), self.pending_ids())
+        with self.assertRaisesRegex(Problem, "NOTE_NOT_FOUND"):
+            self.ops.reported_body(uid)
+        self.assertNotIn("body", self.ops.review(uid))
+        self.assertEqual(self.ops.cases(None, 10, "history")["items"][0]["preview"], "")
+
+    def test_watch_requires_staff_and_only_accepts_a_revision_pair(self):
+        request = RequestFactory().get("/", {"since": "2,0"})
+        request.user = SimpleNamespace(pk=self.ops.ctx.user, is_authenticated=True, is_active=True, is_staff=False)
+        with self.settings(WISH_TREE_GATEWAY="test.Provider"), patch.object(urls, "import_string") as factory, \
+                patch.object(urls.live, "wait_for_change") as wait:
+            factory.return_value.return_value.context.return_value = self.ops.ctx
+            self.assertEqual(urls.changes(request).status_code, 403)
+            request.user.is_staff = True
+            bad = RequestFactory().get("/", {"since": "1,-1"})
+            bad.user = request.user
+            self.assertEqual(urls.changes(bad).status_code, 400)
+            wait.assert_not_called()
+            response = urls.changes(request)
+            self.assertEqual((response.status_code, response.content), (204, b""))
+            self.assertEqual(wait.call_args.args[1], [2, 0])
+
+    def test_only_committed_new_reports_and_decisions_wake_operators(self):
+        if connection.vendor != "postgresql":
+            self.skipTest("PostgreSQL 전용 알림")
+        uid = self.note.pk
+        author = self.service(self.new_user())
+        with self.captureOnCommitCallbacks() as callbacks:
+            author.report(uid, "신고")
+            author.report(uid, "중복 신고")
+            with self.assertRaises(RuntimeError), transaction.atomic():
+                self.ops.change(uid, "KEEP", "0", self.pending_ids())
+                raise RuntimeError("rollback")
+            self.ops.change(uid, "HIDE", "0", self.pending_ids())
+            self.ops.change(uid, "REPUBLISH", "1")
+            self.ops.change(uid, "DELETE", "2")
+            self.ops.change(uid, "DELETE", "2")
+        self.assertEqual(len(callbacks), 4)
+
+    def test_keep_groups_pending_and_preserves_closed_reports(self):
+        uid = self.note.pk
+        self.author.report(uid, "첫 신고")
+        reviewed = self.pending_ids()
+        for _ in range(2):
+            self.service(self.new_user()).report(uid, "추가 신고")
+        self.assertEqual(self.ops.cases(None, 20, "summary")["counts"]["pending"], 1)
+        self.assertEqual(self.ops.cases(None, 20)["items"][0]["pending_count"], 3)
+        with self.assertRaisesRegex(Problem, "REPORTS_CHANGED"):
+            self.ops.change(uid, "KEEP", "0", reviewed)
+        self.assertEqual(self.note.history.count(), 0)
+        self.ops.change(uid, "KEEP", "0", self.pending_ids())
+        self.assertFalse(self.ops.cases(None, 20)["items"])
+        self.assertEqual(self.ops.review(uid)["history"][0]["report_count"], 3)
+        self.service(self.new_user()).report(uid, "다음 신고")
+        row = self.ops.cases(None, 20)["items"][0]
+        self.assertEqual((row["report_count"], row["pending_count"]), (4, 1))
+        self.ops.change(uid, "DELETE", "1")
+        self.assertEqual(self.pending_ids(), [])
+        self.assertEqual([item["report_count"] for item in self.ops.review(uid)["history"]], [1, 3])
+
+    def test_moderation_api_compares_reviewed_set_under_lock(self):
+        uid = self.note.pk
+        self.author.report(uid, "첫 번째")
+        self.service(self.new_user()).report(uid, "두 번째")
+        ids = self.pending_ids()
+
+        def post(data):
+            request = RequestFactory().post("/", {"action": "HIDE", "expected_version": "0", **data},
+                                            content_type="application/json")
+            request.user = SimpleNamespace(pk=self.ops.ctx.user, is_authenticated=True, is_active=True, is_staff=True)
+            return urls.moderate(request, uid=uid)
+
+        with self.settings(WISH_TREE_GATEWAY="test.Provider"), patch.object(urls, "import_string") as provider:
+            provider.return_value.return_value.context.return_value = self.ops.ctx
+            self.assertEqual(post({}).status_code, 400)
+            for bad in (ids[:1], ids + ids, [ids[0], str(uuid4())]):
+                response = post({"report_ids": bad})
+                self.assertEqual(response.status_code, 409)
+                self.assertEqual(json.loads(response.content)["code"], "REPORTS_CHANGED")
+            self.assertEqual(post({"report_ids": ids[::-1]}).status_code, 200)
+            self.assertEqual(post({"report_ids": ids}).status_code, 409)
+        self.assertEqual(self.note.history.count(), 1)
+        self.assertEqual(self.note.history.get().resolved_reports.count(), 2)
+
+    def test_no_hide_or_keep_without_pending_reports(self):
+        for action in ("HIDE", "KEEP"):
+            with self.assertRaisesRegex(Problem, "INVALID_TRANSITION"):
+                self.ops.change(self.note.pk, action, "0", [])
 
     def test_ops_body_checks_session_and_permissions_again_on_each_request(self):
         uid = self.note.pk
@@ -206,22 +290,19 @@ class ModerationTests(TreeTestCase):
         request.user.is_active = True
         with self.settings(WISH_TREE_GATEWAY="test.Provider"), patch.object(urls, "import_string") as factory:
             gateway = factory.return_value.return_value
-            gateway.context.return_value = replace(self.ops.ctx, can_read_reported_body=True)
+            gateway.context.return_value = self.ops.ctx
             response = urls.reported_body(request, uid=uid)
             self.assertEqual(response.status_code, 200)
             self.assertIn("no-store", response["Cache-Control"])
             self.assertEqual(json.loads(response.content), {"note_uuid": str(uid), "body": self.note.body})
-            gateway.context.return_value = self.ops.ctx
-            self.assertEqual(urls.reported_body(request, uid=uid).status_code, 403)
             request.user.is_staff = False
-            gateway.context.return_value = replace(self.ops.ctx, can_read_reported_body=True)
             self.assertEqual(urls.reported_body(request, uid=uid).status_code, 403)
 
     def test_stale_review_does_not_overwrite_newer_decision(self):
         uid = self.note.pk
         self.author.report(uid, "검토 요청")
         version = self.ops.review(uid)["version"]
-        self.ops.change(uid, "HIDE", version)
+        self.ops.change(uid, "HIDE", version, self.pending_ids())
         with self.assertRaisesRegex(Problem, "VERSION_CONFLICT"):
             self.ops.change(uid, "DELETE", version)
         self.assertEqual(self.ops.review(uid)["visibility"], "HIDDEN")
@@ -244,7 +325,7 @@ class ModerationTests(TreeTestCase):
         self.assertEqual(Report.objects.get(note_id=uid).reason_text, "본인 검토 요청")
         self.assertTrue(self.author.detail(uid)["reported_by_me"])
         self.assertEqual(self.ops.review(uid)["visibility"], "PUBLIC")
-        self.ops.change(uid, "HIDE", "0")
+        self.ops.change(uid, "HIDE", "0", self.pending_ids())
         self.ops.change(uid, "REPUBLISH", "1")
         self.author.report(uid, "재공개 이후")
         self.assertEqual(self.note.reports.count(), 1)
@@ -255,10 +336,10 @@ class ModerationTests(TreeTestCase):
             self.service(self.new_user()).report(uid, "검토 부탁드립니다")
         review = self.ops.review(uid)
         self.assertEqual(review["visibility"], "PUBLIC")
-        self.assertEqual(set(review), {"note_uuid", "visibility", "version", "history", "reports"})
+        self.assertFalse({"author_id", "user_id", "nickname"} & review.keys())
         self.assertEqual(len(review["reports"]), 3)
         for report in review["reports"]:
-            self.assertEqual(set(report), {"report_uuid", "reason_text", "created_at"})
+            self.assertEqual(set(report), {"report_uuid", "reason_text", "created_at", "resolved_note_action_id"})
 
     def test_operator_only_deletion_records_actor_and_keeps_participation(self):
         uid = self.note.pk
@@ -291,7 +372,8 @@ class ModerationTests(TreeTestCase):
         self.assertFalse(ops.overview()["tutorial_completed"])
         ops.gateway.complete_first_note.assert_not_called()
         ops.gateway.grant_reward.assert_not_called()
-        ops.change(self.note.pk, "HIDE", "0")
+        self.author.report(self.note.pk, "신고")
+        ops.change(self.note.pk, "HIDE", "0", self.pending_ids())
         with self.assertRaisesRegex(Problem, "NOTE_NOT_FOUND"):
             ops.detail(self.note.pk)
 
@@ -324,20 +406,21 @@ class ModerationTests(TreeTestCase):
             self.assertEqual(urls.moderate(request, uid=uid).status_code, 401)
             request.user.is_authenticated = True
             self.assertEqual(urls.moderate(request, uid=uid).status_code, 200)
-            self.assertEqual(urls.moderate(request, uid=uid).status_code, 409)
+            self.assertEqual(urls.moderate(request, uid=uid).status_code, 200)
         self.note.refresh_from_db()
         self.assertEqual(self.note.visibility, "DELETED")
         self.assertEqual(self.note.body, "따뜻한 겨울 보내세요.")
         self.assertFalse(self.note.reports.exists())
         self.assertEqual(self.note.history.count(), 1)
 
-    def test_staff_deletes_unreported_other_note_with_version_from_detail(self):
+    def test_staff_deletes_other_note_with_version_from_detail(self):
         uid = self.note.pk
         other = self.service(self.new_user(), operator=True, can_read=False)
         detail = other.detail(uid)
         self.assertFalse(detail["is_mine"])
         self.assertNotIn("can_delete", self.author.detail(uid))
-        self.ops.change(uid, "HIDE", "0")
+        self.author.report(uid, "검토")
+        self.ops.change(uid, "HIDE", "0", self.pending_ids())
         self.ops.change(uid, "REPUBLISH", "1")
         with self.assertRaisesRegex(Problem, "VERSION_CONFLICT"):
             other.change(uid, "DELETE", detail["version"])
@@ -355,19 +438,41 @@ class ModerationTests(TreeTestCase):
         self.assertFalse(self.note.hearts.exists())
         self.assertFalse(self.note.reports.exists())
         ops = Tree(self.ops.ctx, self.ops.gateway, self.ops.ctx.closes_at)
-        self.assertEqual(ops.change(self.note.pk, "HIDE", "0")["visibility"], "HIDDEN")
+        self.author.report(self.note.pk, "검토")
+        self.assertEqual(ops.change(self.note.pk, "HIDE", "0", self.pending_ids())["visibility"], "HIDDEN")
 
-    def test_occupied_slot_does_not_overwrite_or_republish(self):
-        self.ops.change(self.note.pk, "HIDE", "0")
+    def test_full_page_republish_and_history_pagination(self):
+        uid = self.note.pk
+        self.author.report(uid, "검토")
+        self.ops.change(uid, "HIDE", "0", self.pending_ids())
+        self.assertEqual(self.ops.cases(None, 20, "hidden")["items"][0]["note_uuid"], uid)
+        Note.objects.bulk_create([
+            Note(tree_id=self.tree, author_id=self.user, received_at=now(), request_uuid=uuid4(),
+                 topic_code="WISH", page_no=1, slot_no=i, body="새 쪽지") for i in range(1, 31)
+        ])
+        result = self.ops.change(uid, "REPUBLISH", "1")
+        self.assertEqual((result["page_no"], result["slot_no"]), (2, 1))
+        self.assertEqual(self.ops.review(uid)["history"][0]["from_page_no"], 1)
+        another = Note.objects.get(tree_id=self.tree, page_no=1, slot_no=1)
+        self.ops.change(another.pk, "DELETE", "0")
+        page = self.ops.cases(None, 1, "history")
+        self.assertEqual(page["items"][0]["note_uuid"], another.pk)
+        self.assertEqual(self.ops.cases(page["next_cursor"], 1, "history")["items"][0]["note_uuid"], uid)
+
+    def test_occupied_slot_moves_without_overwriting(self):
+        self.author.report(self.note.pk, "검토")
+        self.ops.change(self.note.pk, "HIDE", "0", self.pending_ids())
         replacement = Note.objects.create(
             tree_id=self.tree, author_id=self.new_user(), received_at=now(), request_uuid=uuid4(), topic_code="WISH",
             page_no=1, slot_no=1, body="새 쪽지",
         )
-        with self.assertRaisesRegex(Problem, "SLOT_OCCUPIED"):
-            self.ops.change(self.note.pk, "REPUBLISH", "1")
+        self.ops.change(self.note.pk, "REPUBLISH", "1")
         self.note.refresh_from_db()
-        self.assertEqual(self.note.visibility, "HIDDEN")
-        self.assertEqual(self.note.history.count(), 1)
+        self.assertEqual(self.note.visibility, "PUBLIC")
+        self.assertEqual(self.note.slot_no, 2)
+        change = self.note.history.get(action="REPUBLISH")
+        self.assertEqual((change.from_slot_no, change.to_slot_no), (1, 2))
+        self.assertEqual(self.pending_ids(), [])
         self.assertEqual(self.author.page("WISH", 1)["items"][0]["note_uuid"], replacement.pk)
 
 
@@ -614,7 +719,7 @@ class ParticipationTests(TreeTestCase):
                 bad.user = request.user
                 self.assertEqual(urls.participation(bad).status_code, 400)
 
-    def test_counts_confirmed_notes_by_role_without_disclosing_authors(self):
+    def test_counts_b1_notes_by_role_without_disclosing_authors(self):
         self.record(self.student, 1, self.start, "DELETED")
         self.record(self.student, 2, self.start)
         self.record(self.second, 3, self.start, "HIDDEN")
@@ -628,11 +733,18 @@ class ParticipationTests(TreeTestCase):
         Note.objects.filter(pk=self.record(self.student, 11, self.start).pk).update(abnormal_confirmed_at=now())
         self.record(self.operator, 12, self.start)
         rows = self.service.participation(**self.args)
-        self.assertEqual(rows["STUDENT"], dict(registrations=4, authors=3, repeat_authors=1,
-                                               average=4 / 3, public=2, rate_pct=75.0))
+        self.assertEqual(rows["STUDENT"], dict(registrations=6, authors=3, repeat_authors=1,
+                                               average=2, public=4, rate_pct=75.0))
         self.assertEqual(set(rows), {"STUDENT", "OPERATOR"})
         self.assertEqual(rows["OPERATOR"]["registrations"], 1)
         self.assertIsNone(rows["OPERATOR"]["rate_pct"])
+
+    def test_b1_does_not_require_receipts_and_rounds_average_like_postgres(self):
+        for slot, user in enumerate((self.student, self.second, self.third, self.third), start=1):
+            self.record(user, slot, self.start, confirmed=False)
+        rows = self.service.participation(**self.args)
+        self.assertEqual(rows["STUDENT"]["average"], 1.33)
+        self.assertEqual(rows["STUDENT"]["authors"], 3)
 
     def test_phase_uses_receipt_time_and_deduplicates_across_windows(self):
         earlier = self.start - timedelta(hours=1)

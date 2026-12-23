@@ -73,6 +73,9 @@ class Report(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, db_column="reporter_user_uuid",
                              related_name="+", on_delete=models.PROTECT)
     reason_text = models.CharField(max_length=400)
+    resolved_note_action = models.ForeignKey(
+        "Change", db_column="resolved_note_action_uuid", related_name="resolved_reports",
+        on_delete=models.PROTECT, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

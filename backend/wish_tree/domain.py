@@ -42,7 +42,7 @@ TOPICS = {
     "NEW_YEAR": ("새해", "2027년에 바라는 나의 모습"),
 }
 CAPACITY = 30
-TRANSITIONS = {("PUBLIC", "HIDE"): "HIDDEN", ("HIDDEN", "REPUBLISH"): "PUBLIC",
+TRANSITIONS = {("PUBLIC", "KEEP"): "PUBLIC", ("PUBLIC", "HIDE"): "HIDDEN", ("HIDDEN", "REPUBLISH"): "PUBLIC",
                ("PUBLIC", "DELETE"): "DELETED", ("HIDDEN", "DELETE"): "DELETED"}
 MESSAGES = {
     "INVALID_INPUT": (400, "입력 내용을 확인해 주세요."),
@@ -54,7 +54,6 @@ MESSAGES = {
     "FIRST_TOPIC_ONLY": (403, "첫 쪽지는 소원 탭에 작성해 주세요."),
     "TUTORIAL_STEP_INVALID": (403, "튜토리얼 진행 상태를 확인해 주세요. 이미 구매한 쪽지는 다시 살 필요가 없어요."),
     "OPERATOR_REQUIRED": (403, "소원트리 운영 권한이 필요합니다."),
-    "BODY_ACCESS_REQUIRED": (403, "신고 대상 원문 열람 권한이 필요합니다."),
     "NOTE_NOT_FOUND": (404, "현재 볼 수 없는 쪽지예요."),
     "REQUEST_PENDING": (409, "등록 확인 중이에요. 잠시 후 결과를 확인해 주세요."),
     "REQUEST_NOT_FOUND": (404, "아직 등록 결과를 찾을 수 없어요."),
@@ -64,7 +63,7 @@ MESSAGES = {
     "REQUEST_MISMATCH": (409, "기존 요청과 내용이 달라요."),
     "VERSION_CONFLICT": (409, "상태가 바뀌었습니다. 다시 확인해 주세요."),
     "INVALID_TRANSITION": (409, "이미 처리되었거나 변경할 수 없는 상태입니다."),
-    "SLOT_OCCUPIED": (409, "기존 자리에 다른 쪽지가 있어 숨김을 유지합니다."),
+    "REPORTS_CHANGED": (409, "새 신고가 접수됐어요. 내용을 확인하고 다시 결정해 주세요."),
     "TEMPORARY_FAILURE": (503, "연동 상태를 확인할 수 없어요. 잠시 후 다시 확인해 주세요."),
 }
 

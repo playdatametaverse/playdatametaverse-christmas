@@ -4,13 +4,14 @@ from functools import wraps
 
 from django.conf import settings
 from django.db import DatabaseError
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.urls import path
 from django.utils import timezone
 from django.utils.module_loading import import_string
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
+from . import live
 from .domain import MESSAGES, Problem, fields, require, text
 from .services import Tree
 
@@ -156,7 +157,17 @@ def participation(tree, request, data):
 
 @endpoint(ops=True)
 def cases(tree, request, data):
-    return JsonResponse(tree.cases(request.GET.get("cursor"), number(request.GET.get("limit", "20"), 100)))
+    return JsonResponse(tree.cases(request.GET.get("cursor"), number(request.GET.get("limit", "20"), 100),
+                                   request.GET.get("tab", "pending")))
+
+
+@endpoint(ops=True)
+def changes(tree, request, data):
+    require(set(request.GET) == {"since"} and len(request.GET.getlist("since")) == 1)
+    parts = request.GET["since"].split(",")
+    require(len(parts) == 2 and all(s.isascii() and s.isdecimal() and len(s) <= 18 for s in parts))
+    live.wait_for_change(tree, [int(s) for s in parts])
+    return HttpResponse(status=204)
 
 
 @endpoint(ops=True)
@@ -171,8 +182,8 @@ def reported_body(tree, request, data, uid):
 
 @endpoint("POST", ops=True)
 def moderate(tree, request, data, uid):
-    fields(data, "action", "expected_version")
-    return JsonResponse(tree.change(uid, data["action"], data["expected_version"]))
+    fields(data, "action", "expected_version", optional=("report_ids",))
+    return JsonResponse(tree.change(uid, data["action"], data["expected_version"], data.get("report_ids")))
 
 
 urlpatterns = [
@@ -187,6 +198,7 @@ urlpatterns = [
     path("notes/<uuid:uid>/reports/", report),
     path("ops/participation/", participation),
     path("ops/reports/", cases),
+    path("ops/changes/", changes),
     path("ops/notes/<uuid:uid>/", review),
     path("ops/notes/<uuid:uid>/body/", reported_body),
     path("ops/notes/<uuid:uid>/actions/", moderate),
