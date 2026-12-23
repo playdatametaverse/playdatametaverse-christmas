@@ -47,6 +47,8 @@ def contacts(players, shot, start, end):
     active = world(shot["floor"])
     body = active.data["radius"]
     radius = shot["radius"]
+    # Only widen player contact across the path. Small shots already had a 1.5x allowance.
+    lateral_scale = 1.5 if shot["big"] else 3.0
     hits = []
     for pid, player in players:
         if (pid == shot["actorId"] or player["floor"] != shot["floor"]
@@ -54,17 +56,14 @@ def contacts(players, shot, start, end):
             continue
         x, y = player["x"]-shot["x"], player["y"]-shot["y"]
         front, side = dx*x+dy*y, abs(dx*y-dy*x)
-        if not shot["big"]:
-            # Widen only the lateral axis. Keep tangencies out despite rotation rounding.
-            side /= 1.5
-            if math.isclose(side, radius + body, rel_tol=0, abs_tol=1e-9):
-                continue
-        if front < start or side >= radius+body:
+        side /= lateral_scale
+        # Keep tangencies out despite rotation rounding.
+        if front < start or side >= radius + body - 1e-9:
             continue
         distance = max(start, front-math.sqrt((radius+body)**2-side**2))
         if distance > end:
             continue
-        damage = (10 if side <= radius else 5) if shot["big"] else 1
+        damage = (10 if side <= radius + 1e-9 else 5) if shot["big"] else 1
         if player.get("guarding") and guarded(active, player.get("aim") or player["dir"], dx, dy):
             damage = 0
         hits.append((distance, pid, player.get("arenaVisit"), damage))

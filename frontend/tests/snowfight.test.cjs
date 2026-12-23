@@ -43,6 +43,23 @@ test('네 방향 모두 지팡이 아래에 눈더미 두 개를 그리고 방�
   assert.equal(peer._campusGuardPulse,undefined);
 });
 
+test('비행 중 작은 눈과 큰 눈의 반지름과 그림자가 확대 비율을 따른다',()=>{
+  const window={matchMedia:()=>({matches:false}),CampusJump:{height:()=>0}};
+  const document={getElementById:()=>({}),querySelectorAll:()=>[]};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../dist/snowfight.js'),'utf8'),
+    {window,document,performance:{now:()=>0}});
+  for(const [big,radius] of [[false,10],[true,19.5]]){
+    const ui=window.CampusSnow.create({player:{},presence:{selfId:'me',peers:new Map()}});
+    ui.receive({type:'snow_fire',id:'s',actorId:'me',floor:'campus',big,speed:100,x:0,y:0,dx:1,dy:0});
+    const arcs=[],shadows=[];
+    const ctx=new Proxy({arc:(x,y,r)=>arcs.push(r),ellipse:(x,y,r)=>shadows.push(r)},
+      {get:(o,k)=>o[k]??(()=>{})});
+    ui.draw(ctx,100,(x,y)=>({x,y}),1.5,'campus');
+    assert.equal(arcs[1],radius*1.5);
+    assert.deepEqual(shadows,[radius*1.5]);
+  }
+});
+
 test('점프 중 발사한 눈은 본인과 상대 화면에서 발사 높이를 한 번만 반영한다',()=>{
   let now=360;
   const window={matchMedia:()=>({matches:false}),dispatchEvent(){}};

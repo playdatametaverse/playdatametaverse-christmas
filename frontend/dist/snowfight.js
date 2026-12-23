@@ -347,7 +347,8 @@
         const progress=Math.min(1,d/Math.min(s.distance??Infinity,s.speed*.4));
         const blend=progress*progress*(3-2*progress);
         const lift=s.lift*(1-blend)+window.CampusJump.height(actorFor(s.end?.targetId),t)*blend;
-        const p=project(x+s.offsetX*(1-blend),y+s.offsetY*(1-blend)),r=(s.big?13:5)*zoom;
+        const p=project(x+s.offsetX*(1-blend),y+s.offsetY*(1-blend));
+        const radius=s.big?19.5:10,r=radius*zoom;
         // Cosmetic only. Intersections never change either shot's path.
         for(const other of visible){
           if(s.crossed.has(other.s.id))continue;
@@ -361,8 +362,8 @@
         visible.push({s,x,y});
         ctx.save();ctx.translate(p.x,p.y);
         ctx.fillStyle='#21475b45';ctx.beginPath();ctx.ellipse(0,0,r,r*.36,0,0,Math.PI*2);ctx.fill();
-        ctx.translate(0,-(15+lift)*zoom);
-        if(s.big&&!reducedMotion.matches)ctx.rotate(Math.sign(s.dx||s.dy)*d/13);
+        ctx.translate(0,-(Math.max(15,radius+2)+lift)*zoom);
+        if(s.big&&!reducedMotion.matches)ctx.rotate(Math.sign(s.dx||s.dy)*d/radius);
         circle(ctx,0,0,r+1,'#528faf');circle(ctx,0,0,r,'#aecfe6');circle(ctx,-r*.12,-r*.16,r*.84,'#fff');
         circle(ctx,r*.32,r*.22,r*.13,'#d4efff');ctx.restore();
       }

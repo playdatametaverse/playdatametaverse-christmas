@@ -288,19 +288,36 @@ class SnowballTests(SimpleTestCase):
 
                 with self.subTest(arena=arena, direction=direction):
                     for sign in (-1, 1):
-                        edge = 1.5 * reach
+                        edge = 2 * (1.5 * reach)
                         self.assertEqual(hit(50, sign*(edge-.001))[0][-1], 1)
                         self.assertFalse(hit(50, sign*edge))
                         self.assertFalse(hit(50, sign*(edge+.001)))
                     self.assertAlmostEqual(hit(50, 0)[0][0], 50-reach)
                     self.assertFalse(hit(shot["range"] + reach + .001, 0))
 
+    def test_big_shot_direct_and_graze_widths(self):
+        pose = dict(x=700, y=480, floor="campus")
+        body = world("campus").data["radius"]
+        for direction in snowball.VECTORS:
+            shot = snowball.launch(uuid4(), "me", pose, direction, True, big=True)
+            dx, dy = shot["dx"], shot["dy"]
+            direct = 1.5 * shot["radius"]
+            edge = 1.5 * (shot["radius"] + body)
+            for sign in (-1, 1):
+                for offset, expected in ((direct, 10), (direct+.001, 5), (edge-.001, 5),
+                                         (edge, None), (edge+.001, None)):
+                    with self.subTest(direction=direction, sign=sign, offset=offset):
+                        target = dict(pose, x=700+50*dx-sign*offset*dy,
+                                      y=480+50*dy+sign*offset*dx, arenaVisit="v")
+                        hits = snowball.contacts([("p", target)], shot, 0, 100)
+                        self.assertEqual(hits[0][-1] if hits else None, expected)
+
     def test_big_overlap_boundary_and_first_contact(self):
         body = world("campus").data["radius"]
         shot = dict(actorId="me", floor="campus", arena=True, big=True, x=0, y=0,
                     dx=1, dy=0, radius=body*1.5)
         for overlap, expected in ((.49, 5), (.50, 10)):
-            first = dict(floor="campus", x=40, y=shot["radius"] + body*(1-2*overlap), arenaVisit="v")
+            first = dict(floor="campus", x=40, y=1.5*(shot["radius"] + body*(1-2*overlap)), arenaVisit="v")
             players = [("back", dict(first, x=120, y=0)), ("front", first)]
             hits = snowball.contacts(players, shot, 0, 150)
             self.assertEqual(hits[0][1:], ("front", "v", expected))
@@ -313,9 +330,9 @@ class SnowballTests(SimpleTestCase):
         def hit(**changes):
             return snowball.contacts([("other", dict(target, **changes))], shot, 0, 100)
         self.assertEqual(hit()[0][-1], 10)
-        self.assertEqual(hit(y=480+shot["radius"])[0][-1], 10)
-        self.assertEqual(hit(y=490)[0][-1], 5)
-        self.assertFalse(hit(y=500))
+        self.assertEqual(hit(y=480+1.5*shot["radius"])[0][-1], 10)
+        self.assertEqual(hit(y=480+1.5*shot["radius"]+.01)[0][-1], 5)
+        self.assertFalse(hit(y=480+1.5*(shot["radius"]+world("campus").data["radius"])))
         self.assertFalse(hit(arenaVisit=None))
         self.assertEqual(hit(guarding=True, dir="right")[0][-1], 0)
         self.assertEqual(hit(guarding=True, dir="left")[0][-1], 10)
