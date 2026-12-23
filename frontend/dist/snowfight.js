@@ -243,5 +243,17 @@
       get hasStock(){return !!counts;},
       get nearPile(){return !hud.hidden&&!packButton.hidden;},get packing(){return packing||starting;}};
   }
-  window.CampusSnow={create,actor,guard};
+  function setGuides(guides){
+    const panel=$('songheeGuides');
+    panel.hidden=true;
+    if(!guides)return;
+    for(const node of panel.querySelectorAll('[data-guide]')){
+      const text=guides[node.dataset.guide];
+      if(typeof text!=='string'||!text.trim())throw new Error('안내를 불러오지 못했어요. 다시 말을 걸어 주세요.');
+      node.textContent=text.replace('기프트샵','기프트 마켓').replace('작은 눈을','작은 눈덩이를');
+    }
+    for(const card of panel.querySelectorAll('details'))card.open=false;
+    panel.hidden=false;
+  }
+  window.CampusSnow={create,actor,guard,setGuides};
 })();

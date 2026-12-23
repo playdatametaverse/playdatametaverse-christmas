@@ -136,3 +136,27 @@ test('눈더미 근처에서 한 번만 제작하고 취소와 완료를 반영�
   assert.equal(messages.length,1);
   assert.equal(ui.packing,false);
 });
+
+test('송희 매니저의 안내 3종을 새로 열고 다른 시설에서는 숨긴다',()=>{
+  const window={matchMedia:()=>({matches:false})};
+  const guides={rules:'규칙',rooms:'두 방',shop:'기프트샵에서 구매'};
+  const html=fs.readFileSync(require.resolve('../dist/index.html'),'utf8');
+  const fields=Array.from(html.matchAll(/data-guide="(\w+)"/g),([,guide])=>({dataset:{guide}}));
+  const cards=fields.map(()=>({open:true}));
+  const panel={querySelectorAll:selector=>selector==='details'?cards:fields};
+  const document={getElementById:id=>id==='songheeGuides'?panel:null};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../dist/snowfight.js'),'utf8'),{window,document});
+  const {setGuides}=window.CampusSnow;
+  setGuides(guides);
+  assert.equal(panel.hidden,false);
+  assert.deepEqual(fields.map(node=>node.textContent),['규칙','두 방','기프트 마켓에서 구매']);
+  cards[1].open=true;
+  setGuides(guides);
+  assert.ok(cards.every(card=>!card.open));
+  setGuides(null);
+  assert.equal(panel.hidden,true);
+  assert.throws(()=>setGuides({...guides,rooms:null}),/안내를 불러오지/);
+  assert.equal(panel.hidden,true);
+  setGuides(guides);
+  assert.equal(panel.hidden,false);
+});
