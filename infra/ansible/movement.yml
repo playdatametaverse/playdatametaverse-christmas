@@ -13,7 +13,7 @@
     - name: Require both distinct nodes and a pinned artifact
       ansible.builtin.assert:
         that:
-          - groups['movement'] | length == 2
+          - groups['movement'] | sort == ['movement01', 'movement02']
           - ansible_host != hostvars[peer].ansible_host
           - movement_sha is match('^[a-f0-9]{40}$')
           - movement_archive is match("^/")
@@ -24,6 +24,47 @@
         port: 14031
         timeout: 5
       delegate_to: "{{ groups['service'][0] }}"
+      become: false
+
+    - name: Verify the secondary ingress can reach its backup before removing the primary
+      ansible.builtin.wait_for:
+        host: "{{ hostvars[peer].ansible_host }}"
+        port: 14031
+        timeout: 6
+      when: inventory_hostname == 'movement01'
+      delegate_to: movement01
+      become: false
+
+    - name: Detect an existing peer readiness probe
+      ansible.builtin.stat:
+        path: "{{ root }}/nginx.conf"
+      delegate_to: "{{ peer }}"
+      become: false
+      register: peer_proxy
+
+    - name: Check dependencies on the peer that will carry all new sessions
+      ansible.builtin.uri:
+        url: http://127.0.0.1:14033/_ready
+        use_proxy: false
+        timeout: 8
+      when: peer_proxy.stat.exists
+      delegate_to: "{{ peer }}"
+      become: false
+
+    - name: Reject a peer left in forwarding mode by an interrupted deployment
+      ansible.builtin.uri:
+        url: http://127.0.0.1:14033/_mode
+        use_proxy: false
+        timeout: 5
+        return_content: true
+        # The previous deployment format did not have this route.
+        status_code: [200, 404]
+      register: peer_mode
+      failed_when: >-
+        peer_mode.status | default(0) not in [200, 404] or
+        (peer_mode.status == 200 and peer_mode.content != 'local')
+      when: peer_proxy.stat.exists
+      delegate_to: "{{ peer }}"
       become: false
 
     - name: Check for an existing nginx binary
@@ -102,12 +143,13 @@
         executable: /bin/bash
       changed_when: false
 
-    - name: Activate and drain before advancing
+    - name: Drain existing sessions and replace one server in place
       ansible.builtin.command:
         argv: >-
           {{ ['/usr/bin/python3', '-I', root + '/movement_rollout.py',
               ansible_host, movement_sha, root + '/' + movement_sha + '.tar',
               '--drain', (movement_drain | default(300) | string)]
+              + (['--forward-to', hostvars[peer].ansible_host] if inventory_hostname == 'movement01' else [])
               + (['--recycle'] if movement_recycle | default(false) | bool else []) }}
       register: switch_result
       changed_when: "'active ' in switch_result.stdout"

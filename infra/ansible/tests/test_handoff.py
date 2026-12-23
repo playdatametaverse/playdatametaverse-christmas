@@ -7,6 +7,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -78,50 +79,94 @@ async def application(scope, receive, send):
 
 
 class Handoff(unittest.TestCase):
-    def test_connections_survive_reload_and_rollback(self):
-        gateway, probe, *ports = free_ports(8)
-        blue, green = ports[:3], ports[3:]
+    def test_rolling_behind_gateway(self):
+        # Two hosts. Three independent workers per host. Never start an extra pool.
+        gateway, gateway_probe, one, two, probe1, probe2, *ports = free_ports(12)
         with tempfile.TemporaryDirectory() as folder, contextlib.ExitStack() as stack:
-            path = Path(folder)
-            (path / "fixture.py").write_text(APP)
+            root = Path(folder)
+            (root / "fixture.py").write_text(APP)
             for port in ports:
                 stack.enter_context(process(
                     sys.executable, "-m", "daphne", "-v", "0", "-b", "127.0.0.1",
                     "-p", str(port), "fixture:application", cwd=folder,
                     env=dict(os.environ, TEST_PORT=str(port))))
             for port in ports:
-                deploy.wait(lambda: deploy.ready(port, "test", [port]), 15, "echo worker")
-            config = path / "nginx.conf"
+                deploy.wait(lambda: deploy.ready(port, "test", [port]), 15, "worker")
 
-            def write(pool):
-                deploy.atomic(config, deploy.render(pool, "127.0.0.1", gateway, probe))
+            def nginx(name, config):
+                path = root / name
+                path.mkdir()
+                conf = path / "nginx.conf"
+                deploy.atomic(conf, config)
+                proc = stack.enter_context(process(
+                    "nginx", "-p", str(path) + "/", "-c", str(conf),
+                    "-e", "stderr", "-g", "daemon off;"))
+                return proc, conf
 
-            def check(pool):
-                deploy.wait(lambda: deploy.ready(probe, "test", pool), 5, "switch")
+            def node(index, lan, probe):
+                pool = ports[index:index+3]
+
+                def config(drain=False):
+                    return deploy.render(pool, "127.0.0.1", lan, probe, drain=drain,
+                                         peer=("127.0.0.1", two) if lan == one else None)
+
+                proc, conf = nginx(str(lan), config())
+                deploy.wait(lambda: deploy.ready(probe, "test", pool), 5, "startup")
+
+                def change(drain):
+                    deploy.atomic(conf, config(drain))
+                    proc.send_signal(signal.SIGHUP)
+                    mode = ("forward" if lan == one else "offline") if drain else "local"
+                    deploy.wait(lambda: deploy.mode_is(probe, mode), 5, "mode")
+                    deploy.wait(lambda: accepting(lan) == (mode != "offline"), 5, "listener")
+                return change
+
+            def accepting(port):
+                with socket.socket() as sock:
+                    return sock.connect_ex(("127.0.0.1", port)) == 0
+
+            first = node(0, one, probe1)
+            second = node(3, two, probe2)
+            edge = deploy.render([one, two], "127.0.0.1", gateway, gateway_probe)
+            for port in (one, two):
+                edge = edge.replace(f":{port};", f":{port} max_fails=1 fail_timeout=1s;")
+            nginx("gateway", edge)
+            deploy.wait(lambda: accepting(gateway), 5, "gateway startup")
 
             def clients(pool):
-                conns = [stack.enter_context(connect(gateway, route))
-                         for route in ["campus", "movement"] * 6]
-                replies = [echo(sock) for sock in conns]
-                self.assertEqual(set(replies), {str(p) + "x" for p in pool})
-                return conns, replies
+                sockets = [connect(gateway, route) for route in ["campus", "movement"] * 6]
+                for sock in sockets:
+                    stack.callback(sock.close)
+                results = [echo(sock) for sock in sockets]
+                self.assertEqual(set(results), {str(p) + "x" for p in pool})
+                return sockets, results
 
-            write(blue)
-            proxy = stack.enter_context(process(
-                "nginx", "-p", folder + "/", "-c", str(config),
-                "-e", "stderr", "-g", "daemon off;"))
-            check(blue)
-            first, a = clients(blue)
-            write(green)
-            proxy.send_signal(signal.SIGHUP)
-            check(green)
-            second, b = clients(green)
-            self.assertEqual([echo(s) for s in first], a)
-            write(blue)
-            proxy.send_signal(signal.SIGHUP)
-            check(blue)
-            clients(blue)
-            self.assertEqual([echo(s) for s in first + second], a + b)
+            current, replies = clients(ports)
+            first(True)
+            peer, expected = clients(ports[3:])
+            self.assertEqual([echo(sock) for sock in current], replies)
+            for sock in current:
+                sock.close()
+            first(False)
+            for sock in peer:
+                sock.close()
+            time.sleep(0.25)
+            peer, expected = clients(ports)
+            second(True)
+            restored, _ = clients(ports[:3])
+            self.assertEqual([echo(sock) for sock in peer], expected)
+            for sock in peer:
+                sock.close()
+            for sock in restored:
+                sock.close()
+            second(False)
+            time.sleep(2.1)
+            # nginx clears the failed peer counter after the first recovered session ends.
+            for _ in range(4):
+                with connect(gateway, "movement") as sock:
+                    self.assertIn(echo(sock), {str(p) + "x" for p in ports})
+                time.sleep(0.1)
+            clients(ports)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 # 팀원 PC에서 Movement 자동 배포하기
 
-Windows 11과 WSL2 Ubuntu 24.04를 사용하는 배포 담당자 한 명이 설정한다. GitHub에 운영망 접근 권한을 부여하지 않는다. 이 문서의 자동 배포 대상은 Movement 두 대다. 웹과 게임 배포는 팀의 기존 절차를 유지한다.
+Windows PC와 WSL2 Ubuntu 24.04를 사용하는 배포 담당자 한 명이 설정한다. GitHub에 운영망 접근 권한을 부여하지 않는다. 이 문서의 자동 배포 대상은 Movement 두 대다. 웹과 게임 배포는 팀의 기존 절차를 유지한다.
 
 ```text
 dev 대상 PR → CI 6개 검사
@@ -16,6 +16,19 @@ GitHub의 CD 단계 성공은 배포 요청 발행을 뜻한다. 두 노드의 �
 - 사내망 또는 승인된 VPN에서 service01, movement01, movement02의 SSH에 접근할 수 있어야 한다. 운영 담당자에게 호스트 주소, 사용자 이름, SSH 호스트 키 지문을 받는다. 개인 키를 공유하지 않고 배포 담당자 본인의 공개 키를 세 서버에 등록한다.
 - service01은 게이트웨이에서의 접근 검사만 수행한다. Movement 두 계정은 Ansible의 sudo 권한이 필요하다. GitHub에서 dev와 deploy의 쓰기 권한을 신뢰할 수 있는 담당자에게 제한한다.
 - PowerShell에서 `wsl -l -v`로 배포판 이름을 확인한다. 설치가 필요하면 관리자 PowerShell에서 `wsl --install -d Ubuntu-24.04`를 실행하고 초기 사용자 설정을 마친다.
+
+기존에 설치한 배포기를 갱신할 때는 먼저 예약 작업을 중지하고 진행 중인 작업이 끝났는지 확인한다. 아래 명령으로 변경 내용을 검토하고 이번 PR이 병합된 dev 커밋을 지정해 전용 체크아웃을 갱신한다. 새로 설치할 때는 이 단계를 건너뛴다.
+
+```bash
+cd ~/christmas-cd
+git status --short
+git fetch origin dev
+git diff HEAD origin/dev -- infra/ansible
+# 작업 트리가 깨끗하고 변경을 검토한 경우에만 실행한다.
+git merge --ff-only origin/dev
+```
+
+movement01에서 movement02의 TCP 14031로 연결할 수 있어야 한다. 두 서버에 각각 3개 워커가 유지되고 배포 중 한 대씩 정지·교체한다. 절차와 네트워크 조건은 [서버별 Rolling 배포](README.md#movement-서버별-rolling-배포)를 확인한다.
 
 ## 2. Ubuntu에서 전용 체크아웃과 접속 정보 준비
 
@@ -88,13 +101,21 @@ echo "$HOME"
 | 인수 | `-d Ubuntu-24.04 --exec /bin/bash /home/USER/christmas-cd/infra/ansible/deploy-movement.sh --on-change` |
 | 중복 실행 | 이미 실행 중이면 새 인스턴스 시작 안 함 |
 
-배포판 이름과 `/home/USER`를 앞에서 확인한 값으로 바꾼다. SYSTEM 계정으로 실행하면 해당 사용자의 WSL과 SSH 설정을 찾지 못할 수 있다. 로그온 후 작업을 수동으로 한 번 실행하고 마지막 실행 결과와 로그를 확인한다.
+배포판 이름과 `/home/USER`를 앞에서 확인한 값으로 바꾼다. 등록 전에 Windows PowerShell에서 아래 명령으로 작업 스케줄러가 사용할 경로와 인증을 시험한다. 두 번째 명령은 승인된 새 버전이 있으면 실제로 배포한다.
+
+```powershell
+wsl.exe -l -v
+wsl.exe -d Ubuntu-24.04 --exec /bin/bash /home/USER/christmas-cd/infra/ansible/deploy-movement.sh --on-change
+$LASTEXITCODE
+```
+
+종료 코드가 0이어도 적용된 버전은 applied.sha로 확인한다. SYSTEM 계정으로 실행하면 해당 사용자의 WSL과 SSH 설정을 찾지 못할 수 있다. 로그온 후 작업을 수동으로 한 번 실행하고 마지막 실행 결과와 로그를 확인한다.
 
 ## 5. 실패와 복구
 
 1. `tail -60 ~/.local/state/christmas-movement/deploy.log`로 실패 호스트를 확인한다. 실패하면 완료 SHA를 쓰지 않는다. 다음 주기에는 같은 SHA를 다시 시도한다. 원인 확인이 필요할 때는 예약 작업을 일시 중지한다.
-2. 새 프로세스 준비 실패 시 기존 경로를 유지한다. 전환 검증에 실패하면 해당 호스트의 이전 설정을 복원한다. 기존 연결이 300초 이상 남으면 두 그룹을 유지하고 다음 서버 전환을 보류한다. 강제 종료하지 않는다.
-3. 각 서버에서 `systemctl list-units 'christmas-motion*'`와 `curl -fsS http://127.0.0.1:14033/_ready`를 확인한다. 정상 상태는 서버별 프록시 1개와 동일 색상의 워커 3개다.
+2. 워커 준비 실패 시 해당 서버에서 이전 버전을 재기동한다. 기존 연결이 300초 이상 남으면 해당 서버의 교체를 보류하고 신규 연결 접수를 복원한다. 다음 서버로 넘어가지 않는다.
+3. 각 서버에서 `systemctl list-units 'christmas-motion*'`와 `curl -fsS http://127.0.0.1:14033/_ready`를 확인한다. 정상 상태는 서버별 프록시 1개와 고정 포트 14201–14203의 워커 3개다. `curl -fsS http://127.0.0.1:14033/_mode`의 정상 응답은 `local`이다.
 4. 이미 적용된 버전의 기능 오류는 dev에서 해당 커밋을 되돌리고 CI를 다시 통과시켜 복구한다. DB 마이그레이션과 공용 Python 환경 변경은 자동화 대상에서 제외한다.
 
 문제 해결 후 같은 명령으로 재시도한다. 로그 보관과 PC 절전 설정을 관리하고, 배포기 코드 변경은 검토 후 전용 체크아웃에 반영한다. [WSL 명령](https://learn.microsoft.com/en-us/windows/wsl/basic-commands), [Windows 반복 작업](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/schtasks-create), [Ansible Vault](https://docs.ansible.com/ansible/latest/vault_guide/vault_using_encrypted_content.html)에서 설정을 확인할 수 있다.
