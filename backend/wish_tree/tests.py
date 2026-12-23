@@ -572,11 +572,12 @@ class ParticipationTests(TreeTestCase):
         self.start = now()
         self.end = self.start + timedelta(hours=1)
         self.student, self.manager, self.instructor, self.test = (self.new_user() for _ in range(4))
+        self.operator = self.new_user()
         self.ctx = Context(uuid4(), self.tree, True, True, self.start, self.end)
         self.service = Tree(self.ctx, Mock(), self.start)
         self.args = dict(phase="MAIN", windows=[(self.start, self.end)], student_total=4,
                          roles={self.student: "STUDENT", self.manager: "MANAGER",
-                                self.instructor: "INSTRUCTOR", self.test: "STUDENT"},
+                                self.instructor: "MANAGER", self.operator: "OPERATOR", self.test: "OPERATOR"},
                          test_accounts={self.test}, excluded_notes=set())
 
     def record(self, user, slot, received, visibility="PUBLIC", *, confirmed=True):
@@ -623,13 +624,16 @@ class ParticipationTests(TreeTestCase):
         Note.objects.filter(pk=self.record(self.student, 9, self.start).pk).update(is_sample=True)
         Note.objects.filter(pk=self.record(self.student, 10, self.start).pk).update(legacy_note_ref="previous")
         Note.objects.filter(pk=self.record(self.student, 11, self.start).pk).update(abnormal_confirmed_at=now())
+        self.record(self.operator, 12, self.start)
         rows = self.service.participation(**self.args)
         self.assertEqual(rows["STUDENT"], dict(registrations=2, authors=1, repeat_authors=1,
                                                average=2, public=1, rate_pct=25.0))
-        self.assertEqual(rows["MANAGER"]["authors"], 1)
-        self.assertEqual(rows["MANAGER"]["public"], 0)
-        self.assertEqual(rows["INSTRUCTOR"]["registrations"], 1)
-        self.assertIsNone(rows["INSTRUCTOR"]["rate_pct"])
+        self.assertEqual(set(rows), {"STUDENT", "MANAGER", "OPERATOR"})
+        self.assertEqual(rows["MANAGER"]["authors"], 2)
+        self.assertEqual(rows["MANAGER"]["public"], 1)
+        self.assertIsNone(rows["MANAGER"]["rate_pct"])
+        self.assertEqual(rows["OPERATOR"]["registrations"], 1)
+        self.assertIsNone(rows["OPERATOR"]["rate_pct"])
 
     def test_phase_uses_receipt_time_and_deduplicates_across_windows(self):
         earlier = self.start - timedelta(hours=1)

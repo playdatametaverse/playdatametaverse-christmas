@@ -3,19 +3,47 @@
   const guest = document.currentScript.dataset.authenticated === 'false';
   let frame, modal, restore, draft = {}, session, timer, deadline = Infinity;
   let enabled = false;
+  let blocked = !!window.CampusFreeze?.blocking;
+  let snowPending;
+  let availabilityVersion = 0;
   async function checkAvailability() {
-    if (guest) return;
+    if (guest || blocked) return;
+    const version = ++availabilityVersion;
     try {
       const response = await window.fetch('/api/christmas/wish-tree/availability/', {
         cache:'no-store', credentials:'same-origin', signal:AbortSignal.timeout(5000)
       });
-      enabled = response.ok && (await response.json()).enabled === true;
-    } catch { enabled = false; }
+      const available = response.ok && (await response.json()).enabled === true;
+      if (version === availabilityVersion) enabled = available;
+    } catch { if (version === availabilityVersion) enabled = false; }
+  }
+  async function refreshSnow() {
+    const presence = window.CampusApp?.presence;
+    if (!snowPending || snowPending.busy || blocked || !presence?.command) return;
+    const lookup = snowPending;
+    lookup.busy = true;
+    try {
+      await presence.command('snow_inventory');
+      if (snowPending === lookup) snowPending = null;
+    } catch {
+      // 조회만 재개·재연결 시 재시도한다. 확정된 등록은 다시 요청하지 않는다.
+      lookup.busy = false;
+    }
+  }
+  function refreshAfterPause() {
+    checkAvailability();
+    refreshSnow();
   }
   checkAvailability();
-  window.addEventListener('online', checkAvailability);
+  window.addEventListener('online', refreshAfterPause);
+  window.addEventListener('campus:freeze', event => {
+    const wasBlocked = blocked;
+    blocked = event.detail?.blocking !== false;
+    if (wasBlocked && !blocked) refreshAfterPause();
+  });
   const token = () => document.cookie.match(/(?:^|; *)campus_csrftoken=([^;]+)/)?.[1];
   const clear = () => {
+    snowPending = null;
     clearInterval(timer);
     deadline = Infinity;
     draft = {};
@@ -39,7 +67,7 @@
     frame.contentWindow.closeWish?.();
   }
   function open(dialog) {
-    if (modal || window.CampusArcade?.blocking || !dialog || dialog.open) return;
+    if (modal || blocked || window.CampusArcade?.blocking || !dialog || dialog.open) return;
     if (guest) {
       clear();
       window.alert('로그인 후 이용해 주세요.');
@@ -100,6 +128,8 @@
       // 지급이 확정되면 공통 지갑에서 최신 잔액과 내역을 다시 조회한다.
       if (rewardStatus === 'DONE') {
         window.dispatchEvent(new CustomEvent('campus:wallet', {detail: {balance: detail.shard_balance}}));
+        snowPending = {busy:false};
+        refreshSnow();
       }
     },
     completed(detail) { window.dispatchEvent(new CustomEvent("wish-tree:completed", {detail})); }
