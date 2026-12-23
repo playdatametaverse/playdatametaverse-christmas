@@ -11,6 +11,16 @@ class WinterLayoutTests(TestCase):
         self.assertTrue(self.floor.walkable(x, y), (x, y))
         return MotionController(dict(floor='campus', x=x, y=y, dir='down')).hints()['nearbyId']
 
+    def test_wish_tree_plinth_and_approaches(self):
+        # Projected left/right edges, front and rear of the round plinth.
+        for point in [(1364, 259), (1424, 199), (1304, 319), (1406, 301), (1322, 217)]:
+            self.assertFalse(self.floor.walkable(*point), point)
+        for point in [(1434, 189), (1294, 329), (1419, 314), (1380, 350)]:
+            self.assertEqual(self.hint(*point), 'christmas-signature-tree')
+        self.assertEqual(self.hint(1309, 204), 'class3-4-noticeboard')
+        self.assertTrue(self.floor.clear({'x':1250,'y':150}, {'x':1480,'y':150}))
+        self.assertNotEqual(self.hint(1450, 345), 'christmas-signature-tree')
+
     def test_lobby_and_storage(self):
         self.assertNotIn('lift', self.floor.objects)
         self.assertNotIn('bull', self.floor.objects)

@@ -10,7 +10,9 @@
   for(const kind of kinds)for(let variant=1;variant<=4;variant++){
     const key=`${kind}-${variant}`;if(!requiredArt.has(key))continue;const image=new Image();image.decoding='async';
     image.onload=()=>{readyKeys.add(key);clearTimeout(readyTimer);readyTimer=setTimeout(()=>{const keys=[...readyKeys];readyKeys.clear();window.dispatchEvent(new CustomEvent('campus-seasonal-assets-ready',{detail:{keys}}));},60);};
-    image.src=`assets/seasonal/christmas/${key}.svg?v=20261108-snow5`;seasonal.art[key]=image;
+    image.src=key==='hero-1' ? 'assets/seasonal/christmas/painted/wish-tree-v1.webp'
+      : `assets/seasonal/christmas/${key}.svg?v=20261108-snow5`;
+    seasonal.art[key]=image;
     if(variant===1)seasonal.art[kind]=image;
   }
   const paintedArt={"hideout-booth-v1":"assets/seasonal/christmas/painted/hideout-booth-v1.webp","workbench-painted-v1":"assets/seasonal/christmas/painted/workbench-painted-v1.webp","stall-painted-v1":"assets/seasonal/christmas/painted/stall-painted-v1.webp","cafe-painted-v1":"assets/seasonal/christmas/painted/cafe-painted-v1.webp","reindeer-painted-v1":"assets/seasonal/christmas/painted/reindeer-painted-v1.webp","gate-painted-v1":"assets/seasonal/christmas/painted/gate-painted-v1.webp","wall-garland-v1":"assets/seasonal/christmas/painted/wall-garland-v1.webp"};
@@ -24,7 +26,14 @@
     const q=p(o.x+o.w/2,o.y+o.h/2,base),s=Math.min((o.artWidth||100)/480,(o.artHeight||125)/600),key=o.christmasArt||o.seasonalArt||'',origin=q.y-(o.artHeight||125)*(o.artAnchor??.92);
     const glow=(x,y,r,color,alpha)=>{const gradient=g.createRadialGradient(x,y,0,x,y,r);gradient.addColorStop(0,`rgba(${color},${alpha})`);gradient.addColorStop(.25,`rgba(${color},${alpha*.3})`);gradient.addColorStop(1,`rgba(${color},0)`);g.fillStyle=gradient;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();};
     g.save();
-    if(key.startsWith('hero')||key.startsWith('pedestal')){
+    if(key==='hero-1'){
+      // Star and letter lights are baked into the sprite, following its actual aspect ratio.
+      const h=o.artHeight,w=h*608/810;
+      glow(q.x+w*.018,origin+h*.078,39,'255,213,108',.65);
+      for(const [x,y] of [[.31,.37],[.56,.28],[.75,.44],[.49,.51],[.23,.61],[.82,.64],[.53,.70]]){
+        glow(q.x+(x-.5)*w,origin+y*h,17,'255,216,136',.33);
+      }
+    }else if(key.startsWith('hero')||key.startsWith('pedestal')){
       const ts=key.startsWith('hero')?.96:.72,cy=key.startsWith('hero')?482:493;
       for(let tier=0;tier<4;tier++){const yy=-45-tier*73,ww=127-tier*23,n=7-tier;for(let j=0;j<n;j++){const xx=-ww*.7+j*ww*1.4/(n-1),y=yy-17+18*(1-(xx/ww)**2);glow(q.x+xx*ts*s,origin+(cy+y*ts)*s,9*s+3,'255,203,113',.48);}}
       glow(q.x,origin+(cy-414*ts)*s,32*s,'255,213,124',.65);
@@ -33,6 +42,27 @@
     }else if(['candle','firebasket','snowglobe'].some(kind=>key.startsWith(kind)))glow(q.x,q.y-95*s,60*s,'255,192,106',.25);
     g.restore();
   }
+  const wishLights=[[.518,.078,13],[.34,.34,5],[.7,.39,5],[.23,.52,4],[.49,.6,6],[.82,.59,5],[.33,.75,4],[.63,.77,5]];
+  seasonal.drawWishLights=function(g,o,q,t){
+    if(reduced.matches||!seasonal.art['hero-1']?.naturalWidth)return;
+    const h=o.artHeight,w=h*608/810;
+    g.save();
+    g.translate(q.x-w/2,q.y-h*o.artAnchor);
+    g.fillStyle='#fffad8';
+    for(const [x,y,r] of wishLights){
+      const pulse=Math.max(0,Math.sin(t*.0024+x*37+y*19));
+      if(!pulse)continue;
+      const size=r*pulse,px=w*x,py=h*y;
+      g.globalAlpha=.9*pulse;
+      g.beginPath();
+      g.moveTo(px,py-size*1.4);
+      for(const [dx,dy] of [[1,0],[0,1.4],[-1,0],[0,-1.4]]){
+        g.quadraticCurveTo(px,py,px+size*dx,py+size*dy);
+      }
+      g.fill();
+    }
+    g.restore();
+  };
   const originalPaint=seasonal.paint;
   seasonal.paint=function(object,context,base=0){
     if(object.type==='christmas-wall-garland'){
