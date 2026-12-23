@@ -19,7 +19,7 @@ from django.utils import timezone
 from accounts.models import Profile
 from christmas.closing import schedule
 from christmas.models import Inventory, InventoryLedger, Participant, TutorialStepLog, WishNote
-from points.service import wallet_balance
+from points.service import grant_points, lock_wallet, wallet_balance
 
 from .tutorial import ACTIONS, STEPS, TARGETS, require, sites, validate_action
 from . import tutorial_game
@@ -93,13 +93,27 @@ def _state(p, conn, now, window):
                 bigSnowballs=stock.big_snowball_count if stock else 0)
 
 
+def _guide_reward(p):
+    # A participant UUID identifies one account in one event, including retries.
+    grant_points(p.user, 100, reason_code="TUTORIAL_GUIDE_REWARD", request_uuid=p.pk,
+                 description="꾸왕이 · 첫 소원 쪽지 구매 지원")
+
+
 def enter(user_id, connection):
     if _native_game():
         tutorial_game.recover(user_id)
     now = timezone.now()
     with transaction.atomic():
         end = _window(now)
+        # Before the shortcut GUIDE_TALK had no grant. Resume at the market.
+        # Take the wallet lock before the participant, just like a purchase.
+        resume = end and Participant.objects.select_related("user").filter(
+            event_id=settings.CHRISTMAS_EVENT_UUID, user_id=user_id, tutorial_step="GUIDE_TALK").first()
+        if resume:
+            lock_wallet(resume.user)
         p = _participant(user_id, create=bool(end))
+        if resume and p.tutorial_step == "GUIDE_TALK":
+            _guide_reward(p)
         state = _state(p, connection, now, end)
         if end and p.tutorial_step != "COMPLETED":
             token = UUID(str(connection.player_id))
@@ -126,11 +140,13 @@ def _local(p, conn, pose, data, now, end):
     require(end or op == "return", "운영이 마감되었어요.")
     validate_action(p.tutorial_step, op, pose, conn.panel)
     require(not conn.current)
-    if op in ("manager", "guide", "intro"):
+    if op in ("manager", "guide"):
         changed = Participant.objects.filter(pk=p.pk, user_id=p.user_id, tutorial_step=STEPS[index]).update(
             tutorial_step=STEPS[index + 1], updated_at=now)
         require(changed == 1)
         p.tutorial_step = STEPS[index + 1]
+    if op == "guide":
+        _guide_reward(p)
     record(p, number, token, now)
     conn.panel = op if op in ("cabinet", "market", "tree", "write") else None
 
@@ -230,6 +246,8 @@ def _execute(domain, user_id, conn, pose, data):
     now = timezone.now()
     with transaction.atomic():
         end = _window(now)
+        if op == "guide":
+            lock_wallet(Profile.objects.select_related("user").get(pk=user_id).user)
         p = _participant(user_id)
         if op in ("status", "notice_seen", "settle"):
             if op == "notice_seen":
@@ -262,6 +280,8 @@ def _execute(domain, user_id, conn, pose, data):
             return state
         if op not in ("start", "swap", "finish", "quit", "reshuffle", "buy", "send", "throw"):
             _local(p, conn, pose, data, now, end)
+            if op == "guide":
+                state["shards"] = wallet_balance(user_id)
             state.update(step=p.tutorial_step, target=TARGETS[p.tutorial_step], panel=conn.panel)
             return state
         if op != "throw":

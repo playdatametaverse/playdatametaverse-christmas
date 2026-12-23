@@ -74,10 +74,54 @@ class TutorialDatabaseTests(TestCase):
     def request(self, op, target=MANAGER, key=None, **fields):
         return dispatch(self.user.pk, self.conn, position(target), dict(op=op, id=str(key or uuid4()), **fields))
 
-    def intro(self):
+    def legacy_intro(self):
+        # A saved account from the previous flow, before guide rewards existed.
+        from .tutorial_results import record
         self.request("manager")
-        self.request("guide", GUIDE)
-        self.request("intro", MARKET)
+        for number in (4, 5):
+            record(self.p, number, uuid4(), self.now)
+        m.Participant.objects.filter(**self.owner).update(tutorial_step="MARKET_INTRO")
+
+    def test_guide_grant_and_log_roll_back_together(self):
+        self.request("manager")
+        with patch("campus.tutorial_db.record", side_effect=ControlError("log failed")), self.assertRaises(ControlError):
+            self.request("guide", GUIDE)
+        self.assertEqual(self.connect()["step"], "MANAGER_TALK")
+        self.assertFalse(PointLedger.objects.exists())
+        self.assertEqual(self.request("guide", GUIDE)["shards"], 100)
+
+    def test_resume_old_guide_step_once(self):
+        m.Participant.objects.filter(**self.owner).update(tutorial_step="GUIDE_TALK")
+        for _ in range(2):
+            state = self.connect()
+            self.assertEqual((state["target"], state["shards"]), (MARKET, 100))
+        self.assertEqual(PointLedger.objects.get().reason_code, "TUTORIAL_GUIDE_REWARD")
+
+    def test_short_path_real_market_tree_and_free_play(self):
+        self.use_shared_services()
+        self.request("manager")
+        key = uuid4()
+        for _ in range(2):
+            state = self.request("guide", GUIDE, key=key)
+            self.assertEqual((state["step"], state["target"], state["shards"]), ("GUIDE_TALK", MARKET, 100))
+        for op, target in (("guide", GUIDE), ("intro", MARKET), ("cabinet", GAME), ("buy", MARKET)):
+            with self.assertRaises(ControlError):
+                self.request(op, target)
+        self.assertEqual(self.connect()["shards"], 100)
+        self.request("market", MARKET)
+        purchase = uuid4()
+        for _ in range(2):
+            state = self.request("buy", MARKET, key=purchase)
+            self.assertEqual((state["target"], state["shards"], state["notes"]), (TREE, 0, 1))
+        self.request("tree", TREE)
+        self.request("write", TREE)
+        self.assertEqual(self.register_http(uuid4()).status_code, 201)
+        state = self.connect()
+        self.assertEqual((state["step"], state["shards"], state["notes"], state["snowballs"]),
+                         ("COMPLETED", 100, 0, 50))
+        self.assertEqual(PointLedger.objects.filter(reason_code="TUTORIAL_GUIDE_REWARD").count(), 1)
+        self.assertFalse(m.GamePlay.objects.exists())
+        self.assertFalse(self.logs.filter(step_code__gte="U05", step_code__lte="U11").exists())
 
     def test_first_entry_dialogue_replay_order_distance_and_resume(self):
         self.assertTrue(self.p.is_test)
@@ -93,14 +137,13 @@ class TutorialDatabaseTests(TestCase):
         self.assertEqual(self.request("manager", key=key)["step"], "GUIDE_TALK")
         with self.assertRaises(ControlError):
             self.request("manager")
-        self.request("intro", MARKET)
         self.window.phase = "MAIN"
         self.window.save()
-        self.assertEqual(self.connect()["target"], GAME)
+        self.assertEqual(self.connect()["target"], MARKET)
         self.request("status")
-        self.assertCountEqual(self.logs.values_list("step_code", flat=True), ["U01","U02","U03","U04","U05"])
+        self.assertCountEqual(self.logs.values_list("step_code", flat=True), ["U01","U02","U03","U04"])
         self.assertFalse(m.Inventory.objects.exists())
-        self.assertFalse(PointWallet.objects.exists())
+        self.assertEqual(PointWallet.objects.get().balance, 100)
 
     def test_event_account_isolation_and_closed_window(self):
         other = m.EventDefinition.objects.create(event_uuid=uuid4(), event_type="CAMPAIGN", event_name="other")
@@ -140,7 +183,7 @@ class TutorialDatabaseTests(TestCase):
         self.assertTrue(socket.controller.tutorial_locked)
 
     def test_client_board_cannot_create_a_native_play(self):
-        self.intro()
+        self.legacy_intro()
         self.request("cabinet", GAME)
         for pair in ([0, 2], [6, 7], [True, 2], [], [0, 1]):
             with self.assertRaises(ControlError):
@@ -180,7 +223,7 @@ class TutorialDatabaseTests(TestCase):
                 tutorial_step="GAME01_DONE")
 
     def test_two_quits_then_first_swap_and_delayed_payment(self):
-        self.intro()
+        self.legacy_intro()
         for _ in range(2):
             rid = self.start()
             self.gateway.game.side_effect = lambda **kw: m.GamePlay.objects.filter(pk=rid, user=self.user).update(status="INTERRUPTED")
@@ -223,7 +266,7 @@ class TutorialDatabaseTests(TestCase):
         self.assertEqual(PointLedger.objects.count(), 1)
 
     def test_lost_confirmation_after_first_swap_cannot_restart_the_timer(self):
-        self.intro()
+        self.legacy_intro()
         rid = self.start()
         key = uuid4()
         self.play.measure_started_at = self.now
@@ -238,7 +281,7 @@ class TutorialDatabaseTests(TestCase):
         self.assertEqual(self.logs.filter(step_code="U08").count(), 1)
 
     def test_pending_result_only_acknowledges_displayed_final_tutorial_results(self):
-        self.intro()
+        self.legacy_intro()
         self.start()
         pending = m.PendingResult.objects.create(**self.owner, request_kind="GAME_RESULT", play=self.play)
         unrelated = m.PendingResult.objects.create(**self.owner, request_kind="LEARNING_SETTLE",
@@ -263,7 +306,7 @@ class TutorialDatabaseTests(TestCase):
         self.assertIsNone(unrelated.notified_at)
 
     def market_entry(self):
-        self.intro()
+        self.legacy_intro()
         rid = self.start()
         with self.assertRaises(ControlError):
             self.request("finish", GAME, roundId=rid)
@@ -428,7 +471,7 @@ class TutorialDatabaseTests(TestCase):
         session.save()
         self.session = PlatformSession.objects.get(pk=sid)
         self.connect()
-        self.intro()
+        self.legacy_intro()
         for seconds in (60, 50):
             with patch("django.utils.timezone.now", return_value=self.now-timedelta(seconds=seconds)):
                 self.request("quit", GAME, roundId=self.native_start()["id"])
@@ -588,7 +631,7 @@ class TutorialDatabaseTests(TestCase):
 
     @override_settings(CHRISTMAS_TUTORIAL_GATEWAY="")
     def test_native_cancel_at_cutoff_before_measure(self):
-        self.intro()
+        self.legacy_intro()
         rid = self.native_start()["id"]
         with patch("django.utils.timezone.now", return_value=self.window.ends_at):
             self.request("quit", GAME, roundId=rid)

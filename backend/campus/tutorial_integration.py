@@ -6,7 +6,9 @@ GUIDE-01 검수 01의 비로그인 관람 경로는 임시 보류한다.
 기본 제공자는 campus.tutorial_db이다. 시즌은 SNOW_ARENA_EVENT_UUID 또는 0003 기본값을 사용한다.
 마켓은 gift_market.service, 소원트리는 기존 화면과 HTTP API, 눈덩이는 SnowSession을 사용한다.
 CHRISTMAS_TUTORIAL_GATEWAY는 게임 서버 등 추가 서비스 연결 모듈 경로이다.
-통합 모드에서는 CHRISTMAS_TUTORIAL_SETTLE=1(기본값)로 튜토리얼이 01 첫 완주 보상을 지급한다.
+신규 참여자는 꾸왕이 대화 시 참여자 ID로 TUTORIAL_GUIDE_REWARD +100을 받고 바로 쪽지를 구매한다.
+이전 버전에서 매대 안내를 마친 참여자만 기존 01 완주 경로를 이어간다.
+이 경로에서는 CHRISTMAS_TUTORIAL_SETTLE=1(기본값)로 01 첫 완주 보상을 지급한다.
 외부 정산으로 이관할 때만 서버와 복구 작업 모두 0으로 설정한다. 지급자는 판 ID를 요청 ID로
 TUTORIAL_GAME_REWARD +100을 기록하고 같은 트랜잭션에서 PAID와 GAME01_DONE을 확정한다.
 일반 게임 정산은 직접 지급 중인 튜토리얼 판을 제외한다.
@@ -61,7 +63,7 @@ from .tutorial import STEPS, GUIDE, require
 
 # Handlers run synchronously on the existing socket DB worker.
 ROUTES = {
-    "progress": ("status", "manager", "guide", "intro", "return", "notice_seen"),
+    "progress": ("status", "manager", "guide", "return", "notice_seen"),
     "game": ("cabinet", "start", "swap", "reshuffle", "finish", "quit"),
     "market": ("market", "buy"),
     "tree": ("tree", "write", "send"),

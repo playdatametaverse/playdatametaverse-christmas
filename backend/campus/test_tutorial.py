@@ -28,6 +28,20 @@ class TutorialModeTests(SimpleTestCase):
         modules.start()
         self.addCleanup(modules.stop)
 
+    def test_entry_walk_stops_in_manager_range(self):
+        campus = world("campus")
+        for dt in (.016, .025, .033, .04):
+            ctrl = MotionController(dict(floor="campus", dir="up", **campus.closest(*campus.data["spawn"])))
+            ctrl.tutorial_locked = True
+            ctrl.command("navigate", dict(x=2156, y=869))
+            for _ in range(120):
+                ctrl.tick(dt)
+                if not ctrl.route:
+                    break
+            self.assertFalse(ctrl.route)
+            self.assertEqual((ctrl.pose["x"], ctrl.pose["y"], ctrl.pose["dir"]), (2156, 869, "up"))
+            self.assertEqual(ctrl.hints()["nearbyId"], "manager-suhyeon")
+
     def test_tutorial_disabled_by_default_or_configured_for_integration(self):
         with self.settings(CHRISTMAS_TUTORIAL_MODE="off"):
             self.assertIsNone(tutorial_runtime.view_config())

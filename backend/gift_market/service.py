@@ -58,7 +58,8 @@ def purchase(user, product_code, unit_qty, request_uuid, *, received_at=None, tu
         member = Participant.objects.select_for_update().filter(event_id=inventory.event_id, user=user)
         guarded = tutorial_only or settings.CHRISTMAS_TUTORIAL_MODE == 'integration'
         step = member.values_list('tutorial_step', flat=True).first() if guarded else None
-        tutorial_note = step == 'GAME01_DONE' and product_code == 'NOTE'
+        note_steps = (Participant.TutorialStep.GUIDE_TALK, Participant.TutorialStep.GAME01_DONE)
+        tutorial_note = step in note_steps and product_code == 'NOTE'
         reject_reason = None
         if window and not window['open']:
             reject_reason = MarketOrder.RejectReason.CLOSED
@@ -70,7 +71,7 @@ def purchase(user, product_code, unit_qty, request_uuid, *, received_at=None, tu
             reject_reason = MarketOrder.RejectReason.LIMIT_EXCEEDED
         # The first note moves the tutorial on; the wish tree accepts a first registration only after this (DB-07 5).
         is_tutorial = reject_reason is None and product_code == 'NOTE' and bool(member.filter(
-            tutorial_step=Participant.TutorialStep.GAME01_DONE,
+            tutorial_step__in=note_steps,
         ).update(tutorial_step=Participant.TutorialStep.NOTE_BOUGHT, updated_at=timezone.now()))
         order = MarketOrder.objects.create(
             user=user, inventory=inventory, request_uuid=request_uuid, product_code=product_code,

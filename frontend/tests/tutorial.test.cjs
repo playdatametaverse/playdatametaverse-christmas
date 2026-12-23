@@ -23,19 +23,23 @@ class Element {
   all() { return [this, ...this.children.flatMap(item => item.all())]; }
 }
 const flush = () => new Promise(resolve => setImmediate(resolve));
-function setup(initial, game01, crypto=webcrypto) {
+function setup(initial, game01, crypto=webcrypto, options={}) {
   const body = new Element(), viewport = new Element();
   const nodes = {campusGuideOpen:new Element()};
   const document = {body, createElement:tag => Object.assign(new Element(), {tag}),
     getElementById:id => nodes[id]};
   const window = Object.assign(new EventTarget(), {CampusKeyboard:{label:() => 'Q'}});
   let now = 0;
-  const context=vm.createContext({document, window, crypto, Event, performance:{now:() => now}});
+  const timers=new Set();
+  const context=vm.createContext({document, window, crypto, Event, performance:{now:() => now},
+    setTimeout(fn,ms){const task={fn,at:now+ms};timers.add(task);return task;},
+    clearTimeout(task){timers.delete(task);}});
   vm.runInContext(fs.readFileSync(require.resolve('../dist/tutorial.js'), 'utf8'),context);
   let state = {shards:0, notes:0, snowballs:0, now:100, sites:{target:[100,100,75],'campus-guide-kkuwang':[500,500,60]},
     target:'target', ...initial};
   const replies = {}, calls = [], notices = [];
   const presence = {selfId:'a', connected:true, async command(action, data) {
+    if (action==='navigate') {calls.push({op:action,...data}); return;}
     assert.equal(action, 'tutorial');
     calls.push(data);
     const change = replies[data.op];
@@ -44,9 +48,13 @@ function setup(initial, game01, crypto=webcrypto) {
   }};
   const player = {x:100,y:100};
   const ui = window.CampusTutorial.create({viewport, canvas:new Element(), presence, player,
-    game01, treeDialog:new Element(),
-    worldToScreen:() => ({x:400,y:200}), toast:message=>notices.push(message), isDialogOpen:() => ui.blocking});
-  const tick = (ms,nearby=null) => {now += ms || 0; return ui.update(nearby,'campus',900,600,ui.blocking);};
+    game01, treeDialog:new Element(), entryPoint:options.entryPoint,
+    worldToScreen:() => options.screen || ({x:400,y:200}), toast:message=>notices.push(message), isDialogOpen:() => ui.blocking});
+  const tick = (ms,nearby=null) => {
+    now += ms || 0;
+    for(const task of timers) if(task.at<=now){timers.delete(task);task.fn();}
+    return ui.update(nearby,'campus',900,600,ui.blocking);
+  };
   const modal = body.children[0];
   const find = label => modal.all().find(el => el.textContent === label);
   const click = async label => {const b=find(label); assert.ok(b && !b.disabled, label); b.onclick(); await flush();};
@@ -55,6 +63,61 @@ function setup(initial, game01, crypto=webcrypto) {
   tick();
   return {ui,calls,replies,open,click,escape,tick,modal,find,viewport,player,presence,window,notices};
 }
+
+test('첫 입장만 자동 이동하고 정지하면 상호작용을 돌려준다', async () => {
+  const entryPoint={x:2156,y:869};
+  const s=setup({step:'NOT_STARTED',sites:{target:[2156,869,75]}},null,webcrypto,{entryPoint});
+  await flush();
+  s.tick();
+  s.ui.interact({id:'target'});
+  s.tick(549);
+  assert.deepEqual(s.calls.map(c=>c.op),['status']);
+  s.tick(1);
+  assert.deepEqual(s.calls[1],{op:'navigate',...entryPoint});
+  Object.assign(s.player, entryPoint, {moving:true});
+  assert.equal(s.tick(200),null);
+  s.player.moving=false;
+  assert.match(s.tick(10).name,/수현.*\[Q\]/);
+  assert.equal(s.ui.entering,false);
+  s.presence.selfId='new';
+  s.tick();
+  await flush();
+  s.tick(600);
+  assert.equal(s.ui.entering,false);
+  assert.equal(s.calls.filter(c=>c.op==='navigate').length,1);
+});
+
+test('길을 찾지 못해도 자동 이동 제한이 풀리고 진행 중인 계정은 이동하지 않는다', async () => {
+  const options={entryPoint:{x:2156,y:869}};
+  for (const step of ['NOT_STARTED','MANAGER_TALK','COMPLETED']) {
+    const s=setup({step},null,webcrypto,options);
+    await flush();
+    s.tick();s.tick(550);s.tick(2501);
+    assert.equal(s.ui.entering,false);
+    assert.equal(s.calls.filter(c=>c.op==='navigate').length,step==='NOT_STARTED'?1:0);
+  }
+});
+
+test('꾸왕이 대화에서 구매로 바로 이어지고 화면 밖 목표만 화살표로 표시한다', async () => {
+  const options={screen:{x:1200,y:300}};
+  const s=setup({step:'MANAGER_TALK'},null,webcrypto,options);
+  await flush();
+  s.replies.guide={step:'GUIDE_TALK',shards:100};
+  await s.open();
+  assert.ok(s.modal.all().some(el=>el.textContent.includes('100개')));
+  await s.click('확인');
+  s.tick();
+  const marker=s.viewport.all().find(el=>el.className==='ct-marker');
+  assert.equal(marker.dataset.offscreen,'true');
+  assert.equal(marker.children[0].style.transform,'rotate('+Math.PI/2+'rad)');
+  options.screen.x=400;
+  s.tick();
+  assert.equal(marker.dataset.offscreen,'false');
+  assert.equal(marker.children[0].textContent,'!');
+  await s.open();
+  assert.deepEqual(s.calls.map(c=>c.op),['status','guide','market']);
+  assert.ok(s.find('구매'));
+});
 
 test('튜토리얼 마켓에서는 큰 눈덩이 두 옵션을 표시하고 쪽지만 구매한다', async () => {
   const s=setup({step:'GAME01_DONE',shards:100});
@@ -434,9 +497,21 @@ test('공통 소원트리 완료창은 한 번만 열리고 서버 확정 후 �
   s.replies.status={step:'COMPLETED',target:null,registrationRequestId:id,notes:0};
   s.window.dispatchEvent(Object.assign(new Event('wish-tree:completed'),{detail:{request_uuid:id}}));
   await flush();
+  const gift=s.viewport.all().find(el=>el.className==='ct-gift');
+  s.tick();
+  assert.equal(gift.hidden,true);
   tree.blocking=false;
   s.ui.treeClosed();
   s.tick();
+  assert.equal(gift.hidden,false);
+  assert.equal(s.ui.blocking,false);
+  assert.match(gift.all().map(el=>el.textContent).join(''),/꾸왕이편지 5통을 보내면특별한 선물을 받으실 수 있어요!/);
+  s.tick(4999);
+  assert.equal(gift.hidden,false);
+  s.tick(1);
+  assert.equal(gift.hidden,true);
+  s.tick();
+  assert.equal(gift.hidden,true);
   assert.equal(s.calls.filter(c=>c.op==='write').length,2);
   assert.equal(s.viewport.dataset.tutorialActive,'false');
   assert.ok(!s.modal.open);

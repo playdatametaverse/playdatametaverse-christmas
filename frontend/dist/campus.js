@@ -208,7 +208,7 @@
     if(paused&&keys.size&&!classroom.blocking)releaseControls();
     if(notice&&!paused){toast(notice);notice='';}
     if(!presence.connected&&snow.hasStock)snow.reset();else if(paused)snow.stop();
-    if(!classroom.blocking)presence.setInput(paused?[]:[...keys],snow.held);
+    if(!classroom.blocking)presence.setInput(paused||tutorial?.entering?[]:[...keys],snow.held);
     // Keep the local visual immediate and continuous while Ctrl is physically
     // down; the server remains authoritative for everyone else.
     if(!paused&&keys.has('control'))player.guarding=true;
@@ -460,7 +460,7 @@
 
     if(editing(e.target))return;
     if(arenaDialog.open&&movementKeys.has(k)){suppressedKeys.add(k);e.preventDefault();return;}
-    if(floorTransition.blocking){
+    if(floorTransition.blocking || tutorial?.entering){
       if(movementKeys.has(k)||k==='shift'||k==='control')suppressedKeys.add(k);
       if(movementKeys.has(k)||k==='shift'||k==='control'||['e','z','f',' ','escape','enter','+','=','-'].includes(k))e.preventDefault();
       return;
@@ -545,6 +545,7 @@
   window.CampusApp={showDetail,greetManager,openRegularBoard(){showBoard();communityUI.open();},get scene(){return scene;},player,camera,screenToWorld,worldToScreen,canZoom:isAdmin,canFreeCamera:isAdmin,boothUI,floorTransition,social,presence,classroom,snow,get nearby(){return nearby;},get renderer(){return renderer;},get floor(){return D.id;},get data(){return D;},visibleActors,switchFloor,render,toast,zoomBy};
   window.addEventListener('campus:guide-open',()=>{social.leaveEditor({focusMap:false});keys.clear();if(!tutorial)suppressedKeys.clear();player.moving=false;presence.setInput([]);snow.stop();});
   if(tutorialConfig) tutorial=window.CampusTutorial.create({viewport,canvas,presence,player,worldToScreen,toast,logoutForm,isDialogOpen,
+    entryPoint:{x:2156,y:869}, releaseMovement:releaseControls,
     treeDialog:dialog, game01:window.CampusTutorialGame01});
   requestAnimationFrame(update);
   if(window.CampusEntry){try{await window.CampusEntry.completeWhenConnected();}catch(error){window.CampusEntry?.fail(error);return;}}
