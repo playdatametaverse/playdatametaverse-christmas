@@ -94,12 +94,9 @@
           <button id="openBoardShortcut" class="board-shortcut-open" type="button" aria-haspopup="dialog" aria-controls="boardDialog">PLAYDATA 게시판 <span aria-hidden="true">↗</span></button>
           <button id="openCafeteriaShortcut" class="board-shortcut-open" type="button" aria-haspopup="dialog" aria-controls="boardDialog">지하1층 구내식당 &amp; Talk <span aria-hidden="true">↗</span></button>
         </section>
-        <section id="snowHud" aria-label="눈덩이 조작 및 피해 상태" hidden>
-          <div class="snow-stock">
-            <button type="button" data-throw="z"><kbd data-key-action="smallSnow">Z</kbd><i></i>작은 눈덩이</button>
-            <button type="button" data-throw="f"><kbd data-key-action="bigSnow">F</kbd><i></i>큰 눈덩이</button>
-          </div>
-          <div id="snowHealth" hidden><span id="snowStatus" role="status"></span><div id="snowMeter"></div></div>
+        <section id="snowHud" aria-label="눈싸움 상태" hidden>
+          <button id="snowPack" type="button" hidden><kbd data-key-action="interact">E</kbd><span>눈 뭉치기</span></button>
+          <div id="snowHealth"><span id="snowStatus" role="status"></span><div id="snowMeter"></div></div>
         </section>
         <div id="interactionPrompt" class="interaction-prompt" hidden><kbd data-key-action="interact">E</kbd><span></span><button aria-label="가까운 시설 안내 보기">보기</button></div>
         <div id="toast" class="toast" role="status" hidden></div>
@@ -153,7 +150,8 @@
           <span class="map-key-item"><kbd data-key-action="run">Shift</kbd><span>달리기</span></span>
           <span class="map-key-item"><kbd data-key-action="guard">Ctrl</kbd><span>방어</span></span>
           <span class="map-key-item"><kbd data-key-action="interact">E</kbd><span>상호작용</span></span>
-          <span class="map-key-item"><kbd data-key-action="smallSnow">Z</kbd><span>눈 던지기</span></span>
+          <button type="button" class="map-key-item" data-throw="z"><kbd data-key-action="smallSnow">Z</kbd><span>작은 눈덩이 던지기</span></button>
+          <button type="button" class="map-key-item" data-throw="f"><kbd data-key-action="bigSnow">F</kbd><span>큰 눈덩이 굴리기</span></button>
           <button id="campusJumpButton" class="jump-key-button" type="button" aria-label="점프, 스페이스바"><kbd data-key-action="jump">Space</kbd><span>점프</span></button>
           <button id="chatOpen" class="chat-open" type="button" aria-controls="chatPanel" aria-expanded="false" title="채팅 입력 (Enter)" disabled><kbd>Enter</kbd> 채팅</button>
           <span class="map-key-item"><kbd>Esc</kbd><span>설정</span></span>

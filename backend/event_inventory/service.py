@@ -13,6 +13,7 @@ REASONS = {
     'PURCHASE': ('order_id', 1, {'note', 'snowball', 'big_snowball'}),
     'NOTE_USE': ('note_id', -1, {'note'}),
     'TUTORIAL_NOTE_REWARD': ('note_id', 1, {'snowball', 'reserve'}),
+    'SNOWBALL_CRAFT': ('action_uuid', 1, {'snowball'}),
     'SNOWBALL_FIRE': ('action_uuid', -1, {'snowball', 'reserve'}),
     'BIG_SNOWBALL_FIRE': ('action_uuid', -1, {'big_snowball'}),
 }
@@ -74,12 +75,16 @@ def change_inventory(user, *, reason_code, source_uuid, request_uuid=None,
     request_uuid = None if request_uuid is None else parse_uuid(request_uuid)
     deltas = {'note': note, 'snowball': snowball, 'reserve': reserve, 'big_snowball': big_snowball}
     if (any(type(delta) is not int for delta in deltas.values()) or sum(deltas.values()) * direction <= 0
+            or (reason_code == 'SNOWBALL_CRAFT' and snowball > 100)
             or not {item for item, delta in deltas.items() if delta} <= items):
         raise InventoryError('변경할 수량을 확인해 주세요.', 'invalid_change')
     # Joins the caller's transaction, so a failed purchase or registration also undoes this change.
     with transaction.atomic():
         inventory = lock_inventory(user)
-        same = Q(reason_code=reason_code, **{source: source_uuid})
+        # All snowball actions share one unique action UUID per inventory.
+        same = Q(**{source: source_uuid})
+        if source != 'action_uuid':
+            same &= Q(reason_code=reason_code)
         if request_uuid is not None:
             same |= Q(request_uuid=request_uuid)
         previous = InventoryLedger.objects.filter(same, inventory=inventory).first()

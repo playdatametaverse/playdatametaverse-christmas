@@ -15,8 +15,6 @@
 #reserveHint{display:none;right:0}
 #smallStock:is(:hover,:focus-visible) #reserveHint{display:block}
 #stockGain{left:0}
-#snowHud{top:78px}
-#snowHud:not([hidden]) ~ #toast{top:176px}
 body.wish-active #winterMenu,#learningDialog #learning-wallet{display:none}
 body:has(#winterMenu[popover]) dialog[open]:is(#marketDialog,#learningDialog,#winterPanel,#arenaDialog,.arcade-modal){
   max-height:calc(100dvh - 74px)!important;top:66px!important;bottom:0!important;box-sizing:border-box
@@ -27,7 +25,6 @@ body:has(#winterMenu[popover]) dialog[open]:is(#marketDialog,#learningDialog,#wi
   .stock-name{display:none}
   .stock-item i{margin-right:0}
   .stock-item strong{font-size:14px;margin-left:3px}
-  #snowHud{top:65px}
 }
 @media(max-width:460px){
   #stockBar{display:grid;grid-template-columns:auto auto;row-gap:3px}
@@ -35,5 +32,4 @@ body:has(#winterMenu[popover]) dialog[open]:is(#marketDialog,#learningDialog,#wi
   .stock-item img,.stock-item .large{width:15px;height:15px}
   .stock-item i{font-size:15px}
   #reserveHint{right:auto;left:0}
-  #snowHud{top:73px}
 }

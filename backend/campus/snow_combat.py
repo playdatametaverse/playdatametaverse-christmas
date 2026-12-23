@@ -61,7 +61,7 @@ return {result,damage,thaw,hit,now}
 """
 
 
-async def combat(cluster, visit, op="read", value=0, shot=None):
+async def combat(cluster, visit, op="read", value=0, shot=None, *, include_time=False):
     key = "campus:snowfight:" + visit
     keys = [key, "campus:snowhit:" + shot] if shot else [key]
     try:
@@ -73,5 +73,8 @@ async def combat(cluster, visit, op="read", value=0, shot=None):
     if len(result) == 1:
         return status, None
     _, damage, thaw, hit, now = result
-    return status, {"damage": damage, "frozen": thaw > now, "frozenUntil": thaw,
-                    "protectedUntil": thaw + 2000 if thaw else 0, "lastHit": hit}
+    state = {"damage": damage, "frozen": thaw > now, "frozenUntil": thaw,
+             "protectedUntil": thaw + 2000 if thaw else 0, "lastHit": hit}
+    if include_time:
+        state["serverTime"] = now
+    return status, state
