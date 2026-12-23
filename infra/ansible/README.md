@@ -55,26 +55,36 @@ ansible-playbook -i inventory.local.yml bootstrap.yml --limit service01 --tags w
 
 service01의 http://<서비스 IP>:14029/health/ 응답과 로그인, 이동 동기화, 게임 입장을 확인한다. 앱 코드는 /srv/christmas, 환경 파일은 /etc/christmas, 게임 데이터는 /var/lib/christmas에 둔다. 초기 설치 후 WSL의 ~/christmas-deploy/deploy.sh를 실행한다. 서비스 재시작 시 프런트엔드와 백그라운드 작업도 재시작된다. 이동 서버는 아래 순차 배포기로 분리한다. 기존 배포기의 이동 서버 체크아웃과 단일 서비스 재시작 단계는 제거한다.
 
-## Movement 무중단 배포
+## Movement 서버별 Rolling 배포
 
-```text
-게이트웨이 → movement01:14031 → 전용 Nginx → Blue 또는 Green의 Daphne 3개
-           → movement02:14031 → 전용 Nginx → Blue 또는 Green의 Daphne 3개
-```
+서버 한 대당 Daphne 3개를 고정 포트로 운영한다. 기존 워커가 모두 종료된 다음 같은 포트에서 새 버전을 시작한다. 배포 중에는 남은 서버 한 대가 전체 신규 접속을 처리하므로 단일 서버 용량을 먼저 확인한다.
 
-1. 두 서버를 초기 설치하고 게이트웨이에서 양쪽 14031로 접근할 수 있는지 확인한다. 최초 전환 시 기존 단일 프로세스의 연결이 있으면 중단한다. 한 서버씩 리스너를 교체하는 짧은 구간에는 게이트웨이가 다른 서버로 재시도할 수 있어야 한다. 서비스 이용이 적을 때 진행한다.
-2. 신뢰하는 Linux 또는 WSL 배포기 하나에서 아래 명령을 실행한다. 저장소 루트에서 실행하며 SSH 호스트 키를 먼저 검증한다. 서로 다른 sudo 암호를 쓰면 같은 배포 SHA를 유지하며 movement01부터 순서대로 `--limit`을 사용한다.
-3. 자동 배포 시 기존 사내 배포기가 `deploy/release.sha` 변경을 감지하면 기존 Movement 재시작 단계 대신 이 명령을 한 번 호출한다. 비대화식 실행에는 운영망에서 관리하는 Ansible Vault 등의 인증 수단을 사용하고 `-K`를 생략한다. 성공했을 때만 완료 SHA를 갱신한다. 공개 GitHub Actions는 테스트와 SHA 발행만 맡는다. PR 체크아웃을 운영 권한으로 실행하지 않는다.
+| 단계 | movement01 | movement02 |
+| --- | --- | --- |
+| 평상시 | 워커 3개 | 워커 3개 |
+| 첫 서버 교체 | 새 연결을 두 번째 서버에 전달하고 기존 연결이 끝나면 3개 교체 | 신규 연결 처리 |
+| 첫 서버 복귀 | 준비 상태와 로컬 경로 확인 | 기존 연결 유지 |
+| 두 번째 서버 교체 | 신규 연결 처리 | 외부 리스너를 잠시 내리고 기존 연결이 끝나면 3개 교체 |
+| 완료 | 워커 3개 | 워커 3개 |
+
+### 전제 조건
+
+- 두 대의 호스트 이름은 movement01과 movement02다. service01의 Nginx는 두 서버의 TCP 14031에 접속할 수 있어야 한다. 이동 WebSocket 업그레이드 요청은 연결 오류와 시간 초과 시 다른 서버로 재시도해야 한다. WireGuard 진입점은 movement01에 있고 movement02를 백업으로 사용한다.
+- movement02는 service01과 movement01에서 오는 TCP 14031만 허용한다. 운영자가 관리하는 방화벽에 이 단방향 허용 규칙을 유지한다. 반대 방향 포트를 열 필요는 없다. 배포기는 방화벽을 수정하지 않는다.
+- 최초 단일 프로세스 설치에서 옮길 때는 연결이 없는 시간에 시작한다. 이전 그룹 방식에서 옮길 때는 기존에 사용하지 않는 워커가 모두 정지돼 있어야 한다. 전환은 현재 연결을 보존하며 이전 앱 소스는 디스크 복구용으로만 남긴다.
+- 한 대의 신뢰된 배포 PC에서만 실행한다. [Windows 배포 담당자 안내](DEPLOY-PC.md)에 따라 기존 WSL 스크립트의 Movement 재시작을 제외한다. 웹과 게임은 기존 배포 담당자가 관리한다. 초기 설치용 bootstrap.yml은 관리 중인 Movement 노드를 건너뛴다. 공용 Python 환경, Redis, PgBouncer와 DB는 별도로 관리한다.
+
+### 실행과 장애 처리
 
 ```bash
 bash infra/ansible/deploy-movement.sh -i infra/ansible/inventory.local.yml -K
 ```
 
-- 배포기는 CI가 발행한 SHA가 dev 이력에 있는지 확인한 후 backend 스냅샷을 한 번 만든다. 서버마다 별도로 Git 브랜치를 따라가지 않는다. 컨트롤러 잠금과 서버 잠금으로 중복 실행을 차단한다. 기존 가상환경을 사용한다. backend/requirements.txt가 기존 설치 소스와 다르면 중단한다. 의존성 업데이트는 별도 점검이 필요하다.
-- Ansible이 `serial: 1`로 movement01을 검증한 뒤 movement02를 전환한다. 실패하면 두 번째 서버를 건드리지 않는다. 전용 Nginx를 사용해 다른 사이트의 설정과 재시작을 분리한다. 전환 완료 호스트는 초기 설치용 bootstrap.yml에서 제외하므로 Redis, PgBouncer, 환경 파일 변경은 별도로 관리한다.
-- 서버마다 비활성 슬롯에 앱을 풀고 127.0.0.1의 Blue 14101–14103 또는 Green 14201–14203에서 시작한다. 세 프로세스 모두 Django DB 조회와 Redis PING이 통과해야 전환한다. 로컬 14033의 `/_ready`에서 실제 프록시가 반환한 SHA와 워커 포트를 확인한다. 이 경로는 외부에 공개하지 않는다.
-- 준비 실패 시 기존 경로를 유지하고 전환 검증 실패 시 직전 설정으로 복귀한다. 기존 연결이 남아 있으면 두 슬롯을 유지한다. 300초가 지나면 배포를 멈추며 재실행하면 대기 중인 슬롯을 정리한다. 장기 접속은 자동으로 끊지 않는다. 클라이언트가 네트워크 단절을 감지하면 기존 presence.js가 재연결한다.
-- 같은 릴리스를 재실행하면 전환을 건너뛴다. 계획된 재기동은 `-e movement_recycle=true`를 사용한다. 이미 정상 전환된 서버까지 복원하려면 dev에서 변경을 되돌려 새 CI 승인 SHA로 다시 배포한다. DB 마이그레이션은 수행하지 않는다.
+- CI가 승인한 deploy 브랜치의 release.sha가 dev 이력에 있는지 확인한 뒤 backend를 한 번 묶어 배포한다. 자동 실행은 최신 dev와 일치할 때만 진행한다. 공용 환경의 requirements.txt와 설치 대상이 다르면 중단한다.
+- Ansible은 `serial: 1`과 `any_errors_fatal: true`를 사용한다. 게이트웨이에서 다른 서버에 도달하는지 확인하고, 해당 서버의 내부 준비 상태를 점검한다. 현재 노드의 기존 WebSocket은 Nginx가 유지한다. 기본 300초 안에 종료되지 않으면 기존 경로를 복원하고 배포를 중단한다.
+- 각 노드의 포트 14201–14203에서 PostgreSQL 조회와 Redis PING이 모두 통과한 후 외부 연결을 받는다. 127.0.0.1:14033의 `/_ready`는 실행 SHA와 워커 포트를, `/_mode`는 신규 연결 처리 상태를 반환한다. `forward`는 다른 호스트로 전달, `offline`은 외부 접수 중단, `local`은 현재 노드 처리를 뜻한다.
+- 새 앱 기동 실패 시 해당 노드에서 이전 소스로 워커 3개를 복구한다. 이미 교체를 완료한 다른 노드는 유지한다. 원인을 해결하고 재실행하면 완료된 노드는 건너뛴다. 외부에서 강제 종료된 뒤 복구되지 않는 노드는 운영자가 확인할 때까지 자동 배포를 보류한다.
+- 같은 SHA를 명시적으로 재기동할 때만 `-e movement_recycle=true`를 사용한다. 배포기 자체는 담당자가 검토한 뒤 별도로 갱신한다.
 
 ### 검증
 
@@ -85,6 +95,7 @@ ansible-playbook -i infra/ansible/inventory.example.yml --syntax-check infra/ans
 python3 infra/ansible/tests/test_handoff.py
 # 각 Movement 호스트에서 확인한다.
 systemctl list-units 'christmas-motion*'
+curl -fsS http://127.0.0.1:14033/_mode
 curl -fsS http://127.0.0.1:14033/_ready
 ```
 
