@@ -176,7 +176,6 @@ class Inventory(models.Model):
 class MarketOrder(models.Model):
     class Product(models.TextChoices):
         NOTE = "NOTE", "쪽지"
-        SNOWBALL = "SNOWBALL", "눈덩이"
         BIG_SNOWBALL = "BIG_SNOWBALL", "큰 눈덩이"
 
     class Status(models.TextChoices):
@@ -218,6 +217,7 @@ class InventoryLedger(models.Model):
         TUTORIAL_NOTE_REWARD = "TUTORIAL_NOTE_REWARD", "튜토리얼 등록 보상"
         PURCHASE = "PURCHASE", "구매"
         NOTE_USE = "NOTE_USE", "쪽지 등록"
+        SNOWBALL_CRAFT = "SNOWBALL_CRAFT", "작은 눈덩이 제작"
         SNOWBALL_FIRE = "SNOWBALL_FIRE", "눈덩이 발사"
         BIG_SNOWBALL_FIRE = "BIG_SNOWBALL_FIRE", "큰 눈덩이 굴리기"
         ADJUSTMENT = "ADJUSTMENT", "보정"
@@ -256,7 +256,7 @@ class InventoryLedger(models.Model):
                   Q(reason_code="PURCHASE", order__isnull=False, note__isnull=True, action_uuid__isnull=True)
                   | Q(reason_code__in=["NOTE_USE", "TUTORIAL_NOTE_REWARD"],
                       order__isnull=True, note__isnull=False, action_uuid__isnull=True)
-                  | Q(reason_code__in=["SNOWBALL_FIRE", "BIG_SNOWBALL_FIRE"],
+                  | Q(reason_code__in=["SNOWBALL_CRAFT", "SNOWBALL_FIRE", "BIG_SNOWBALL_FIRE"],
                       order__isnull=True, note__isnull=True, action_uuid__isnull=False)
                   | Q(reason_code="ADJUSTMENT", order__isnull=True, note__isnull=True, action_uuid__isnull=True)),
             check("event_ledger_adjust_reason",
