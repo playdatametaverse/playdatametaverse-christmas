@@ -60,6 +60,78 @@
     ctx.restore();
   }
 
+  const snowman=window.Image&&new window.Image();
+  if(snowman)snowman.src='assets/seasonal/christmas/painted/snowfight-snowman-v2.webp';
+
+  // Four full poses plus a half-length puddle share the 5-second freeze.
+  const poseMs=5000/4.5;
+  const centers=[277,256,250,281,256];
+  function drawFrozen(ctx,actor,t){
+    if(!snowman?.complete||!snowman.naturalWidth)return false;
+    const elapsed=5000-(actor.combat.frozenUntil-Date.now());
+    const frame=Math.min(4,Math.floor(Math.max(0,elapsed)/poseMs));
+    const right=actor.dir==='right';
+    if(frame>0&&frame<4){
+      ctx.save();
+      if(frame===1){
+        // Align the unscaled face with the enlarged hood opening.
+        const x=right?2.8:-2.8;
+        ctx.beginPath();
+        ctx.ellipse(x,-28,9,8,0,0,Math.PI*2);
+        ctx.clip();
+        ctx.translate(actor.dir==='down'||actor.dir==='up'?x:0,-5);
+      }
+      const drawn=window.CampusAvatars?.draw(ctx,actor,t);
+      ctx.restore();
+      if(!drawn)return false;
+    }
+    ctx.save();
+    if(right)ctx.scale(-1,1);
+    ctx.imageSmoothingEnabled=true;
+    ctx.imageSmoothingQuality='high';
+    const size=frame===4 ? 54 : 65;
+    const height=frame===2 ? 58 : frame===3 ? 54 : size;
+    const y=frame===4 ? -41 : -height*409/512;
+    ctx.drawImage(snowman,frame%3*512,Math.floor(frame/3)*512,512,512,
+      -centers[frame]*size/512,y,size,height);
+    ctx.restore();
+    return frame!==4; // Draw the avatar over the puddle only.
+  }
+
+  // Composite the pose and outline together so the gold never shows through the avatar.
+  let mask,protectedPose;
+  function drawProtection(ctx,actor,t){
+    const left=actor.combat.protectedUntil-Date.now();
+    if(actor.combat.frozen||left<=0||!window.CampusAvatars)return false;
+    const size=window.CampusAvatars.size+8,x=-size/2,y=8-size;
+    if(!mask){
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=size*3;
+      mask=canvas.getContext('2d');
+      protectedPose=canvas.cloneNode().getContext('2d');
+      for(const layer of [mask,protectedPose])layer.setTransform(3,0,0,3,-x*3,-y*3);
+    }
+    mask.clearRect(x,y,size,size);
+    if(!window.CampusAvatars.draw(mask,actor,t))return false;
+    protectedPose.clearRect(x,y,size,size);
+    mask.globalCompositeOperation='source-in';
+    for(const [radius,color] of [[1.3,'#ffb600'],[.7,'#fff6ad']]){
+      mask.fillStyle=color;
+      mask.fillRect(x,y,size,size);
+      for(let i=0;i<8;i++){
+        const angle=i*Math.PI/4;
+        protectedPose.drawImage(mask.canvas,x+Math.cos(angle)*radius,y+Math.sin(angle)*radius,size,size);
+      }
+    }
+    mask.globalCompositeOperation='source-over';
+    window.CampusAvatars.draw(protectedPose,actor,t);
+    ctx.save();
+    if(!reducedMotion.matches)ctx.globalAlpha*=.7+.3*Math.cos(2*Math.PI*left/500);
+    ctx.drawImage(protectedPose.canvas,x,y,size,size);
+    ctx.restore();
+    return true;
+  }
+
   function headSnow(ctx,y){
     for(let i=-2;i<=2;i++)circle(ctx,i*4,y+Math.abs(i),3.3,'#f6ffff');
   }
@@ -73,6 +145,7 @@
       }
       return;
     }
+    if(c.frozen&&snowman?.complete&&snowman.naturalWidth)return;
     ctx.save();
     if(c.frozen){
       ctx.lineJoin='round';ctx.strokeStyle='#ecffff';ctx.lineWidth=1.6;
@@ -86,9 +159,6 @@
         if(c.frozenUntil-Date.now()>4000-i*1450)return;
         ctx.beginPath();for(const [x,y] of path)ctx.lineTo(x,y);ctx.stroke();
       });
-    }else if(c.protectedUntil){
-      ctx.globalAlpha=reducedMotion.matches ? .85:.62+.32*Math.sin(t/130);
-      circle(ctx,0,-17,25,'#fffbd74d');ctx.strokeStyle='#fff6ad';ctx.lineWidth=2;ctx.stroke();
     }else if(c.damage){
       if(Date.now()-c.lastHit<3000)headSnow(ctx,-34);
       if(c.warming&&!reducedMotion.matches){
@@ -272,5 +342,5 @@
     for(const card of panel.querySelectorAll('details'))card.open=false;
     panel.hidden=false;
   }
-  window.CampusSnow={create,actor,guard,setGuides};
+  window.CampusSnow={create,actor,guard,setGuides,drawFrozen,drawProtection};
 })();
