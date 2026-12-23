@@ -1,11 +1,17 @@
 [Unit]
 Description=Christmas {{ item.name }}
-Wants=network-online.target{{ ' christmas-frontend.service' if item.name == 'service' else (' christmas-game.service' if item.name == 'movement' and christmas_has_game else '') }}
-After=network-online.target{{ ' christmas-service.service' if item.name == 'frontend' else (' christmas-movement.service' if item.name == 'game' else '') }}
-{% if item.name == 'frontend' %}
+Wants=network-online.target{{ ' christmas-frontend.service christmas-jobs.service' if item.name == 'service' else '' }}
+After=network-online.target{{ ' christmas-service.service' if item.name in ['frontend', 'jobs'] else '' }}
+{% if item.name in ['frontend', 'jobs'] %}
 PartOf=christmas-service.service
-{% elif item.name == 'game' %}
-PartOf=christmas-movement.service
+{% endif %}
+{% if item.name != 'game' %}
+Wants=christmas-pgbouncer.service
+After=christmas-pgbouncer.service
+{% endif %}
+{% if 'redis' in group_names %}
+Wants=christmas-redis.service
+After=christmas-redis.service
 {% endif %}
 
 [Service]

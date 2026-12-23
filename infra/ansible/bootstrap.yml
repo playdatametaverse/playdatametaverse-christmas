@@ -10,11 +10,18 @@
     christmas_data_dir: /var/lib/christmas
     christmas_env_file: /etc/christmas/app.env
     christmas_game_env_file: /etc/christmas/game.env
-    christmas_role: "{{ 'service' if 'service' in group_names else 'movement' }}"
+    christmas_role: "{{ 'service' if 'service' in group_names else ('movement' if 'movement' in group_names else 'game') }}"
     christmas_has_game: "{{ 'game' in group_names }}"
+    christmas_coordinator: "{{ hostvars[groups['db_coordinator'][0]].ansible_host }}"
+    christmas_redis_host: "{{ hostvars[groups['redis'][0]].ansible_host }}"
+    christmas_movement_port: 14031
+    christmas_pool_port: 16432
+    christmas_redis_port: 16379
     christmas_edge_host: "{{ hostvars[groups['service'][0]].ansible_host }}"
     christmas_public_origin: "http://{{ christmas_edge_host }}:14029"
-    christmas_allowed_hosts: "{{ (['localhost', '127.0.0.1', christmas_edge_host, ansible_host] | unique) | join(',') }}"
+    christmas_domain: bootcampmetaverse.site
+    christmas_allowed_hosts: "{{ (['localhost', '127.0.0.1', christmas_edge_host, ansible_host, christmas_domain] | unique) | join(',') }}"
+    christmas_csrf_origins: "{{ christmas_public_origin }},https://{{ christmas_domain }}"
     christmas_game_subnet: "{{ christmas_edge_host.rsplit('.', 1)[0] }}."
     christmas_units_by_role:
       service:
@@ -24,17 +31,20 @@
         - name: frontend
           directory: frontend
           command: "{{ christmas_venv }}/bin/daphne -b 127.0.0.1 -p 14031 config.asgi:application"
+        - name: jobs
+          directory: backend
+          command: "{{ christmas_venv }}/bin/python manage.py campus_jobs"
       movement:
         - name: movement
           directory: backend
-          command: "{{ christmas_venv }}/bin/daphne -b {{ ansible_host }} -p 14030 config.movement_asgi:application"
-    christmas_game_unit:
-      name: game
-      directory: frontend/minigames/hideout
-      command: /usr/bin/node lan-server.cjs
-    christmas_units: "{{ christmas_units_by_role[christmas_role] + ([christmas_game_unit] if christmas_has_game else []) }}"
+          command: "{{ christmas_venv }}/bin/daphne -b {{ ansible_host }} -p {{ christmas_movement_port }} config.movement_asgi:application"
+      game:
+        - name: game
+          directory: frontend/minigames/hideout
+          command: /usr/bin/node lan-server.cjs
+    christmas_units: "{{ christmas_units_by_role[christmas_role] }}"
     christmas_main_unit: "christmas-{{ christmas_role }}.service"
-    christmas_requirements: "{{ ['backend/requirements.txt', 'frontend/requirements.txt'] if christmas_role == 'service' else ['backend/requirements.txt'] }}"
+    christmas_requirements: "{{ ['backend/requirements.txt', 'frontend/requirements.txt'] if christmas_role == 'service' else ([] if christmas_has_game else ['backend/requirements.txt']) }}"
     christmas_unit_environment:
       - /usr/bin/systemd-run
       - --quiet
@@ -52,8 +62,12 @@
           - groups['service'] | default([]) | length == 1
           - groups['movement'] | default([]) | length == 2
           - groups['game'] | default([]) | length == 1
-          - groups['game'][0] in groups['movement']
-          - group_names | intersect(['service', 'movement']) | length == 1
+          - groups['db_coordinator'] == groups['game']
+          - groups['redis'] | length == 1
+          - groups['redis'][0] in groups['movement']
+          - groups['christmas'] | map('extract', hostvars, 'ansible_host') | unique | length == 4
+          - group_names | intersect(['service', 'movement', 'game']) | length == 1
+          - inventory_hostname not in (groups['db_workers'] | default([]))
           - ansible_facts['distribution'] == 'Ubuntu'
           - ansible_facts['distribution_version'] == '24.04'
 
@@ -65,15 +79,32 @@
         fail_msg: "Set {{ item }} to a non-empty single-line value in vault.local.yml."
         quiet: true
       loop:
-        - christmas_postgres_host
         - christmas_postgres_db
         - christmas_postgres_user
         - christmas_postgres_password
-        - christmas_redis_url
+        - christmas_redis_password
         - christmas_django_secret_key
         - christmas_frontend_secret_key
         - christmas_hideout_shared_secret
       run_once: true
+
+    - name: Check connection parameters
+      ansible.builtin.assert:
+        that:
+          - christmas_redis_password is match('^[0-9a-fA-F]{64}$')
+          - christmas_postgres_db is match('^[A-Za-z_][A-Za-z0-9_]*$')
+          - christmas_postgres_user is match('^[A-Za-z_][A-Za-z0-9_]*$')
+          - christmas_postgres_db != 'pgbouncer'
+          - 0 < (christmas_postgres_port | int) < 65536
+      run_once: true
+      no_log: true
+
+    - name: Check coordinator connectivity from Django hosts
+      ansible.builtin.wait_for:
+        host: "{{ christmas_coordinator }}"
+        port: "{{ christmas_postgres_port }}"
+        timeout: 8
+      when: not christmas_has_game
 
     - name: Read the deploy branch revision
       ansible.builtin.command:
@@ -103,8 +134,9 @@
   tasks:
     - name: Install role-specific packages
       ansible.builtin.apt:
-        name: "{{ ['git', 'python3-venv'] + (['nodejs'] if christmas_has_game else []) + (['nginx'] if christmas_role == 'service' else []) }}"
+        name: "{{ ['git'] + (['nodejs'] if christmas_has_game else ['python3-venv', 'pgbouncer']) + (['redis-server'] if 'redis' in group_names else []) + (['nginx'] if christmas_role == 'service' else []) }}"
         state: present
+        policy_rc_d: 101
         update_cache: true
         cache_valid_time: 3600
 
@@ -157,7 +189,45 @@
         mode: "0755"
         state: directory
 
+    - name: Configure local connection services
+      ansible.builtin.import_tasks: connections.yml
+      when: not christmas_has_game
+
+    - name: Refresh only public web settings on an existing service host
+      tags: [never, web_domain]
+      when: christmas_role == 'service'
+      block:
+        - name: Update allowed hosts and trusted origins without touching secrets
+          ansible.builtin.lineinfile:
+            path: "{{ christmas_env_file }}"
+            regexp: "^{{ item.key }}="
+            line: "{{ item.key }}={{ item.value | to_json }}"
+            create: false
+          loop:
+            - {key: FRONTEND_ALLOWED_HOSTS, value: "{{ christmas_allowed_hosts }}"}
+            - {key: DJANGO_ALLOWED_HOSTS, value: "{{ christmas_allowed_hosts }}"}
+            - {key: DJANGO_CSRF_TRUSTED_ORIGINS, value: "{{ christmas_csrf_origins }}"}
+          diff: false
+          notify: Restart application
+
+        - name: Apply web settings before testing the tunnel origin
+          ansible.builtin.meta: flush_handlers
+
+        - name: Verify the signup page through the local tunnel listener
+          ansible.builtin.uri:
+            url: http://127.0.0.1:14029/accounts/signup/
+            headers:
+              Host: "{{ christmas_domain }}"
+              X-Forwarded-Proto: https
+            use_proxy: false
+            follow_redirects: none
+          register: signup_probe
+          until: signup_probe.status | default(0) == 200
+          retries: 10
+          delay: 2
+
     - name: Write the role environment file
+      when: not christmas_has_game
       ansible.builtin.template:
         src: templates/christmas.env.j2
         dest: "{{ christmas_env_file }}"
@@ -168,7 +238,7 @@
       diff: false
       notify: Restart application
 
-    - name: Write the game environment file on its movement host
+    - name: Write the game environment file on the game host
       ansible.builtin.template:
         src: templates/christmas.game.env.j2
         dest: "{{ christmas_game_env_file }}"
@@ -180,30 +250,19 @@
       diff: false
       notify: Restart application
 
+    - name: Check application login via PgBouncer
+      ansible.builtin.command:
+        argv: "{{ christmas_unit_environment + ['-c', lookup('file', 'files/check_connection.py')] }}"
+      changed_when: false
+      when: not christmas_has_game
+
     - name: Verify the shared Redis connection before starting Django
+      when: not christmas_has_game
       ansible.builtin.command:
         argv: >-
           {{ christmas_unit_environment + ['-c',
           'import os, redis; redis.Redis.from_url(os.environ["CAMPUS_REDIS_URL"], socket_connect_timeout=5, socket_timeout=5).ping()'] }}
       changed_when: false
-      no_log: true
-
-    - name: Check whether the existing PostgreSQL schema is current
-      ansible.builtin.command:
-        argv: "{{ christmas_unit_environment + ['manage.py', 'migrate', '--check', '--noinput'] }}"
-      when: christmas_role == 'service'
-      register: christmas_schema
-      changed_when: false
-      failed_when: christmas_schema.rc != 0 and not (christmas_apply_migrations | default(false) | bool)
-      no_log: true
-
-    - name: Apply reviewed migrations when explicitly requested
-      ansible.builtin.command:
-        argv: "{{ christmas_unit_environment + ['manage.py', 'migrate', '--noinput'] }}"
-      when:
-        - christmas_role == 'service'
-        - christmas_schema.rc != 0
-        - christmas_apply_migrations | default(false) | bool
       no_log: true
 
     - name: Install application systemd units
@@ -258,14 +317,22 @@
         state: started
       when: christmas_role == 'service'
 
-    - name: Wait for the movement endpoint
+    - name: Set up the optional managed tunnel on the service host
+      ansible.builtin.import_tasks: cloudflared.yml
+      when:
+        - christmas_role == 'service'
+        - christmas_cloudflared_token | default('') | length > 0
+
+    - name: Check movement endpoints from the Nginx host
+      delegate_to: "{{ groups['service'][0] }}"
+      become: false
       ansible.builtin.wait_for:
-        host: "{{ ansible_host }}"
-        port: 14030
+        host: "{{ hostvars[inventory_hostname].ansible_host }}"
+        port: "{{ christmas_movement_port }}"
         timeout: 30
       when: christmas_role == 'movement'
 
-    - name: Wait for the game endpoint on its movement host
+    - name: Wait for the game endpoint on the game host
       ansible.builtin.wait_for:
         host: "{{ ansible_host }}"
         port: 14046

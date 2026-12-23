@@ -1,28 +1,16 @@
+map "$server_addr:$http_x_forwarded_proto" $christmas_web_scheme {
+    default http;
+    "127.0.0.1:https" https;
+}
+
 map $http_upgrade $christmas_connection {
     default upgrade;
     '' close;
 }
 
-upstream christmas_movement {
-{% for host in groups['movement'] %}
-    server {{ hostvars[host].ansible_host }}:14030;
-{% endfor %}
-}
-
-server {
-    listen 127.0.0.1:14032;
-    location / {
-        proxy_pass http://christmas_movement;
-        proxy_http_version 1.1;
-        proxy_set_header Host $http_host;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection $christmas_connection;
-        proxy_read_timeout 3600s;
-    }
-}
-
 server {
     listen {{ ansible_host }}:14029;
+    listen 127.0.0.1:14029;
     location /static/ {
         alias {{ christmas_app_dir }}/frontend/staticfiles/;
     }
@@ -30,7 +18,7 @@ server {
         proxy_pass http://127.0.0.1:14031;
         proxy_http_version 1.1;
         proxy_set_header Host $http_host;
-        proxy_set_header X-Forwarded-Proto http;
+        proxy_set_header X-Forwarded-Proto $christmas_web_scheme;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $christmas_connection;
         proxy_read_timeout 3600s;

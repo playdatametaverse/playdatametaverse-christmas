@@ -15,6 +15,24 @@ all:
             movement02:
               ansible_host: 192.0.2.81
               ansible_user: movement02-user
+        redis:
+          hosts:
+            movement01:
         game:
           hosts:
-            movement02:
+            game01:
+              ansible_host: 192.0.2.82
+              ansible_user: game-user
+    database:
+      children:
+        db_coordinator:
+          hosts:
+            game01:
+        db_workers:
+          hosts:
+            worker01:
+              ansible_host: 192.0.2.83
+              ansible_user: Playdata
+            worker02:
+              ansible_host: 192.0.2.101
+              ansible_user: Playdata

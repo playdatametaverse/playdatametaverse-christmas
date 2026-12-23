@@ -1,0 +1,90 @@
+---
+- name: Create a dedicated PgBouncer account
+  ansible.builtin.user:
+    name: christmas-pool
+    system: true
+    create_home: false
+    shell: /usr/sbin/nologin
+
+- name: Write the local PgBouncer login
+  ansible.builtin.copy:
+    dest: /etc/christmas/pool.users
+    content: |
+      "{{ christmas_postgres_user }}" "{{ christmas_postgres_password | replace('"', '""') }}"
+    owner: christmas-pool
+    mode: "0600"
+  no_log: true
+  diff: false
+  register: pool_login
+
+- name: Forward only the application database to the coordinator
+  ansible.builtin.copy:
+    dest: /etc/christmas/pgbouncer.ini
+    mode: "0644"
+    content: |
+      [databases]
+      {{ christmas_postgres_db }} = host={{ christmas_coordinator }} port={{ christmas_postgres_port }} dbname={{ christmas_postgres_db }}
+      [pgbouncer]
+      listen_addr = 127.0.0.1
+      listen_port = {{ christmas_pool_port }}
+      unix_socket_dir =
+      auth_type = scram-sha-256
+      auth_file = /etc/christmas/pool.users
+      pool_mode = session
+  register: pool_config
+
+- name: Configure shared Redis on movement01
+  ansible.builtin.copy:
+    dest: /etc/christmas/redis.conf
+    owner: redis
+    mode: "0600"
+    content: |
+      bind 127.0.0.1 {{ christmas_redis_host }}
+      port {{ christmas_redis_port }}
+      protected-mode yes
+      requirepass {{ christmas_redis_password }}
+      dir /var/lib/christmas-redis
+      daemonize no
+  no_log: true
+  diff: false
+  register: redis_config
+  when: "'redis' in group_names"
+
+- name: Install dedicated connection service units
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/christmas-{{ item }}.service"
+    mode: "0644"
+    content: |
+      [Unit]
+      Wants=network-online.target
+      After=network-online.target
+      [Service]
+      User={{ 'redis' if item == 'redis' else 'christmas-pool' }}
+      StateDirectory=christmas-{{ item }}
+      ExecStart={{ '/usr/bin/redis-server /etc/christmas/redis.conf' if item == 'redis' else 'pgbouncer /etc/christmas/pgbouncer.ini' }}
+      Restart=on-failure
+      RestartSec=3
+      NoNewPrivileges=true
+      [Install]
+      WantedBy=multi-user.target
+  loop: "{{ ['pgbouncer'] + (['redis'] if 'redis' in group_names else []) }}"
+  register: connection_units
+
+- name: Start or refresh connection services
+  ansible.builtin.systemd_service:
+    name: "christmas-{{ item.item }}.service"
+    enabled: true
+    daemon_reload: true
+    state: "{{ 'restarted' if item.changed or (redis_config.changed if item.item == 'redis' else pool_config.changed or pool_login.changed) else 'started' }}"
+  loop: "{{ connection_units.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Wait for the local pool and shared Redis
+  ansible.builtin.wait_for:
+    host: "{{ item.host }}"
+    port: "{{ item.port }}"
+    timeout: 30
+  loop:
+    - {host: 127.0.0.1, port: "{{ christmas_pool_port }}"}
+    - {host: "{{ christmas_redis_host }}", port: "{{ christmas_redis_port }}"}
