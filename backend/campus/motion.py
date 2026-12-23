@@ -193,6 +193,8 @@ def ground_vector(active_world, dx, dy):
 
 
 class MotionController:
+    tutorial_locked = False
+
     def __init__(self, position):
         self.pose={**position,'moving':False,'running':False,'guarding':False}
         self.aim=position['dir']
@@ -297,7 +299,8 @@ class MotionController:
                 if not dx: actor['dir']=vertical
                 elif not dy or not was_moving or actor['dir'] not in {horizontal,vertical}: actor['dir']=horizontal
                 vx,vy=ground_vector(active_world,dx,dy)
-                movement_speed=SPEED*(RUN_SPEED_MULTIPLIER if 'shift' in keys else 1)
+                run_multiplier = 2 if self.tutorial_locked else RUN_SPEED_MULTIPLIER
+                movement_speed=SPEED*(run_multiplier if 'shift' in keys else 1)
                 active_world.move(actor,vx*movement_speed*seconds,vy*movement_speed*seconds)
                 actor['running']=actor['moving'] and 'shift' in keys
             elif self.route and not self.interior:
@@ -310,7 +313,7 @@ class MotionController:
                 elif length:
                     active_world.move(actor,dx/length*distance,dy/length*distance)
         if not self.interior:
-            if self.pose['floor']=='campus' and now-self.last_classroom_transition>=CLASSROOM_TRANSITION_DELAY:
+            if not self.tutorial_locked and self.pose['floor']=='campus' and now-self.last_classroom_transition>=CLASSROOM_TRANSITION_DELAY:
                 for gate in geometry()['gates']:
                     # Open classroom thresholds do not depend on a door state.
                     if previous['y']>=gate['y'] or self.pose['y']<gate['y']:
@@ -329,7 +332,7 @@ class MotionController:
                 portal=next((row for row in self.world.data['portals'] if row['objectId']==self.ignored_portal),None)
                 if portal is None or not inside(portal,self.pose['x'],self.pose['y']):
                     self.ignored_portal=None
-            if not self.interior and not self.pending_transfer and not self.ignored_portal and now-self.last_portal>=1.2:
+            if not self.tutorial_locked and not self.interior and not self.pending_transfer and not self.ignored_portal and now-self.last_portal>=1.2:
                 portal=next((row for row in self.world.data['portals'] if inside(row,self.pose['x'],self.pose['y'])),None)
                 if portal:
                     events.append(self.offer_transfer(portal['objectId']))
@@ -358,6 +361,8 @@ class MotionController:
         self.aim=self.pose['dir']
 
     def command(self, action, data):
+        if self.tutorial_locked and action not in ('navigate', 'cancel_exit'):
+            raise ControlError('튜토리얼 완료 후 이용 가능')
         if action=='quick_travel':
             raise ControlError('이번 행사에서는 빠른 이동을 이용할 수 없어요.')
         if action=='prepare_transfer':

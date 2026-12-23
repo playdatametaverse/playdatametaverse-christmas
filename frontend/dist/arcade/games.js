@@ -100,8 +100,8 @@ function bonus(board){
  }
  return extra
 }
-function setupMatch(){
- g.board=freshBoard();g.sel=null
+function setupMatch(board=freshBoard()){
+ g.board=board;g.sel=null
  $('game').innerHTML='<div class="grid" id="tiles">'+g.board.map((_,i)=>'<button class="tile" tabindex="-1" data-i="'+i+'"></button>').join('')+'</div>'
  paintTiles()
  note('두 칸을 클릭하거나 이웃한 칸으로 드래그하세요.')
@@ -136,6 +136,11 @@ function exchange(i,j,elapsed=now()-g.begin){
  if(g.first){
   if(!g.first.includes(i)||!g.first.includes(j)||i===j)return
   if(parent.CampusClosing?.remaining()<=0)return;
+  if(tutorialSession){
+   g.lock=true;g.awaitingFirst=true
+   tutorialSession.firstSwap([i,j])
+   return
+  }
   return measureTutorial(i,j)
  }
  if(elapsed>=g.end-g.begin)return
@@ -176,6 +181,7 @@ function unlockBoard(){
   paintTiles();cover('')
   const pause=now()-g.pauseStart
   g.paused+=pause;g.end+=pause;g.pauseStart=0
+  tutorialSession?.reshuffle()
   const next=matches(g.board)
   if(next.size)collect(next,1)
   else{g.lock=false;note('새 배치에서 계속해요.')}

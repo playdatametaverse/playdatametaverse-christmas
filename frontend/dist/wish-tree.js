@@ -284,6 +284,11 @@ function acknowledge(id) {
   if (!id || closed) return;
   return api('requests/'+id+'/ack/','POST',{}).catch(()=>{});
 }
+function rewardAmount(result) {
+  const count = result.reward_snowballs;
+  return result.reward_status==='DONE' && Number.isInteger(count) && count>=0 && count<=50
+    ? '100조각 · 작은 눈덩이 '+count+'개' : '';
+}
 async function reconnectTree() {
   if (pending) return recover();
   await load();
@@ -311,7 +316,7 @@ async function reconnectTree() {
       item.status==='FAILED' ? '등록 실패 · '+item.message :
       item.reward_status==='PENDING' ? '등록 완료 · 보상 지급 대기 중' :
       item.reward_status==='FAILED' ? '등록 완료 · 보상 확인 필요' :
-      item.reward_status==='DONE' ? '첫 등록 완료 · 보상을 받았어요.' : '소원트리에 쪽지를 걸었어요.';
+      item.reward_status==='DONE' ? '첫 등록 완료 · '+(rewardAmount(item) || '보상을 받았어요.') : '소원트리에 쪽지를 걸었어요.';
     preview.append(line);
   }
   $('retryPost').hidden = $('newNote').hidden = true;
@@ -335,7 +340,8 @@ async function finish(result, entry) {
     }
     showResultAtDeadline(result.status==='FAILED' ? '쪽지가 등록되지 않았어요.' :
       result.reward_status==='PENDING' ? '쪽지를 등록했어요. 보상 지급 대기 중이에요.' :
-      result.reward_status==='FAILED' ? '쪽지를 등록했어요. 보상 확인이 필요해요.' : '쪽지를 등록했어요.');
+      result.reward_status==='FAILED' ? '쪽지를 등록했어요. 보상 확인이 필요해요.' :
+      rewardAmount(result) || '쪽지를 등록했어요.');
     acknowledge(result.request_uuid);
     return;
   }
@@ -374,6 +380,8 @@ async function finish(result, entry) {
   }
   if (result.first_registration && tutorial_completed && result.reward_status!=='NONE') {
     host?.completed({request_uuid:result.request_uuid,reward_status:result.reward_status});
+    $('rewardAmount').textContent=rewardAmount(result);
+    $('rewardAmount').hidden=!$('rewardAmount').textContent;
     $('reward').textContent=result.reward_status==='PENDING'?'보상 지급 대기 중이에요.':
       result.reward_status==='FAILED'?'지급 상태를 확인해 주세요.':'보상을 받았어요.';
     $('complete').showModal();
@@ -467,7 +475,12 @@ $('send').onclick = () => run(async()=>{
     await send(entry);
   } finally { field.readOnly=nick.readOnly=false; }
 });
-$('write').onclick = () => run(()=>pending ? recover() : !page ? reconnectTree() : write());
+$('write').onclick = () => run(()=>{
+  if (pending) return recover();
+  if (!page) return reconnectTree();
+  if (!state?.tutorial_completed) host?.writing?.();
+  return write();
+});
 function tools() {
   $('deleteNote').hidden=detail.can_delete!==true;
   $('total').textContent=detail.heart_count;

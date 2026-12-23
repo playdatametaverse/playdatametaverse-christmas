@@ -35,7 +35,7 @@ def find_order(user, request_uuid):
                                       request_uuid=request_uuid).first()
 
 
-def purchase(user, product_code, unit_qty, request_uuid, *, received_at=None):
+def purchase(user, product_code, unit_qty, request_uuid, *, received_at=None, tutorial_only=False):
     """Return (order, created). A refusal is an order too, so a repeated request gets the same answer."""
     from christmas.closing import schedule
     from christmas.models import PendingResult
@@ -55,16 +55,22 @@ def purchase(user, product_code, unit_qty, request_uuid, *, received_at=None):
                 raise PointError('이미 다른 상품이나 수량으로 처리한 요청 번호입니다.', 'request_conflict', 409)
             return order, False
         field, _, limit = ITEMS[product['item']]
+        member = Participant.objects.select_for_update().filter(event_id=inventory.event_id, user=user)
+        guarded = tutorial_only or settings.CHRISTMAS_TUTORIAL_MODE == 'integration'
+        step = member.values_list('tutorial_step', flat=True).first() if guarded else None
+        tutorial_note = step == 'GAME01_DONE' and product_code == 'NOTE'
         reject_reason = None
         if window and not window['open']:
             reject_reason = MarketOrder.RejectReason.CLOSED
+        elif guarded and not tutorial_note and (tutorial_only or step != 'COMPLETED'):
+            reject_reason = MarketOrder.RejectReason.NOT_ALLOWED
         elif wallet.balance < price:
             reject_reason = MarketOrder.RejectReason.INSUFFICIENT_SHARD
         elif getattr(inventory, field) + unit_qty > limit:
             reject_reason = MarketOrder.RejectReason.LIMIT_EXCEEDED
         # The first note moves the tutorial on; the wish tree accepts a first registration only after this (DB-07 5).
-        is_tutorial = reject_reason is None and product_code == 'NOTE' and bool(Participant.objects.filter(
-            event_id=inventory.event_id, user=user, tutorial_step=Participant.TutorialStep.GAME01_DONE,
+        is_tutorial = reject_reason is None and product_code == 'NOTE' and bool(member.filter(
+            tutorial_step=Participant.TutorialStep.GAME01_DONE,
         ).update(tutorial_step=Participant.TutorialStep.NOTE_BOUGHT, updated_at=timezone.now()))
         order = MarketOrder.objects.create(
             user=user, inventory=inventory, request_uuid=request_uuid, product_code=product_code,

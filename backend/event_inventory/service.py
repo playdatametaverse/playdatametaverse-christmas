@@ -41,6 +41,17 @@ def parse_uuid(value):
         raise InventoryError('원본 번호나 요청 번호를 확인해 주세요.', 'invalid_source') from None
 
 
+def tutorial_reward_snowballs(event_id, user_id, note_id):
+    """A capped award of zero is a receipt, not a missing payment."""
+    return InventoryLedger.objects.filter(
+        user_id=user_id, inventory__event_id=event_id, inventory__user_id=user_id,
+        note_id=note_id, reason_code='TUTORIAL_NOTE_REWARD',
+    ).filter(
+        Q(snowball_delta=50, snowball_after__gte=50)
+        | Q(snowball_after=1000, snowball_delta__range=(0, 49))
+    ).values_list('snowball_delta', flat=True).first()
+
+
 def ensure_inventory(user):
     # The season UUID the snow arena already reads; both must point at the same event.
     event_uuid = settings.SNOW_ARENA_EVENT_UUID

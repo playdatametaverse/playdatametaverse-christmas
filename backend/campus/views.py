@@ -13,6 +13,7 @@ from django.views.decorators.http import require_safe
 from accounts.models import get_avatar, get_nickname, needs_profile_setup
 from .menu_images import FILE_NAME, IMAGE_TYPES, latest_menu, storage_root
 from .positions import get_position
+from . import tutorial_runtime
 from direct_messages.service import configuration as message_configuration
 
 
@@ -29,7 +30,8 @@ def map_view(request):
         "view_config": {"operatingWindow": getattr(request, "event_window", None),
             "serverTime": timezone.now(), "canZoom": request.user.is_staff,
             "privateMessages": message_configuration(request.user),
-            "guidePending": bool(profile and not profile.guide_completed),
+            "tutorial": tutorial_runtime.view_config(),
+            "guidePending": bool(profile and not profile.guide_completed and not tutorial_runtime.enabled()),
             "guideCompleteUrl": reverse("accounts-api:guide-complete")},
         "presence_config": {"movementSocketPath": "/ws/movement/", "chatSocketPath": "/ws/chat/", "loginUrl": reverse("accounts:login"),
             "hideoutPort": int(os.environ.get("HIDEOUT_PORT", "14046")),

@@ -172,6 +172,7 @@
   document.addEventListener('visibilitychange',resume);
   window.CampusMarket={
     finishAtClose(){
+      if(!pending && window.CampusTutorial?.orderId)pending=window.CampusTutorial.orderId;
       if(!pending)return null;
       const result=new Promise(resolve=>{settleOrder=resolve;});
       if(!checking)check();

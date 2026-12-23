@@ -14,18 +14,27 @@ def main():
     parser.add_argument("--backend-port", type=int, default=14030)
     parser.add_argument("--bind", default="0.0.0.0")
     parser.add_argument("--migrate", action="store_true", help="Explicitly apply reviewed database migrations")
+    parser.add_argument("--tutorial", choices=("integration",))
+    parser.add_argument("--check-tutorial", action="store_true", help="Check tutorial wiring without starting servers")
     options = parser.parse_args()
+    if options.check_tutorial and not options.tutorial:
+        parser.error("--check-tutorial requires --tutorial")
+    if options.tutorial and options.migrate:
+        parser.error("Run reviewed migrations separately from the tutorial launcher")
+    if options.tutorial:
+        options.bind = "127.0.0.1"
     ports = (options.frontend_port, options.backend_port)
     if len(set(ports)) != 2 or any(not 1 <= port <= 65535 for port in ports):
         parser.error("Choose different ports between 1 and 65535; the two service ports must differ")
-    for port in ports:
+    for port in (() if options.check_tutorial else ports):
         with socket.socket() as listener:
             try:
-                listener.bind(("0.0.0.0", port))
+                listener.bind(("127.0.0.1" if options.tutorial else "0.0.0.0", port))
             except OSError:
                 parser.exit(1, f"Port {port} is already in use. Use the running server or stop it before restarting.\n")
     root = Path(__file__).resolve().parent
-    subprocess.run(["node", "frontend/tools/build-christmas-map.cjs"], cwd=root, check=True)
+    if not options.tutorial:
+        subprocess.run(["node", "frontend/tools/build-christmas-map.cjs"], cwd=root, check=True)
     from dotenv import load_dotenv
     load_dotenv(root / ".env", override=False)
     env = os.environ.copy()
@@ -34,6 +43,12 @@ def main():
     env["BACKEND_URL"] = f"http://127.0.0.1:{options.backend_port}"
     # Keep HTTP/session and movement transport on the same backend.
     env["MOVEMENT_BACKEND_URL"] = env["BACKEND_URL"]
+    if options.tutorial:
+        env.update(CHRISTMAS_TUTORIAL_MODE=options.tutorial,
+                   DJANGO_SETTINGS_MODULE="config.settings", PYTHONUTF8="1")
+        check = subprocess.run([sys.executable, "-m", "campus.tutorial_launch"], cwd=root / "backend", env=env)
+        if check.returncode or options.check_tutorial:
+            return check.returncode
     if options.migrate:
         subprocess.run([sys.executable, "manage.py", "migrate", "--noinput"],
                        cwd=root / "backend", env=env, check=True)
@@ -43,7 +58,7 @@ def main():
                    cwd=root / "backend", env=env, check=True)
     processes = []
     try:
-        if env.get("SNOW_ARENA_EVENT_UUID", "").strip():
+        if options.tutorial or env.get("SNOW_ARENA_EVENT_UUID", "").strip():
             processes.append(subprocess.Popen([sys.executable, "manage.py", "reconcile_event", "--watch"],
                 cwd=root / "backend", env=env))
         processes.append(subprocess.Popen([sys.executable, "run-campus.py", "--port",

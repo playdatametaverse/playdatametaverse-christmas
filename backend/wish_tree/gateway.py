@@ -123,6 +123,9 @@ class ChristmasGateway:
         PendingResult.objects.get_or_create(event_id=self.event, user_id=ctx.user,
                                             request_kind="TUTORIAL_REWARD", note_id=note_id)
 
+    def reward_snowballs(self, ctx, note_id):
+        return inventory_service().tutorial_reward_snowballs(self.event, ctx.user, note_id)
+
     def reward_status(self, ctx, note_id):
         pending = PendingResult.objects.filter(
             event_id=self.event, user_id=ctx.user, request_kind="TUTORIAL_REWARD", note_id=note_id,

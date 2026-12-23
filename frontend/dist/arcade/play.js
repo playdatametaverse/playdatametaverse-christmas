@@ -7,6 +7,7 @@ const tips=['','이웃한 두 칸을 클릭하거나 드래그해 가로·세로
 '방향키를 한 번씩 눌러 선물을 집까지 밀어 주세요. 한 건당 100점, 같은 집에 여러 번 배달할 수 있어요. 나무와 모서리에 주의하세요.',
 '빨간 손잡이를 잡고 축 주위를 돌리세요. 어느 방향이든 한 바퀴에 10%p씩 녹아요. 0.2초 넘게 멈추면 초당 10%p씩 다시 얼어요.']
 
+let tutorialSession=null;
 let n=Number(location.hash.slice(1)),phase='map',g=null,action='';
 const play=()=>phase==='play', active=()=>play()||phase==='settle';
 function btn(label,fn,cls=''){return '<button class="'+cls+'" onclick="'+fn.replaceAll('"','&quot;')+'">'+label+'</button>'}
@@ -53,7 +54,7 @@ function intro(i){
   <h2>${names[i]}</h2><div class="limits">${limitSeconds()}초　·　${['','클릭 또는 드래그','마우스 드래그','방향키 또는 화면 버튼','마우스 회전'][i]}</div>
   <p>${tips[i]}</p></div>${rankings(WinterProgress.game(i))}</section>
 
-  <div class="actions">${i===1&&!WinterProgress.tutorialDone?btn('첫 교환 튜토리얼','start(true)'):''}${primary('게임 시작','start()')}</div>`
+  <div class="actions">${i===1&&!parent.CampusTutorial&&!WinterProgress.tutorialDone?btn('첫 교환 튜토리얼','start(true)'):''}${primary('게임 시작','start()')}</div>`
 }
 function gameLayer(){
  return `<div class="hud"><span>${n===4?'<i class="thermo"></i>':art(11)}<b id="score" aria-label="${n===4?'해동률':'점수'}"></b></span><span>${art(15)}<b id="clock" aria-label="남은 시간">${limitSeconds().toFixed(1)}초</b></span></div>
@@ -111,15 +112,17 @@ function closeGame(){
 }
 function leave(){
  if(['settle','saving','restarting'].includes(phase))return
+ if(tutorialSession&&(closing||phase==='retry'))return
  if(play()&&closing)return closeGame()
  if(play())return confirmRound('exit')
  closeGame()
 }
 modal.oncancel=e=>{e.preventDefault();leave()}
 function confirmRound(kind){
- if(!play()||!live())return
+ if(!play()||!live()||g.awaitingFirst)return
  action=kind
- ask.innerHTML='<h2>'+(kind==='exit'?'게임을 닫을까요?':'다시 시작할까요?')+'</h2><p>이번 판의 진행 상황은 사라져요.<br>남은 시간은 계속 흘러요.</p><div class="actions">'+btn('취소','ask.close()')+primary('확인','accept()')+'</div>'
+ const timerHint=g.first?'아직 첫 교환 전이에요.':'남은 시간은 계속 흘러요.'
+ ask.innerHTML='<h2>'+(kind==='exit'?'게임을 닫을까요?':'다시 시작할까요?')+'</h2><p>이번 판의 진행 상황은 사라져요.<br>'+timerHint+'</p><div class="actions">'+btn('취소','ask.close()')+primary('확인','accept()')+'</div>'
 
  ask.showModal()
 }
@@ -127,6 +130,7 @@ async function accept(){
  if(!live())return
  ask.close()
  let again=action==='restart'
+ if(tutorialSession){phase='ended';return tutorialSession.quit()}
  phase='restarting'
  await abandon(g)
  phase='ended'
@@ -145,10 +149,10 @@ function start(tutorial=false){
  if(closing||parent.CampusClosing?.remaining()<=0)return;
  if(!['intro','result','ended'].includes(phase))return;
  ask.close();phase='ready'
- g={inputs:[],tutorial:tutorial&&n===1&&!WinterProgress.tutorialDone,score:0,begin:now()+2000,end:0,paused:0,lock:false,heat:0,turns:0,moves:0}
+ g={inputs:[],tutorial:tutorial&&n===1&&(!!tutorialSession||!WinterProgress.tutorialDone),score:0,begin:now()+2000,end:0,paused:0,lock:false,heat:0,turns:0,moves:0}
  show(gameLayer())
  document.querySelector('.restart').disabled=true
- if(g.tutorial)beginRound()
+ if(g.tutorial&&!tutorialSession)beginRound()
 }
 function updateScore(){
  $('score').textContent=n===4?Math.floor(g.heat)+'%':String(g.score).padStart(6,'0')
@@ -159,9 +163,38 @@ function cover(s){
  if(s==='GO!'){pulse(2);$('game').classList.add('go')}
 }
 
+async function saveTutorial(){
+ if(phase==='saving')return
+ phase='saving'
+ if($('cover'))cover('검증 중')
+ else show('<div class="gameInfo"><h2>게임 결과 확인 중</h2></div>')
+ try{
+  const verified=await sendRound(g.campusPlay+'/finish',{inputs:g.inputs,value:g.score})
+  phase='result'
+  if(closing){
+   show('<div class="gameInfo"><h2>게임 기록 저장 완료</h2></div>')
+   parent.CampusClosing.arcadeFinished()
+  }else tutorialSession.finish(verified.value)
+ }catch(error){
+  phase='retry'
+  if(closing){
+   show('<div class="gameInfo"><h2>게임 결과 확인 필요</h2></div>')
+   parent.CampusClosing.arcadeFinished()
+  }else if(error.status===422||error.status===409){
+   tutorialSession.rejected(error.message)
+  }else{
+   show('<div class="gameInfo"><h2>게임 결과 확인 중</h2><p>같은 판의 결과를 다시 전송할 수 있어요.</p></div>'+
+    '<div class="actions">'+primary('재시도','saveTutorial()')+btn('결과 확인','tutorialSession.checkResult()')+'</div>')
+  }
+ }
+}
 async function finish(heatTime){
  if(!active())return;
  ask.close();
+ if(tutorialSession){
+  if(g.campusPlay)return saveTutorial()
+  phase='result';return tutorialSession.finish(g.score)
+ }
  phase='saving';
  cover('검증 중')
  const success=heatTime!=null;
@@ -224,4 +257,47 @@ document.addEventListener('keydown',e=>{
 
  }
 })
-openGame(n)
+if(location.hash==='#tutorial-01'){
+ // The campus owns the round, the clock and settlement. Never credit WinterProgress here.
+ window.CampusMatch01={
+  prepare(){
+   seed=crypto.getRandomValues(new Uint32Array(1))[0]
+   const board=freshBoard()
+   return {board:board.map(v=>ornaments.indexOf(v)).join(''),first:availablePair(board)}
+  },
+  mount(round,hooks){
+   if(tutorialSession||typeof round.board!=='string'||!/^[0-5]{49}$/.test(round.board))throw Error('Invalid tutorial board')
+   const board=Array.from(round.board,v=>ornaments[+v])
+   if(Number.isInteger(round.seed)){
+    // Advance the same generator through initial layout before any refill.
+    seed=round.seed
+    if(freshBoard().some((v,i)=>v!==board[i]))throw Error('Tutorial layout mismatch')
+   }
+   const pair=round.first
+   if(matches(board).size||!Array.isArray(pair)||pair.length!==2||
+      !pair.every(i=>Number.isInteger(i)&&i>=0&&i<49)||!adjacent(...pair,side))throw Error('Invalid first swap')
+   const swapped=board.slice()
+   swapCells(swapped,...pair)
+   if(!matches(swapped).size)throw Error('First swap must score')
+   tutorialSession=hooks
+   n=1;phase='intro';start(true)
+   // The campus already owns this round. Do not start another arcade session.
+   g.first=pair;g.end=Infinity
+   if(Number.isInteger(round.seed))g.campusPlay=round.id
+   setupMatch(board);updateScore()
+   phase='play';modal.dataset.stage='play';cover('')
+   document.querySelector('.restart').hidden=true
+   note('반짝이는 두 칸을 서로 바꿔 보세요. 첫 수집부터 30초예요!')
+   return {
+    acceptFirst(ms){
+     if(!g.first)return
+     const cells=g.first
+     g.awaitingFirst=false;g.first=null;g.begin=now();g.end=g.begin+Math.max(0,ms)
+     exchange(...cells,0)
+    },
+    syncTime(ms){g.end=now()+Math.max(0,ms)},
+    requestExit(){if(!ask.open&&!g.awaitingFirst)leave()}
+   }
+  }
+ }
+}else openGame(n)

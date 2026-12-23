@@ -69,6 +69,15 @@ class Command(BaseCommand):
                         reconcile(pk, user_id)
                     except Exception:
                         logging.exception('Settlement deferred for %s', pk)
+                if settings.CHRISTMAS_TUTORIAL_MODE == "integration":
+                    from campus.tutorial_game import recover
+                    users = pending_rows().filter(status="PENDING", request_kind__in=("GAME_RESULT", "GAME_REWARD"),
+                        play__play_kind="TUTORIAL", play__evidence__campus=True).values_list("user_id", flat=True).distinct()
+                    for user_id in users:
+                        try:
+                            recover(user_id)
+                        except Exception:
+                            logging.exception("Tutorial settlement deferred for %s", user_id)
             except Exception:
                 logging.exception('Could not read pending settlements')
             finally:

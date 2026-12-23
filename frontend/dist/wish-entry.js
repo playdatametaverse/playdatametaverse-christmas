@@ -159,6 +159,8 @@
         refreshSnow();
       }
     },
+    showsCompletion: true,
+    writing() { window.dispatchEvent(new Event("wish-tree:write")); },
     completed(detail) { window.dispatchEvent(new CustomEvent("wish-tree:completed", {detail})); }
   };
   window.addEventListener('wish-tree:session-end', clear);

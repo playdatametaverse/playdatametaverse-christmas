@@ -7,6 +7,7 @@ from points.views import body, endpoint
 from . import service
 
 REJECTIONS = {
+    'NOT_ALLOWED': ('tutorial_restricted', '현재 튜토리얼 단계에서는 이 상품을 구매할 수 없어요.'),
     'INSUFFICIENT_SHARD': ('insufficient_points', '조각이 부족해요.'),
     'CLOSED': ('event_closed', '운영 시간이 끝났어요.'),
     'LIMIT_EXCEEDED': ('limit_exceeded', '보유 한도를 넘어 구매할 수 없어요.'),

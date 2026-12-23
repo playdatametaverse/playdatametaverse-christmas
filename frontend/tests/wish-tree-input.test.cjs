@@ -15,17 +15,30 @@ function writer() {
   const draft = {};
   const parent = {CampusWishTree: {blocking: true, draft}};
   // 작성 폼만 검사하므로 트리 배경 로딩과 마감 타이머는 실행하지 않는다.
-  vm.runInNewContext(fs.readFileSync(require.resolve('../dist/wish-tree.js'), 'utf8'), {
+  const context = {
     window: new EventTarget(), parent, document, setInterval() {},
     layout: null, loadArt: () => new Promise(() => {})
-  });
+  };
+  vm.runInNewContext(fs.readFileSync(require.resolve('../dist/wish-tree.js'), 'utf8'), context);
   const text = get('text'), nick = get('nickname');
   function input(field, value, isComposing = false) {
     field.value = value;
     field.oninput({isComposing});
   }
-  return {text, nick, input, draft, len: get('len'), send: get('send')};
+  return {text, nick, input, draft, rewardAmount:context.rewardAmount, len: get('len'), send: get('send')};
 }
+
+test('소원트리 완료 보상은 0개도 표시하고 미확정 수량은 숨긴다', () => {
+  const {rewardAmount} = writer();
+  for (const qty of [0, 20, 50]) {
+    assert.equal(rewardAmount({reward_status:'DONE', reward_snowballs:qty}),
+      '100조각 · 작은 눈덩이 '+qty+'개');
+  }
+  for (const status of ['PENDING', 'FAILED', 'NONE']) {
+    assert.equal(rewardAmount({reward_status:status, reward_snowballs:50}), '');
+  }
+  assert.equal(rewardAmount({reward_status:'DONE'}), '');
+});
 
 test('Korean IME updates the wish count before Enter and on composition end without another input', () => {
   const {text, input, len, draft, send} = writer();

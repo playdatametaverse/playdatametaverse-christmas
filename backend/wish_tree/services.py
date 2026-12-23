@@ -87,7 +87,8 @@ class Tree:
         reward = self.gateway.reward_status(self.ctx, row.note_id) if first else "NONE"
         return dict(request_uuid=row.request_uuid, status="DONE" if row.note_id else "FAILED",
                     result_code=row.result_code, note_uuid=row.note_id, slot_no=row.note.slot_no if row.note_id else None,
-                    first_registration=first, reward_status=reward)
+                    first_registration=first, reward_status=reward,
+                    reward_snowballs=self.gateway.reward_snowballs(self.ctx, row.note_id) if reward == "DONE" else None)
 
     def unnotified(self):
         # 안내 확인 요청이 장기간 유실돼도 한 화면에서 보낼 확인 수를 제한한다.

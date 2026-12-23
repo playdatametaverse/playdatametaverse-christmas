@@ -509,6 +509,12 @@
   <script src="messages.js"></script>
   <script src="campus-world-actions.js"></script>
   <script src="arcade.js"></script>
+  {% if view_config.tutorial %}
+  <link rel="stylesheet" href="tutorial.css">
+  {% if view_config.tutorial.gameCss %}<link rel="stylesheet" href="{{ view_config.tutorial.gameCss }}">{% endif %}
+  <script src="{{ view_config.tutorial.gameScript }}"></script>
+  <script src="tutorial.js"></script>
+  {% endif %}
   <script src="gift-market.js"></script>
   <script src="winter-menu.js"></script>
   <script src="event-closing.js"></script>
