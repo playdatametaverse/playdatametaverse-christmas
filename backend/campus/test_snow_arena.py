@@ -179,7 +179,7 @@ class EntryRecordTests(TestCase):
                                        page_no=1, slot_no=1, request_uuid=uuid4(), received_at=before)
         cls.member = Participant.objects.create(
             event=cls.event, user=cls.user, class_group=ClassGroup.objects.get(code="mlo-1"),
-            participant_role="STUDENT", role_source="COHORT", tutorial_step="COMPLETED",
+            participant_role="STUDENT", tutorial_step="COMPLETED",
             first_note=note, first_noted_at=before, tutorial_completed_at=before)
 
     def setUp(self):

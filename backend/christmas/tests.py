@@ -47,13 +47,12 @@ class EventTableTests(TestCase):
         return m.WishNote.objects.create(**{**defaults, **values})
 
     def order(self, **values):
-        defaults = dict(inventory=self.inventory, request_uuid=uuid4(), product_code="NOTE", unit_qty=1,
+        defaults = dict(user=self.user, inventory=self.inventory, request_uuid=uuid4(), product_code="NOTE", unit_qty=1,
                         price=100, status="SUCCEEDED", received_at=self.now, decided_at=self.now)
         return m.MarketOrder.objects.create(**{**defaults, **values})
 
     def ledger(self, **values):
-        defaults = dict(inventory=self.inventory, note_after=0, snowball_after=0, reserve_after=0,
-                        big_snowball_after=0)
+        defaults = dict(user=self.user, inventory=self.inventory, note_after=0, snowball_after=0, big_snowball_after=0)
         return m.InventoryLedger.objects.create(**{**defaults, **values})
 
     def play(self, **values):
@@ -63,7 +62,7 @@ class EventTableTests(TestCase):
 
     def participant(self, **values):
         defaults = dict(event=self.event, user=self.user, class_group=self.group,
-                        participant_role="STUDENT", role_source="COHORT")
+                        participant_role="STUDENT")
         return m.Participant.objects.create(**{**defaults, **values})
 
     def pending(self, **values):
@@ -83,14 +82,14 @@ class EventTableTests(TestCase):
 
     def test_participant(self):
         note = self.note()
-        self.blocked("event_participant_role_valid", self.participant, participant_role="INSTRUCTOR")
-        self.blocked("event_participant_source_valid", self.participant, role_source="MANUAL")
+        self.blocked("event_participant_role_valid", self.participant, participant_role="MANAGER")
         self.blocked("event_participant_first_note_pair", self.participant, first_note=note)
         self.blocked("event_participant_first_note_pair", self.participant, first_noted_at=self.now)
         self.blocked("event_participant_done_has_note", self.participant, tutorial_completed_at=self.now)
         self.participant(first_note=note, first_noted_at=self.now, tutorial_completed_at=self.now)
         self.blocked("event_participant_user_unique", self.participant)
-        self.blocked("event_participant_note_unique", self.participant, user=self.other,
+        another = m.EventDefinition.objects.create(event_uuid=uuid4(), event_type="CAMPAIGN", event_name="다른 시즌")
+        self.blocked("event_participant_note_unique", self.participant, event=another,
                      first_note=note, first_noted_at=self.now)
 
     def test_inventory_limits(self):
@@ -100,7 +99,6 @@ class EventTableTests(TestCase):
         for field, value, name in (("note_count", 101, "note_range"), ("note_count", -1, "note_range"),
                                    ("snowball_count", 1001, "snowball_range"),
                                    ("snowball_count", -1, "snowball_range"),
-                                   ("snowball_reserve", -1, "reserve_nonneg"),
                                    ("big_snowball_count", 26, "big_range"),
                                    ("big_snowball_count", -1, "big_range")):
             self.blocked("event_inventory_" + name, change, **{field: value})
@@ -130,6 +128,29 @@ class EventTableTests(TestCase):
         self.blocked("event_ledger_action_unique", self.ledger, reason_code="BIG_SNOWBALL_FIRE", action_uuid=action)
         self.blocked("event_ledger_request_unique", self.ledger,
                      reason_code="PURCHASE", order=self.order(), request_uuid=request)
+
+    def test_rows_of_one_user_cannot_point_to_another_users_rows(self):
+        order, play = self.order(), self.play()
+        self.blocked("event_market_order_inventory_fk", self.order, user=self.other)
+        self.blocked("event_inventory_ledger_inventory_fk", self.ledger,
+                     user=self.other, reason_code="SNOWBALL_CRAFT", action_uuid=uuid4())
+        other_stock = m.Inventory.objects.create(event=self.event, user=self.other)
+        self.blocked("event_inventory_ledger_order_fk", self.ledger,
+                     user=self.other, inventory=other_stock, reason_code="PURCHASE", order=order)
+        self.blocked("event_pending_result_order_fk", self.pending, user=self.other, order=order)
+        self.blocked("event_pending_result_play_fk", self.pending, user=self.other, play=play)
+
+    def test_per_user_tables_can_be_split_by_user(self):
+        """나눠 저장하려면 기본키와 고유 색인에 계정 칸이 모두 있어야 한다."""
+        tables = [model._meta.db_table for model in (m.Participant, m.Inventory, m.InventoryLedger, m.MarketOrder,
+                                                     m.GamePlay, m.TutorialStepLog, m.PendingResult)]
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                SELECT i.indexrelid::regclass::text FROM pg_index i
+                WHERE i.indisunique AND i.indrelid = ANY(%s::regclass[]) AND NOT EXISTS (
+                    SELECT 1 FROM pg_attribute a WHERE a.attrelid = i.indrelid
+                    AND a.attname = 'user_uuid' AND a.attnum = ANY(i.indkey))""", [tables])
+            self.assertEqual(cursor.fetchall(), [])
 
     def test_snowball_craft(self):
         action = uuid4()
@@ -206,8 +227,12 @@ class EventTableTests(TestCase):
         m.WishReport.objects.create(note=note, reporter_user=self.user, reason_text="신고")
         self.blocked("event_report_user_unique", m.WishReport.objects.create,
                      note=note, reporter_user=self.user, reason_text="다시")
-        self.blocked("operator_user_uuid", m.WishNoteAction.objects.create, note=note, action="HIDE",
-                     from_visibility="PUBLIC", to_visibility="HIDDEN")
+        action = dict(note=note, from_visibility="PUBLIC", to_visibility="HIDDEN")
+        self.blocked("event_note_action_operator_valid", m.WishNoteAction.objects.create, **action, action="HIDE")
+        self.blocked("event_note_action_operator_valid", m.WishNoteAction.objects.create,
+                     **action, action="AUTO_HIDE", operator_user=self.user)
+        m.WishNoteAction.objects.create(**action, action="AUTO_HIDE")
+        m.WishNoteAction.objects.create(**action, action="HIDE", operator_user=self.user)
 
     def test_learning(self):
         run = dict(session=self.study, event=self.event, desk_code="Python-desk-0")
@@ -224,7 +249,13 @@ class EventTableTests(TestCase):
         create = m.LearningDailyCorrect.objects.create
         self.blocked("event_daily_reward_valid", create, **correct, study_date=date(2026, 12, 23), reward_amount=20 + 5)
         create(**correct, study_date=date(2026, 12, 23), reward_amount=10)
-        self.blocked("event_daily_question_unique", create, **correct, study_date=date(2026, 12, 23), reward_amount=10)
+        next_study = LearningSession.objects.create(
+            user=self.user, subject="python", question_type="fill_blank", difficulty="beginner", total_questions=1)
+        item = SessionQuestion.objects.create(session=next_study, question=self.question, question_order=1)
+        again = UserAnswer.objects.create(
+            user=self.user, session_question=item, submitted_answer="a", is_correct=True)
+        self.blocked("event_daily_question_unique", create, **{**correct, "answer": again},
+                     study_date=date(2026, 12, 23), reward_amount=10)
         self.blocked("event_daily_answer_unique", create, **correct, study_date=date(2026, 12, 24), reward_amount=10)
 
     def test_pending_result(self):

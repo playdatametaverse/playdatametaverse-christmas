@@ -33,7 +33,8 @@ def change(user_id, action, session_user, revision=None, reason=FIRE, event_end=
     try:
         # Serialize the cooldown check with the common inventory update.
         row = service.lock_inventory(user)
-        previous = row.ledger.filter(action_uuid=action).first()
+        history = row.ledger.filter(user=user)
+        previous = history.filter(action_uuid=action).first()
         if previous:
             if previous.reason_code != reason:
                 raise ControlError("이미 다른 동작에서 사용한 번호예요.")
@@ -51,8 +52,8 @@ def change(user_id, action, session_user, revision=None, reason=FIRE, event_end=
                 return {"small": row.snowball_count, "big": row.big_snowball_count}, False
             delta = {"snowball": grant}
         else:
-            if row.ledger.filter(reason_code__in=(FIRE, BIG_FIRE),
-                                 created_at__gt=Now()-timedelta(milliseconds=500)).exists():
+            if history.filter(reason_code__in=(FIRE, BIG_FIRE),
+                              created_at__gt=Now()-timedelta(milliseconds=500)).exists():
                 raise ControlError("잠시 후 다시 던져 주세요.")
             delta = {"big_snowball": -1} if reason == BIG_FIRE else {"snowball": -1}
         entry, created = service.change_inventory(user, reason_code=reason, source_uuid=action, **delta)
