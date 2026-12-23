@@ -82,14 +82,49 @@ test('a missing gateway or offline check never opens the map dialog, guests get 
       if (mode === 'offline') throw new Error('offline');
       return {ok:true, json:async () => ({enabled:false})};
     };
-    const document = {currentScript: {src:'https://example.test/wish-entry.js',
+    const document = {cookie:'', currentScript: {src:'https://example.test/wish-entry.js',
       dataset: {authenticated:String(mode !== 'guest')}}};
     vm.runInNewContext(fs.readFileSync(require.resolve('../dist/wish-entry.js'), 'utf8'),
       {window, document, URL, AbortSignal, clearInterval});
     await new Promise(resolve => setImmediate(resolve));
-    window.CampusWishTree.open({open:false});
+    await window.CampusWishTree.open({open:false});
     assert.equal(window.CampusWishTree.blocking, false);
     assert.match(alerts[0], mode === 'guest' ? /로그인/ : /이용할 수 없어요/);
     assert.equal(requests > 0, mode !== 'guest');
+  }
+});
+
+test('개방 후 첫 입력으로 진입하고 조회 중 중복 입력과 정지·세션 종료를 처리한다', async () => {
+  for (const mode of ['open', 'repeat', 'pause', 'logout', 'sessionChange', 'otherDialog', 'moved']) {
+    const window = new EventTarget();
+    const alerts = [];
+    const response = enabled => ({ok:true, json:async () => ({enabled})});
+    const check = Promise.withResolvers();
+    let calls = 0, opened = 0;
+    window.fetch = async () => ++calls === 1 ? response(false) : check.promise;
+    window.alert = msg => alerts.push(msg);
+    const document = {
+      cookie:'', currentScript:{src:'https://example.test/wish-entry.js', dataset:{}},
+      createElement:() => ({style:{}, focus(){}})
+    };
+    const dialog = {
+      open:false, childNodes:[], getAttribute(){}, removeAttribute(){}, setAttribute(){},
+      replaceChildren(){}, addEventListener(){}, showModal(){this.open=true; opened++;}
+    };
+    vm.runInNewContext(fs.readFileSync(require.resolve('../dist/wish-entry.js'), 'utf8'),
+      {window, document, URL, AbortSignal, clearInterval, setInterval(){}});
+    await new Promise(resolve => setImmediate(resolve));
+    const first = window.CampusWishTree.open(dialog);
+    const second = mode === 'repeat' ? window.CampusWishTree.open(dialog) : null;
+    if (mode === 'pause') window.dispatchEvent(new CustomEvent('campus:freeze',{detail:{blocking:true}}));
+    if (mode === 'logout') window.dispatchEvent(new Event('wish-tree:session-end'));
+    if (mode === 'sessionChange') document.cookie='campus_csrftoken=changed';
+    if (mode === 'otherDialog') dialog.open=true;
+    if (mode === 'moved') window.CampusApp={data:{id:'class'}};
+    check.resolve(response(true));
+    await Promise.all([first, second]);
+    assert.equal(calls, 2);
+    assert.deepEqual(alerts, []);
+    assert.equal(opened, mode === 'open' || mode === 'repeat' ? 1 : 0, mode);
   }
 });

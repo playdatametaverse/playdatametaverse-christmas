@@ -25,8 +25,30 @@ function writer() {
     field.value = value;
     field.oninput({isComposing});
   }
-  return {text, nick, input, draft, rewardAmount:context.rewardAmount, len: get('len'), send: get('send')};
+  return {text, nick, input, draft, context, get, rewardAmount:context.rewardAmount, len: get('len'), send: get('send')};
 }
+
+test('등록 결과 복구 시 잔량은 맵으로 전달하고 트리에는 결과와 지급량만 표시한다', async () => {
+  const {context, get} = writer();
+  const wallet = {note_count:3, shard_balance:90};
+  const lines = [];
+  let updated;
+  context.load = async () => {};
+  context.api = async () => ({wallet, items:[
+    {status:'DONE', first_registration:true, reward_status:'DONE', reward_snowballs:20},
+    {status:'FAILED', message:'등록 마감'}
+  ]});
+  context.parent.CampusWishTree.wallet = value => { updated=value; };
+  context.document.createElement = () => ({});
+  get('preview').replaceChildren = () => {};
+  get('preview').append = line => lines.push(line.textContent);
+  get('recovery').showModal = () => {};
+  get('recoveryInfo').textContent = '이전 재시도 안내';
+  await context.reconnectTree();
+  assert.equal(updated, wallet);
+  assert.equal(get('recoveryInfo').textContent, '');
+  assert.deepEqual(lines, ['첫 등록 완료 · 100조각 · 작은 눈덩이 20개', '등록 실패 · 등록 마감']);
+});
 
 test('소원트리 완료 보상은 0개도 표시하고 미확정 수량은 숨긴다', () => {
   const {rewardAmount} = writer();

@@ -3,6 +3,7 @@
   const guest = document.currentScript.dataset.authenticated === 'false';
   let frame, modal, restore, draft = {}, session, timer, deadline = Infinity;
   let enabled = false;
+  let opening;
   let blocked = !!window.CampusFreeze?.blocking;
   let snowPending;
   let availabilityVersion = 0;
@@ -39,10 +40,12 @@
   window.addEventListener('campus:freeze', event => {
     const wasBlocked = blocked;
     blocked = event.detail?.blocking !== false;
+    if (blocked) opening = null;
     if (wasBlocked && !blocked) refreshAfterPause();
   });
   const token = () => document.cookie.match(/(?:^|; *)campus_csrftoken=([^;]+)/)?.[1];
   const clear = () => {
+    opening = null;
     snowPending = null;
     clearInterval(timer);
     deadline = Infinity;
@@ -66,17 +69,32 @@
     e.preventDefault();
     frame.contentWindow.closeWish?.();
   }
-  function open(dialog) {
-    if (modal || blocked || window.CampusArcade?.blocking || !dialog || dialog.open) return;
+  function unavailable(dialog) {
+    return modal || blocked || window.CampusArcade?.blocking || window.CampusSession?.ending ||
+      window.CampusClosing?.active || !dialog || dialog.open;
+  }
+  async function open(dialog) {
+    if (opening || unavailable(dialog)) return;
     if (guest) {
       clear();
       window.alert('로그인 후 이용해 주세요.');
       return;
     }
     if (!enabled) {
-      checkAvailability();
-      window.alert('지금은 소원트리를 이용할 수 없어요. 잠시 후 다시 시도해 주세요.');
-      return;
+      // 사전 참여 제한이 풀렸다면 같은 입력으로 진입한다. 대기 중 취소된 요청은 무시한다.
+      const current = token();
+      const request = checkAvailability();
+      opening = request;
+      await request;
+      if (opening !== request) return;
+      opening = null;
+      if (current !== token() || unavailable(dialog) || document.querySelector?.('dialog[open]')) return;
+      const app = window.CampusApp;
+      if (app?.data && !window.CampusWishTree.near(app.data, app.player)) return;
+      if (!enabled) {
+        window.alert('지금은 소원트리를 이용할 수 없어요. 잠시 후 다시 시도해 주세요.');
+        return;
+      }
     }
     if (session !== token() || Date.now() >= deadline) clear();
     clearInterval(timer);
