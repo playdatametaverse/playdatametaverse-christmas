@@ -78,7 +78,6 @@
           <button id="winterToggle" type="button" aria-label="이벤트 메뉴" aria-expanded="false" aria-controls="winterList">☰</button>
           <div id="winterList" hidden>
             <button type="button" data-page="help">설명</button>
-            <button type="button" data-page="contact">문의하기</button>
             <button type="button" data-page="logout">로그아웃</button>
           </div>
         </div>
@@ -311,10 +310,6 @@
       <div role="tablist" aria-label="이용 안내"></div>
       <article role="tabpanel" id="winterPage" tabindex="0"></article>
     </section>
-    <section data-view="contact" hidden>
-      <p>온라인 문의 접수는 준비 중이에요.</p>
-      <p>도움이 필요하면 담당 매니저님께 문제가 발생한 장소와 상황을 알려 주세요.</p>
-    </section>
     <section data-view="logout" hidden>
       <button type="button" data-dismiss>취소</button>
       <button type="button" id="winterConfirm">로그아웃</button>
@@ -473,11 +468,11 @@
   <script src="booth-panel.js"></script>
   <script src="christmas-map.js?v=hall116"></script>
   <script src="stair-motion.js"></script>
-  <script src="avatars.js"></script>
+  <script src="avatars.js?v=santa143"></script>
   <script src="session-policy.js"></script>
   <script src="keyboard.js"></script>
   <script src="campus-freeze.js"></script>
-  <script src="presence.js?v=20261105-event48-v2-arcade-status1"></script>
+  <script src="presence.js?v=santa143"></script>
   <script src="snowfight.js"></script>
   <script src="jump.js"></script>
   <script src="social.js?v=20261104-coating-fast-v1"></script>
@@ -516,9 +511,9 @@
   <script src="tutorial.js"></script>
   {% endif %}
   <script src="gift-market.js"></script>
-  <script src="winter-menu.js"></script>
+  <script src="winter-menu.js?v=help-logout143"></script>
   <script src="event-closing.js"></script>
-  <script src="campus.js?v=ui05-delivery"></script>
+  <script src="campus.js?v=santa143"></script>
   <script src="campus-snb.js?v=20261104-snb-click-v1"></script>
   <script src="notice-notifications.js?v=20261105-notices-v1" defer></script>
   <button type="button" id="noticeNotificationsOpen" class="notice-launcher" aria-label="공지사항 알림" title="공지사항 알림" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12a8 8 0 0 1 16 0c0 9 3 9 3 11H5c0-2 3-2 3-11Z"/><path d="M12 27a4 4 0 0 0 8 0M16 2v2"/></svg><span id="noticeUnreadBadge" class="notice-unread-badge" hidden></span></button>

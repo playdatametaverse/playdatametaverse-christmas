@@ -54,6 +54,9 @@ def get_nickname(user):
 
 
 def get_avatar(user):
+    # Role skin only. Keep the saved outfit and signup choices unchanged.
+    if getattr(user, "is_staff", False) or getattr(user, "is_superuser", False):
+        return "santa"
     profile = getattr(user, "campus_profile", None)
     avatar = getattr(profile, "avatar", DEFAULT_AVATAR)
     return avatar if avatar in AVATAR_IDS else DEFAULT_AVATAR
