@@ -68,6 +68,45 @@ class SetRewardTests(TestCase):
         self.assertEqual(entries[0]['reason_code'], 'LEARNING_REWARD')
         self.assertIn('10문제', entries[0]['description'])
 
+    def test_event_last_answer_pays_without_result_click(self):
+        self.check_event_set(False, False)
+
+    def test_operator_event_set(self):
+        self.check_event_set(True, False)
+
+    def test_test_cohort_operator_event_set(self):
+        self.check_event_set(True, True)
+
+    def check_event_set(self, staff, test):
+        self.user.is_staff = staff
+        self.user.save(update_fields=['is_staff'])
+        from datetime import timedelta
+        from christmas.models import EventDefinition, OpenWindow, Participant
+        from eventing.models import ClassGroup
+        event = EventDefinition.objects.create(event_uuid=uuid4(), event_type='CAMPAIGN', event_name='study')
+        group, _ = ClassGroup.objects.get_or_create(code='mlo-1', defaults={'name': 'QA'})
+        Participant.objects.create(user=self.user, event=event, class_group=group, is_test=test,
+                                   participant_role='OPERATOR' if staff else 'STUDENT')
+        now = timezone.now()
+        OpenWindow.objects.create(event=event, window_no=1, phase='MAIN',
+                                  starts_at=now-timedelta(hours=1), ends_at=now+timedelta(hours=1), is_final=True)
+        self.client.force_login(self.user)
+        with self.settings(SNOW_ARENA_EVENT_UUID=event.pk):
+            for i in range(1, 10):
+                self.answer(i)
+            self.assertEqual(wallet_balance(self.user), 0)
+            url = f'/api/learning/sessions/{self.lesson.pk}/questions/10/answers/'
+            answer = services.get_current_question(self.user, self.lesson.pk, 10).question.correct_answer
+            data = {'answer': answer, 'submission_request_uuid': str(uuid4())}
+            for _ in range(2):
+                response = self.client.post(url, data, content_type='application/json')
+                self.assertEqual(response.status_code, 201, response.content)
+                self.assertEqual(response.json()['settlement']['granted_total'], 0 if test else 200)
+            self.finish()
+            self.assertEqual(wallet_balance(self.user), 0 if test else 200)
+            ranking = self.client.get('/api/christmas/rankings/?subject=python&level=beginner').json()
+            self.assertEqual(ranking['mine']['value'], 0 if test else 10)
+
     def test_zero_correct(self):
         for i in range(1, 11):
             self.answer(i, False)
