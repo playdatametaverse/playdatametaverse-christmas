@@ -13,7 +13,8 @@ from uuid import uuid4
 from redis.asyncio import Redis
 
 from django.contrib.auth import get_user_model
-from django.db import DatabaseError, connections
+from django.db import DatabaseError, connection, connections
+from django.test.utils import CaptureQueriesContext
 from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
 
 from campus_control.models import FreezeState
@@ -24,7 +25,7 @@ from christmas.models import EventDefinition, Inventory
 from . import snowball, snow_combat, socket_db, snowball_inventory as stock
 from .cluster import Cluster
 from .motion import ControlError, SPEED, MotionController, ground_vector, world
-from .snow_session import SnowSession
+from .snow_session import FINISH_FIRE, RESERVE_FIRE, SnowSession
 from .snowball_inventory import BIG_FIRE, PACK, balance, change
 
 
@@ -65,7 +66,7 @@ class SnowballTests(SimpleTestCase):
         socket = SimpleNamespace(state={}, controller=c, arena=SimpleNamespace(visit="visit"),
                                  player_id="self", user=SimpleNamespace(pk=uuid4()),
                                  launch_snow=AsyncMock(), send_packet=AsyncMock(), touch_activity=AsyncMock())
-        redis = SimpleNamespace(set=AsyncMock(return_value=True), eval=AsyncMock())
+        redis = SimpleNamespace(eval=AsyncMock(return_value=1))
         s = SnowSession(socket, SimpleNamespace(redis_client=lambda: redis))
         s.refresh = AsyncMock()
         s.counts = {"small": 5, "big": 2}
@@ -106,7 +107,7 @@ class SnowballTests(SimpleTestCase):
         s.send_packet = AsyncMock()
         s.launch_snow = AsyncMock()
         s.touch_activity = AsyncMock()
-        redis = SimpleNamespace(set=AsyncMock(return_value=True), eval=AsyncMock())
+        redis = SimpleNamespace(eval=AsyncMock(return_value=1))
         s.snow = SnowSession(s, SimpleNamespace(redis_client=lambda: redis))
         s.snow.counts = {"small": 5, "big": 2}
         return s
@@ -194,13 +195,13 @@ class SnowballTests(SimpleTestCase):
             await s.snow.refresh()
             return True
 
-        redis.set.side_effect = leave_before_debit
+        redis.eval.side_effect = leave_before_debit
         with patch("campus.snow_session.combat", AsyncMock(return_value=("ok", {"frozen": False}))), patch.object(
                 socket_db, "run_fire", AsyncMock()) as debit:
             await s.snow.request_fire("left", False)
             await s.snow.fire_task
             debit.assert_not_awaited()
-        redis.eval.assert_awaited_once()
+        self.assertEqual(redis.eval.await_count, 2)
         self.assertEqual(redis.eval.await_args.args[-1], 0)
         self.assertFalse(s.snow.held)
         s.launch_snow.assert_not_awaited()
@@ -217,6 +218,58 @@ class SnowballTests(SimpleTestCase):
         self.assertEqual(s.send_packet.await_args.args[0]["type"], "control_error")
         self.assertEqual(s.snow.cluster.redis_client().eval.await_args.args[-1], 5000)
         s.launch_snow.assert_not_awaited()
+
+    @override_settings(SNOW_ARENA_EVENT_UUID=uuid4())
+    async def test_redis_unreachable_blocks_debit(self):
+        s = self.firing_socket()
+        s.snow.cluster.redis_client().eval.side_effect = TimeoutError
+        s.snow.inventory = AsyncMock()
+        s.snow.input({"snowSeq": 1, "snowKeys": ["z"]}, time.monotonic())
+        await s.snow.request_fire("left", False)
+        await s.snow.fire_task
+        s.snow.inventory.assert_not_awaited()
+        s.launch_snow.assert_not_awaited()
+        self.assertEqual(s.snow.rejected, "z")
+
+    @skipUnless(os.environ.get("SNOW_TEST_REDIS_URL"), "requires a test Redis")
+    async def test_shared_fire_gate_and_replayed_action(self):
+        url = os.environ["SNOW_TEST_REDIS_URL"]
+        async with Redis.from_url(url) as a, Redis.from_url(url) as b:
+            first, second = self.firing_socket(), self.firing_socket()
+            second.user = first.user
+            for s, client in ((first, a), (second, b)):
+                s.snow.cluster.redis_client = lambda client=client: client
+                s.snow.inventory = AsyncMock(return_value=True)
+            gate = f"campus:snowfire:{first.user.pk}"
+            action, other = uuid4(), uuid4()
+
+            async def shoot(s, key, token):
+                shot = dict(big=key == "f", arena=True, floor="campus")
+                await s.snow._reserve_and_launch(key, token, shot, Event())
+
+            # Two processes race on Z and F. Only the winner may reach PostgreSQL.
+            await asyncio.gather(shoot(first, "z", action), shoot(second, "f", other))
+            self.assertEqual(first.snow.inventory.await_count + second.snow.inventory.await_count, 1)
+            self.assertEqual(first.launch_snow.await_count + second.launch_snow.await_count, 1)
+            self.assertTrue(0 < await a.pttl(gate) <= 500)
+            winner, loser = (action, other) if first.launch_snow.await_count else (other, action)
+            await shoot(second, "f", uuid4())
+            await asyncio.sleep(.52)
+            await shoot(first, "z", winner)
+            self.assertEqual(first.snow.inventory.await_count + second.snow.inventory.await_count, 1)
+            await shoot(second, "f", loser)
+            self.assertEqual(first.snow.inventory.await_count + second.snow.inventory.await_count, 2)
+            await a.delete(gate, f"{gate}:{action.hex}", f"{gate}:{other.hex}")
+
+    @skipUnless(os.environ.get("SNOW_TEST_REDIS_URL"), "requires a test Redis")
+    async def test_old_lease_cannot_clear_new_gate(self):
+        async with Redis.from_url(os.environ["SNOW_TEST_REDIS_URL"]) as redis:
+            gate = f"campus:snowfire:{uuid4()}"
+            receipt = gate + ":shot"
+            self.assertEqual(await redis.eval(RESERVE_FIRE, 2, gate, receipt, "new", 5000), 1)
+            self.assertEqual(await redis.eval(FINISH_FIRE, 2, gate, receipt, "old", 0), 0)
+            self.assertEqual(await redis.get(gate), b"new")
+            await redis.delete(gate)
 
     def test_small_shot_widens_only_across_its_path(self):
         pose = dict(x=700, y=480, floor="campus")
@@ -623,7 +676,7 @@ class InventoryTests(TestCase):
         self.assertEqual(balance(user), {"small": 0, "big": 0})
         self.assertEqual(Inventory.objects.filter(user=user).count(), 1)
 
-    def test_last_big_shot_replay_and_shared_cooldown(self):
+    def test_last_big_shot_replay_and_conflict(self):
         self.stock.snowball_count, self.stock.big_snowball_count = 0, 1
         self.stock.save(update_fields=["snowball_count", "big_snowball_count"])
         action = uuid4()
@@ -632,8 +685,6 @@ class InventoryTests(TestCase):
                              ({"small": 0, "big": 0}, first))
         with self.assertRaises(ControlError):
             change(self.user.pk, action, lambda: self.user)
-        with self.assertRaisesMessage(ControlError, "잠시 후"):
-            change(self.user.pk, uuid4(), lambda: self.user)
         entry = self.stock.ledger.get()
         self.assertEqual((entry.reason_code, entry.big_snowball_delta, entry.snowball_delta),
                          ("BIG_SNOWBALL_FIRE", -1, 0))
@@ -655,16 +706,35 @@ class InventoryTests(TestCase):
             change(self.user.pk, uuid4(), lambda: self.user)
         self.assertFalse(self.stock.ledger.exists())
 
-    def test_once_and_cooldown(self):
+    def test_replayed_shot_returns_latest_balance(self):
         action = uuid4()
         for first in (True, False):
             self.assertEqual(change(self.user.pk, action, lambda: self.user),
                              ({"small": 4, "big": 2}, first))
-        with self.assertRaises(ControlError):
-            change(self.user.pk, uuid4(), lambda: self.user)
+        change(self.user.pk, uuid4(), lambda: self.user)
+        self.assertEqual(change(self.user.pk, action, lambda: self.user), ({"small": 3, "big": 2}, False))
         self.stock.refresh_from_db()
-        self.assertEqual(self.stock.big_snowball_count, 2)
-        self.assertEqual(self.stock.ledger.get().snowball_delta, -1)
+        self.assertEqual(self.stock.snowball_count, 3)
+        self.assertEqual(self.stock.ledger.count(), 2)
+
+    def test_normal_shot_does_not_read_ledger(self):
+        FreezeState.objects.update_or_create(pk=1, defaults={"paused": False})
+        for reason in (stock.FIRE, BIG_FIRE):
+            with CaptureQueriesContext(connection) as queries:
+                change(self.user.pk, uuid4(), lambda: self.user, reason=reason)
+            selects = [q["sql"] for q in queries if q["sql"].startswith("SELECT")]
+            self.assertFalse(any("event_inventory_ledger" in sql for sql in selects))
+            self.assertEqual(sum("event_inventory" in sql for sql in selects), 1)
+        self.assertEqual(self.stock.ledger.count(), 2)
+
+    def test_expired_reservation_rolls_back_both_writes(self):
+        with patch("campus.snowball_inventory.time") as clock:
+            clock.monotonic.side_effect = [1, 6]
+            with self.assertRaises(stock.ShotCancelled):
+                change(self.user.pk, uuid4(), lambda: self.user, cancelled=Event(), lease_deadline=5)
+        self.stock.refresh_from_db()
+        self.assertEqual(self.stock.snowball_count, 5)
+        self.assertFalse(self.stock.ledger.exists())
 
     def test_expired_session_and_ledger_failure(self):
         with self.assertRaises(ControlError):

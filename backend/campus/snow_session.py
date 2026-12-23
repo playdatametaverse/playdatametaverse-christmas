@@ -16,6 +16,26 @@ from .snow_arena import zone
 from .snow_combat import combat
 
 
+# Z/F share one user gate across movement processes. A lease is distinct from
+# the action ID so a stale retry cannot release a newer request's gate.
+FIRE_LEASE_MS = 5000
+COOLDOWN_MS = 500
+RESERVE_FIRE = """
+if redis.call('EXISTS', KEYS[1], KEYS[2]) > 0 then return 0 end
+redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[2])
+return 1
+"""
+FINISH_FIRE = """
+if tonumber(ARGV[2]) > 0 then
+    redis.call('SET', KEYS[2], '1', 'EX', 60)
+end
+if redis.call('GET', KEYS[1]) == ARGV[1] then
+    return redis.call('PEXPIRE', KEYS[1], ARGV[2])
+end
+return 0
+"""
+
+
 class SnowSession:
     def __init__(self, socket, cluster):
         self.socket = socket
@@ -156,7 +176,7 @@ class SnowSession:
         except ControlError as error:
             await self.socket.send_packet({"type": "control_error", "message": str(error)})
 
-    async def inventory(self, action=None, reason=stock.FIRE, *, cancelled=None):
+    async def inventory(self, action=None, reason=stock.FIRE, *, cancelled=None, lease_deadline=None):
         # 조회·제작·발사 결과가 뒤바뀌어 잔량이 과거 값으로 돌아가지 않게 한다.
         s = self.socket
         try:
@@ -167,7 +187,7 @@ class SnowSession:
                 run = socket_db.run_fire if cancelled is not None else socket_db.run
                 self.counts, changed = await run(
                     stock.change, s.user.pk, action, s.session_user, self.revision, reason, s.event_end,
-                    cancelled=cancelled)
+                    cancelled=cancelled, lease_deadline=lease_deadline)
                 return changed
         except DatabaseError as exc:
             self.counts = None
@@ -229,10 +249,14 @@ class SnowSession:
     async def _reserve_and_launch(self, key, action, shot, cancelled):
         s = self.socket
         gate = f"campus:snowfire:{s.user.pk}"
+        receipt = f"{gate}:{action.hex}"
+        lease = uuid4().hex
+        # Leave the cooldown inside the lease even if the DB worker stalls.
+        deadline = time.monotonic() + (FIRE_LEASE_MS - COOLDOWN_MS) / 1000
         try:
             async with asyncio.timeout(.5):
                 redis = self.cluster.redis_client()
-                if not await redis.set(gate, action.hex, nx=True, px=5000):
+                if not await redis.eval(RESERVE_FIRE, 2, gate, receipt, lease, FIRE_LEASE_MS):
                     return
         except (ValueError, TimeoutError, RedisError) as exc:
             raise ControlError("눈싸움 상태를 확인할 수 없어요.") from exc
@@ -241,9 +265,9 @@ class SnowSession:
             if cancelled.is_set():
                 return
             reason = stock.BIG_FIRE if shot["big"] else stock.FIRE
-            if await self.inventory(action, reason=reason, cancelled=cancelled):
-                cooldown = 500
-                self.next_fire = time.monotonic()+.5
+            if await self.inventory(action, reason=reason, cancelled=cancelled, lease_deadline=deadline):
+                cooldown = COOLDOWN_MS
+                self.next_fire = time.monotonic() + COOLDOWN_MS / 1000
                 # 승인 뒤 결빙·퇴장하면 원래 발사 지점을 유지한다. 방향은 항상 입력 기준이다.
                 pose = s.controller.pose
                 if (not cancelled.is_set() and not self.blocked and not self.paused
@@ -258,15 +282,11 @@ class SnowSession:
         except ControlError as exc:
             if isinstance(exc.__cause__, DatabaseError):
                 # An ambiguous commit must not be followed by an immediate new shot.
-                cooldown = 5000
+                cooldown = FIRE_LEASE_MS
             raise
         finally:
             try:
                 async with asyncio.timeout(.5):
-                    await redis.eval("""
-                        if redis.call('GET',KEYS[1])==ARGV[1] then
-                            return redis.call('PEXPIRE',KEYS[1],ARGV[2])
-                        end
-                    """, 1, gate, action.hex, cooldown)
+                    await redis.eval(FINISH_FIRE, 2, gate, receipt, lease, cooldown)
             except (RedisError, TimeoutError):
                 logging.getLogger(__name__).warning("Shot lease will expire for %s", action)

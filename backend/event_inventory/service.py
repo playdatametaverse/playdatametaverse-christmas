@@ -2,7 +2,7 @@
 import uuid
 
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -69,7 +69,11 @@ def lock_inventory(user):
 
     Every query on a per-user table names the user, or it cannot run once the tables are split by user (DB-07 3.6).
     """
-    return Inventory.objects.select_for_update().get(pk=ensure_inventory(user).pk, user=user)
+    rows = Inventory.objects.select_for_update().filter(user=user, event_id=settings.SNOW_ARENA_EVENT_UUID)
+    try:
+        return rows.get()
+    except Inventory.DoesNotExist:
+        return rows.get(pk=ensure_inventory(user).pk)
 
 
 def change_inventory(user, *, reason_code, source_uuid, request_uuid=None,
@@ -91,32 +95,56 @@ def change_inventory(user, *, reason_code, source_uuid, request_uuid=None,
             or snowball > GRANT_LIMITS.get(reason_code, snowball)
             or not {item for item, delta in deltas.items() if delta} <= items):
         raise InventoryError('변경할 수량을 확인해 주세요.', 'invalid_change')
-    # Joins the caller's transaction, so a failed purchase or registration also undoes this change.
-    with transaction.atomic():
-        inventory = lock_inventory(user)
-        # All snowball actions share one unique action UUID per inventory.
-        same = Q(**{source: source_uuid})
-        if source != 'action_uuid':
-            same &= Q(reason_code=reason_code)
-        if request_uuid is not None:
-            same |= Q(request_uuid=request_uuid)
-        previous = InventoryLedger.objects.filter(same, user=user, inventory=inventory).first()
-        if previous:
-            # The reward depends on the room left at that moment, so a retry may ask for a different amount.
-            if (previous.reason_code != reason_code or getattr(previous, source) != source_uuid
-                    or not is_reward and any(getattr(previous, item + '_delta') != delta for item, delta in deltas.items())):
-                raise InventoryError('이미 다른 내용으로 처리한 요청입니다.', 'request_conflict', 409)
-            return previous, False
-        after = {}
-        for item, (field, label, limit) in ITEMS.items():
-            after[item] = getattr(inventory, field) + deltas[item]
-            if after[item] < 0:
-                raise InventoryError(f'{label} 수량이 부족합니다.', 'insufficient_inventory', 409)
-            if after[item] > limit:
-                raise InventoryError(f'{label} 보유 한도({limit:,})를 넘습니다.', 'limit_exceeded', 409)
-        Inventory.objects.filter(pk=inventory.pk, user=user).update(
-            updated_at=timezone.now(), **{ITEMS[item][0]: count for item, count in after.items()})
-        return InventoryLedger.objects.create(
-            user=user, inventory=inventory, reason_code=reason_code, request_uuid=request_uuid, **{source: source_uuid},
-            **{item + '_delta': delta for item, delta in deltas.items()},
-            **{item + '_after': count for item, count in after.items()}), True
+    # On a normal shot, rely on event_ledger_action_unique instead of reading
+    # history. A failed insert rolls back the debit before we check for a replay.
+    firing = reason_code in ('SNOWBALL_FIRE', 'BIG_SNOWBALL_FIRE') and request_uuid is None
+    inventory = None
+    try:
+        with transaction.atomic():
+            inventory = lock_inventory(user)
+            if not firing:
+                previous = _previous(user, inventory, reason_code, source, source_uuid, request_uuid, deltas)
+                if previous:
+                    return previous, False
+            return _write(user, inventory, reason_code, source, source_uuid, request_uuid, deltas)
+    except (IntegrityError, InventoryError) as exc:
+        if not firing or inventory is None:
+            raise
+        # Replaying the last snowball can fail the stock check before the insert.
+        if isinstance(exc, InventoryError) and exc.code != 'insufficient_inventory':
+            raise
+        previous = _previous(user, inventory, reason_code, source, source_uuid, request_uuid, deltas)
+        if not previous:
+            raise
+        return previous, False
+
+
+def _previous(user, inventory, reason_code, source, source_uuid, request_uuid, deltas):
+    same = Q(**{source: source_uuid})
+    if source != 'action_uuid':
+        same &= Q(reason_code=reason_code)
+    if request_uuid is not None:
+        same |= Q(request_uuid=request_uuid)
+    previous = InventoryLedger.objects.filter(same, user=user, inventory=inventory).first()
+    # The reward depends on the room left at that moment, so a retry may ask for a different amount.
+    if previous and (previous.reason_code != reason_code or getattr(previous, source) != source_uuid
+            or reason_code != 'TUTORIAL_NOTE_REWARD' and any(
+                getattr(previous, item + '_delta') != delta for item, delta in deltas.items())):
+        raise InventoryError('이미 다른 내용으로 처리한 요청입니다.', 'request_conflict', 409)
+    return previous
+
+
+def _write(user, inventory, reason_code, source, source_uuid, request_uuid, deltas):
+    after = {}
+    for item, (field, label, limit) in ITEMS.items():
+        after[item] = getattr(inventory, field) + deltas[item]
+        if after[item] < 0:
+            raise InventoryError(f'{label} 수량이 부족합니다.', 'insufficient_inventory', 409)
+        if after[item] > limit:
+            raise InventoryError(f'{label} 보유 한도({limit:,})를 넘습니다.', 'limit_exceeded', 409)
+    Inventory.objects.filter(pk=inventory.pk, user=user).update(
+        updated_at=timezone.now(), **{ITEMS[item][0]: count for item, count in after.items()})
+    return InventoryLedger.objects.create(
+        user=user, inventory=inventory, reason_code=reason_code, request_uuid=request_uuid, **{source: source_uuid},
+        **{item + '_delta': delta for item, delta in deltas.items()},
+        **{item + '_after': count for item, count in after.items()}), True
