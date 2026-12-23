@@ -42,17 +42,29 @@ const paperIcons=(()=>{
  ].map((s,i)=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${i>=12&&i<=14?130:100} 100" preserveAspectRatio="none">${s}</svg>`))
 })()
 function art(id){return `<i class="art" data-icon="${id}" aria-hidden="true" style="background-image:url(&quot;${paperIcons[id]}&quot;)"></i>`}
+async function loadRanks(game,play){
+ const slot=document.querySelector('.ranks')
+ if(!slot)return
+ try{
+  const data=await WinterProgress.game(game,play)
+  if(!slot.isConnected)return
+  slot.outerHTML=rankings(data)
+  if(data.record)document.querySelector('.prize')?.prepend('개인 신기록! · ')
+ }catch{slot.textContent='순위를 불러오지 못했어요.'}
+}
 function rankings(data){
- const row=(r,label)=>`<div class="row ${label?'mine':''}"><b>${r?r.rank+'위':'—'}</b><span>${label||r.name}</span><b>${val(r?.value)}</b></div>`
- return `<aside class="ranks"><div class="tag">TOP 3 · 시연용</div>
- ${data.top.map(r=>row(r)).join('')}${row(data.best,'내 최고')}
+ if(!data)return '<aside class="ranks">순위 불러오는 중…</aside>'
+ const escapeName=name=>String(name).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+ const row=(r,label)=>`<div class="row ${label?'mine':''}"><b>${r?r.rank+'위':'—'}</b><span>${label||escapeName(r.name)}</span><b>${val(r?.value)}</b></div>`
+ return `<aside class="ranks"><div class="tag">TOP 3 · 자유 플레이</div>
+ ${data.top.map(r=>row(r)).join('')||'<p>아직 기록이 없어요.</p>'}${row(data.best,'내 최고')}
  ${phase==='result'?row(data.current,'이번 판'):''}</aside>`
 }
 function intro(i){
  return `<section class="summary"><div class="gameInfo">
   <div class="hero">${art([0,0,4,6,10][i])}</div>
   <h2>${names[i]}</h2><div class="limits">${limitSeconds()}초　·　${['','클릭 또는 드래그','마우스 드래그','방향키 또는 화면 버튼','마우스 회전'][i]}</div>
-  <p>${tips[i]}</p></div>${rankings(WinterProgress.game(i))}</section>
+  <p>${tips[i]}</p></div>${rankings()}</section>
 
   <div class="actions">${i===1&&!parent.CampusTutorial&&!WinterProgress.tutorialDone?btn('첫 교환 튜토리얼','start(true)'):''}${primary('게임 시작','start()')}</div>`
 }
@@ -102,6 +114,7 @@ function openGame(i){
  if(!(i>=1&&i<=4))return
  n=i;phase='intro'
  show(intro(i))
+ loadRanks(i)
 }
 
 function closeGame(){
@@ -210,7 +223,7 @@ async function finish(heatTime){
  g.done=true
  phase='result'
  const result=WinterProgress.finish(n,verified,g.tutorial)
- if(result.paid && window.parent!==window)parent.postMessage('campus:arcade-paid',location.origin)
+ if(result.paid && window.parent!==window)parent.postMessage({type:'campus:arcade-paid',balance:verified.wallet_balance},location.origin)
  const notice=verified.reward_status==='PENDING'?'지급 대기 중 · 자동으로 다시 처리해요':
    verified.reward_status==='EXCLUDED'?'테스트 계정은 자유 플레이 보상에서 제외돼요':
    verified.reward_status==='NONE'?'이번 판은 지급 조건을 충족하지 못했어요':'지급 상태를 확인할 수 없어요'
@@ -218,14 +231,35 @@ async function finish(heatTime){
  show(`<section class="summary"><div class="gameInfo">
    <div class="hero">${art(n===4&&!success?10:11)}</div>
    <h2>${status}</h2><div class="big">${score}</div>
- <div class="prize" role="status">${result.record?'개인 신기록! · ':''}${result.paid?`${reward}<br><strong>✦ +${result.base+result.bonus}조각</strong>`:notice}</div>
- </div>${rankings(result)}</section>
+ <div class="prize" role="status">${result.paid?`${reward}<br><strong>✦ +${result.base+result.bonus}조각</strong>`:notice}</div>
+ </div>${rankings()}</section>
  <div class="actions">${g.tutorial?'':primary('재도전','start()')}${btn(g.tutorial?'기프트 마켓으로 돌아가기':'닫기','closeGame()')}</div>`);
  if(closing){
    document.querySelector('.actions').innerHTML=btn('닫고 퇴장하기','closeGame()');
    parent.CampusClosing.arcadeFinished();
  }
  if(heater)thaw(heater,success);
+ loadRanks(n,g.id)
+ if(verified.reward_status==='PENDING')retryPayment(round,verified.value)
+}
+
+async function retryPayment(round,value){
+ for(const delay of [1500,4000,10000]){
+  await new Promise(resolve=>setTimeout(resolve,delay))
+  if(g!==round||phase!=='result')return
+  try{
+   const data=await sendRound(round.id+'/finish',{inputs:round.inputs,value})
+   if(g!==round||phase!=='result')return
+   if(data.reward_status==='PENDING')continue
+   const reward=WinterProgress.finish(n,data,round.tutorial)
+   const prize=document.querySelector('.prize')
+   if(reward.paid){
+    if(prize)prize.textContent='지급 완료 · +'+(reward.base+reward.bonus)+'조각'
+    parent.postMessage({type:'campus:arcade-paid',balance:data.wallet_balance},location.origin)
+   }else if(prize)prize.textContent=data.reward_status==='EXCLUDED'?'테스트 계정은 자유 플레이 보상에서 제외돼요':'지급 대상이 아니에요'
+   return
+  }catch{ /* Leave the pending notice visible. */ }
+ }
 }
 function live(t=now()){
  if(!play())return false

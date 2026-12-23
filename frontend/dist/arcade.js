@@ -14,6 +14,9 @@
   }
   window.addEventListener('message', event => {
     if (!active || event.origin !== location.origin || event.source !== active.frame.contentWindow) return;
+    if (event.data?.type === 'campus:arcade-paid') {
+      window.dispatchEvent(new CustomEvent('campus:wallet',{detail:{balance:event.data.balance}}));
+    }
     if (event.data === 'campus:arcade-paid') window.dispatchEvent(new Event('campus:wallet'));
     if (['campus:arcade-close','campus:market-guide'].includes(event.data)) {
       close();
@@ -36,7 +39,7 @@
       const frame = document.createElement('iframe');
       frame.title = item.name;
       frame.style.cssText = 'display:block;border:0;width:100%;height:100%';
-      frame.src = 'arcade/index.html?v=reward1#' + (item.index + 1);
+      frame.src = 'arcade/index.html?v=live2#' + (item.index + 1);
       frame.onload = () => frame.focus();
       dialog.addEventListener('cancel', e => { e.preventDefault(); close(); });
       dialog.append(frame);

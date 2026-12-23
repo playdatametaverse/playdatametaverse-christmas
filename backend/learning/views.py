@@ -196,7 +196,14 @@ def answers(request, session_id, order):
     services.parse_uuid4(data.get('submission_request_uuid'))
     result = services.submit_answer(request.user, session_id, order, data.get('answer'), data.get('submission_request_uuid'),
         received_at=received_at, choice_uuid=data.get('choice_uuid'), platform_session_uuid=request.session.get(SESSION_KEY))
-    return JsonResponse(services.answer_payload(result), status=201)
+    payload = dict(services.answer_payload(result))
+    # The submitted answer and recovery queue are already durable. Do not wait
+    # for another click on the explanation screen to settle the final set.
+    if (getattr(request, 'event_window', None) and payload['is_finalized']
+            and order == result.session_question.session.total_questions):
+        session = services.complete_session(request.user, session_id, request.session.get(SESSION_KEY))
+        payload['settlement'] = session_data(session)['points_summary']
+    return JsonResponse(payload, status=201)
 
 
 @endpoint('POST')

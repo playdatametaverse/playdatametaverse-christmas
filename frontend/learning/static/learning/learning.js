@@ -375,6 +375,12 @@
     const gain=data.points?.status==='pending_set' ? '+'+data.points.quoted_points+'P · ' : '';
     $('learning-pending').textContent='지급 예정 '+state.pendingPoints+'P';
     $('feedback-points').textContent=gain+'세트 완료 시 지급 예정 '+state.pendingPoints+'P';
+    if(data.settlement){
+      showBalance(data.settlement.wallet_balance);
+      state.pendingPoints=0;
+      $('learning-pending').textContent='세트 정산 완료';
+      $('feedback-points').textContent='세트 지급 완료 · '+data.settlement.granted_total+'P';
+    }
     $('feedback').hidden = false;
     $('retry-answer-button').hidden = data.is_finalized;
     $('next-button').hidden = !data.is_finalized;
@@ -456,12 +462,11 @@
     $('result-total').textContent = `총 ${data.total_questions}문제`;
     $('result-rate').textContent = `${data.final_accuracy}%`;
     const points=data.points_summary;
-    $('result-points').textContent=points?`이번 학습 ${points.granted_total}P 적립${points.unpaid_legacy_count?' · 이전 미지급 기록 포함':''}`:'포인트 내역을 확인할 수 없습니다.';
+    $('result-points').textContent=data.availability?.reward_enabled===false?'테스트 계정 · 포인트 지급 제외':points?`이번 학습 ${points.granted_total}P 적립${points.unpaid_legacy_count?' · 이전 미지급 기록 포함':''}`:'포인트 내역을 확인할 수 없습니다.';
     showBalance(points?.wallet_balance);
     $('score-ring').style.setProperty('--score-angle', `${Math.max(0, Math.min(100, data.final_accuracy)) * 3.6}deg`);
     if(window.WinterProgress && panel.open){
-      const record=WinterProgress.completedStudy(state.subject,state.difficulty,data.questions);
-      drawStudyRanks($('result-rank'),record);
+      loadStudyRanks($('result-rank'),state.difficulty);
     }
     showScreen('result', 'result-title');
     window.dispatchEvent(new CustomEvent('campus:learning-result',{detail:{sessionId:data.session_id,passed:data.passed}}));
@@ -513,9 +518,21 @@
     const button=event.target.closest('[data-study-type]');
     if(button)window.CampusLearning.open(button.dataset.studyType,state.subject);
   });
+  const rankRequests=new WeakMap();
+  async function loadStudyRanks(target,level){
+    const request=WinterProgress.study(state.subject,level);
+    rankRequests.set(target,request);
+    target.textContent='순위 불러오는 중…';
+    try{
+      const record=await request;
+      if(rankRequests.get(target)===request)drawStudyRanks(target,record);
+    }catch{
+      if(rankRequests.get(target)===request)target.textContent='순위를 불러오지 못했어요.';
+    }
+  }
   function drawStudyRanks(target,record){
     const heading=document.createElement('strong');
-    heading.textContent='시연 순위 · 내 기록 '+record.mine.value+'문제 · '+(record.mine.rank==='—'?'순위 —':record.mine.rank+'위');
+    heading.textContent='누적 정답 순위 · 내 기록 '+record.mine.value+'문제 · '+(record.mine.rank==='—'?'순위 —':record.mine.rank+'위');
     target.replaceChildren(heading);
     for(const entry of record.top){
       const row=document.createElement('div');
@@ -528,7 +545,7 @@
   }
   function switchLevel(level){
     for(const button of $('study-tabs').children)button.setAttribute('aria-pressed',String(button.dataset.level===level));
-    drawStudyRanks($('study-table'),WinterProgress.study(state.subject,level));
+    loadStudyRanks($('study-table'),level);
   }
   $('study-tabs').addEventListener('click',e=>{if(e.target.dataset.level)switchLevel(e.target.dataset.level);});
   window.CampusLearning = {

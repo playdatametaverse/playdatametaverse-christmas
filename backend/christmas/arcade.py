@@ -13,7 +13,7 @@ from django.http import JsonResponse
 from django.utils import timezone
 
 from eventing.events import ensure_platform_session
-from points.service import PointError, parse_uuid4
+from points.service import PointError, parse_uuid4, wallet_balance
 from points.views import body, endpoint
 from .arcade_rewards import queue_reward, settle
 from .arcade_rules import LIMIT, InvalidRound, replay
@@ -178,7 +178,7 @@ def finish(request, pk):
         except (DatabaseError, PointError, OverflowError):
             logging.getLogger(__name__).exception('Arcade reward deferred for %s', row.pk)
     return result(row, reward_status=row.reward_status, reward_base=row.reward_base,
-                  reward_bonus=row.reward_bonus)
+                  reward_bonus=row.reward_bonus, wallet_balance=wallet_balance(request.user) if row.reward_status == "PAID" else None)
 
 
 def save_result(row, data, digest, at):

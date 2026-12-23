@@ -29,7 +29,13 @@ def deadline(at):
 
 
 def reward_enabled(user):
-    return not user.groups.filter(name='learning-test').exists()
+    if user.groups.filter(name='learning-test').exists():
+        return False
+    if settings.SNOW_ARENA_EVENT_UUID:
+        from christmas.models import Participant
+        return not Participant.objects.filter(
+            event_id=settings.SNOW_ARENA_EVENT_UUID, user=user, is_test=True).exists()
+    return True
 
 
 def lessons(user, subject, at):

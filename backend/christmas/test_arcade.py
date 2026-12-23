@@ -61,7 +61,7 @@ class ArcadeTest(TestCase):
         moves = [[500, draw(3)], [1000, (draw(3)+1)%3]]
         result = self.finish(0, moves)
         self.assertEqual(result.json(), {'status':'FINISHED','value':0,'achieved':True,
-            'reward_base':70, 'reward_bonus':0, 'reward_status':'PAID'})
+            'reward_base':70, 'reward_bonus':0, 'reward_status':'PAID', 'wallet_balance':70})
         self.assertEqual(self.finish(0, moves).json(), result.json())
         self.assertEqual(self.finish(1, moves).status_code, 409)
         self.assertEqual(wallet_balance(self.user), 70)
@@ -150,6 +150,57 @@ class ArcadeTest(TestCase):
         moves = [[100*i,d] for i,d in enumerate([-1,-8,-8,-8,-1,8,8,1,8,-1],1)]
         self.assertEqual(self.finish(100,moves).json()['reward_status'],'PAID')
         self.assertEqual(wallet_balance(self.user),70)
+
+    def test_window_and_ranking(self):
+        for phase in ('PRE_OPEN', 'MAIN'):
+            OpenWindow.objects.filter(pk=self.window.pk).update(phase=phase)
+            info = self.start(2)
+            self.elapsed(20000)
+            paid = self.finish(1, [[500, random_index(info['seed'])(3)]]).json()
+            self.assertEqual(paid['reward_status'], 'PAID')
+        self.assertEqual(wallet_balance(self.user), 140)
+        url = '/api/christmas/rankings/?game=2&play=' + self.pk
+        data = self.client.get(url).json()
+        self.assertEqual([r['rank'] for r in data['top']], [1, 1])
+        self.assertEqual(data['current']['value'], 1)
+        Participant.objects.filter(pk=self.member.pk).update(is_test=True)
+        self.assertEqual(self.client.get(url).json()['top'], [])
+
+    def test_roles_and_all_games_in_integration(self):
+        self.member.tutorial_step = 'COMPLETED'
+        with self.settings(CHRISTMAS_TUTORIAL_MODE='integration'):
+            for staff, test in [(False, False), (True, False), (True, True)]:
+                self.user.is_staff = staff
+                self.user.save(update_fields=['is_staff'])
+                self.member.participant_role = 'OPERATOR' if staff else 'STUDENT'
+                self.member.is_test = test
+                self.member.save()
+                for number in range(1, 5):
+                    with self.subTest(game=number, staff=staff, test=test):
+                        with patch('christmas.arcade.secrets.choice',return_value=0):
+                            info = self.start(number)
+                        if number == 1:
+                            moves = [[300, *available(fresh(random_index(info['seed'])))]]
+                        elif number == 2:
+                            moves = [[500, random_index(info['seed'])(3)]]
+                        elif number == 3:
+                            moves = [[100*i,d] for i,d in enumerate([-1,-8,-8,-8,-1,8,8,1,8,-1],1)]
+                        else:
+                            moves = [[40*i,1.5] for i in range(1,43)]
+                        score, _, elapsed = replay(number, info, moves)
+                        self.elapsed(elapsed)
+                        before = wallet_balance(self.user)
+                        data = self.finish(score, moves).json()
+                        self.assertEqual(data['reward_status'], 'EXCLUDED' if test else 'PAID')
+                        self.assertEqual(self.finish(score, moves).json(), data)
+                        self.assertEqual(wallet_balance(self.user)-before, 0 if test else (20 if number==4 else 70))
+                        table = self.client.get('/api/christmas/rankings/', {'game':number, 'play':self.pk}).json()
+                        if test:
+                            self.assertEqual(table['top'], [])
+                            self.assertIsNone(table['current'])
+                        else:
+                            self.assertEqual(table['current']['value'], score)
+                            self.assertEqual(table['best']['rank'], 1)
 
     def test_excluded(self):
         self.member.is_test = True

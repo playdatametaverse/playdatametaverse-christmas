@@ -36,6 +36,7 @@
     snow(snapshot.snow);
   }
   window.CampusStock={market,snow};
+  window.addEventListener('campus:wallet',event=>wallet(event.detail?.balance));
 
   const viewport=$('viewport'),hud=$('snowHud');
   const alignHud=new ResizeObserver(()=>{

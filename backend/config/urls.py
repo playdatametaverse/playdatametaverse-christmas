@@ -3,9 +3,10 @@ from learning.views import learning_page
 
 from campus_control.views import freeze
 
-from christmas import arcade, closing
+from christmas import arcade, closing, rankings
 
 urlpatterns = [
+    path('api/christmas/rankings/', rankings.rankings),
     path('api/christmas/arcade/start/', arcade.start),
     path('api/christmas/arcade/<uuid:pk>/measure/', arcade.measure),
     path('api/christmas/arcade/<uuid:pk>/finish/', arcade.finish),
