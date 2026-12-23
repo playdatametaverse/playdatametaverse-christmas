@@ -91,7 +91,10 @@ class Command(BaseCommand):
             except Exception:
                 logging.exception('Could not read pending settlements')
             finally:
-                close_old_connections()
+                # One-shot callers may own an open transaction. Only the worker
+                # needs to recycle its connections between polling cycles.
+                if options['watch']:
+                    close_old_connections()
             if not options['watch']:
                 return
             time.sleep(5)
