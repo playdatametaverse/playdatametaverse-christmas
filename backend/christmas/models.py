@@ -27,6 +27,11 @@ def user_ref(column="user_uuid", **kwargs):
     return ref(settings.AUTH_USER_MODEL, column, **kwargs)
 
 
+def same_user_ref(to, column, **kwargs):
+    """같은 계정의 행을 가리킨다. DB 외래키는 계정 칸을 포함한 복합키라 마이그레이션 0005가 SQL로 만든다."""
+    return ref(to, column, db_constraint=False, **kwargs)
+
+
 def event_ref(**kwargs):
     return ref("christmas.EventDefinition", "event_uuid", **kwargs)
 
@@ -100,12 +105,7 @@ class OpenWindow(models.Model):
 class Participant(models.Model):
     class Role(models.TextChoices):
         STUDENT = "STUDENT", "교육생"
-        MANAGER = "MANAGER", "매니저·강사"
         OPERATOR = "OPERATOR", "운영자"
-
-    class RoleSource(models.TextChoices):
-        COHORT = "COHORT", "프로필 기수"
-        STAFF = "STAFF", "관리자 권한"
 
     class TutorialStep(models.TextChoices):
         NOT_STARTED = "NOT_STARTED", "시작 전"
@@ -121,7 +121,6 @@ class Participant(models.Model):
     user = user_ref()
     class_group = ref("eventing.ClassGroup", "class_group_uuid")
     participant_role = models.CharField(max_length=16, choices=Role.choices)
-    role_source = models.CharField(max_length=16, choices=RoleSource.choices)
     is_test = models.BooleanField(default=False)
     tutorial_step = models.CharField(max_length=16, choices=TutorialStep.choices, default=TutorialStep.NOT_STARTED)
     tutorial_started_at = models.DateTimeField(null=True, blank=True)
@@ -137,10 +136,8 @@ class Participant(models.Model):
         db_table = "event_participant"
         constraints = [
             unique("event_participant_user_unique", "event", "user"),
-            unique("event_participant_note_unique", "first_note", condition=Q(first_note__isnull=False)),
-            check("event_participant_role_valid",
-                  Q(participant_role__in=["STUDENT", "MANAGER", "OPERATOR"])),
-            check("event_participant_source_valid", Q(role_source__in=["COHORT", "STAFF"])),
+            unique("event_participant_note_unique", "user", "first_note", condition=Q(first_note__isnull=False)),
+            check("event_participant_role_valid", Q(participant_role__in=["STUDENT", "OPERATOR"])),
             check("event_participant_first_note_pair",
                   Q(first_note__isnull=True, first_noted_at__isnull=True)
                   | Q(first_note__isnull=False, first_noted_at__isnull=False)),
@@ -158,7 +155,6 @@ class Inventory(models.Model):
     user = user_ref()
     note_count = models.IntegerField(default=0)
     snowball_count = models.IntegerField(default=0)
-    snowball_reserve = models.IntegerField(default=0)
     big_snowball_count = models.IntegerField(default=0)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -168,7 +164,6 @@ class Inventory(models.Model):
             unique("event_inventory_user_unique", "event", "user"),
             check("event_inventory_note_range", Q(note_count__gte=0, note_count__lte=100)),
             check("event_inventory_snowball_range", Q(snowball_count__gte=0, snowball_count__lte=1000)),
-            check("event_inventory_reserve_nonneg", Q(snowball_reserve__gte=0)),
             check("event_inventory_big_range", Q(big_snowball_count__gte=0, big_snowball_count__lte=25)),
         ]
 
@@ -189,7 +184,9 @@ class MarketOrder(models.Model):
         NOT_ALLOWED = "NOT_ALLOWED", "허용되지 않은 단계·상품"
 
     order_uuid = uuid_pk()
-    inventory = ref(Inventory, "inventory_uuid", related_name="orders")
+    # 보유품의 계정과 같은 값. 계정별로 나눠 저장하는 기준이다.
+    user = user_ref()
+    inventory = same_user_ref(Inventory, "inventory_uuid", related_name="orders")
     request_uuid = models.UUIDField()
     product_code = models.CharField(max_length=16, choices=Product.choices)
     unit_qty = models.SmallIntegerField()
@@ -203,7 +200,7 @@ class MarketOrder(models.Model):
     class Meta:
         db_table = "event_market_order"
         constraints = [
-            unique("event_order_request_unique", "inventory", "request_uuid"),
+            unique("event_order_request_unique", "user", "inventory", "request_uuid"),
             check("event_order_reject_reason",
                   Q(status="SUCCEEDED", reject_reason__isnull=True)
                   | Q(status="REJECTED", reject_reason__isnull=False)),
@@ -223,34 +220,33 @@ class InventoryLedger(models.Model):
         ADJUSTMENT = "ADJUSTMENT", "보정"
 
     ledger_uuid = uuid_pk()
-    inventory = ref(Inventory, "inventory_uuid", related_name="ledger")
+    user = user_ref()
+    inventory = same_user_ref(Inventory, "inventory_uuid", related_name="ledger")
     reason_code = models.CharField(max_length=32, choices=Reason.choices)
     request_uuid = models.UUIDField(null=True, blank=True)
-    order = ref(MarketOrder, "order_uuid", null=True, blank=True)
+    order = same_user_ref(MarketOrder, "order_uuid", null=True, blank=True)
     note = ref("christmas.WishNote", "note_uuid", null=True, blank=True)
     action_uuid = models.UUIDField(null=True, blank=True)
     adjust_reason = models.CharField(max_length=200, null=True, blank=True)
     note_delta = models.IntegerField(default=0)
     snowball_delta = models.IntegerField(default=0)
-    reserve_delta = models.IntegerField(default=0)
     big_snowball_delta = models.IntegerField(default=0)
     note_after = models.IntegerField()
     snowball_after = models.IntegerField()
-    reserve_after = models.IntegerField()
     big_snowball_after = models.IntegerField()
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
         db_table = "event_inventory_ledger"
         constraints = [
-            unique("event_ledger_request_unique", "inventory", "request_uuid",
+            unique("event_ledger_request_unique", "user", "inventory", "request_uuid",
                    condition=Q(request_uuid__isnull=False)),
-            unique("event_ledger_order_unique", "order", condition=Q(reason_code="PURCHASE")),
-            unique("event_ledger_note_unique", "reason_code", "note",
+            unique("event_ledger_order_unique", "user", "order", condition=Q(reason_code="PURCHASE")),
+            unique("event_ledger_note_unique", "user", "reason_code", "note",
                    condition=Q(reason_code__in=["NOTE_USE", "TUTORIAL_NOTE_REWARD"])),
-            unique("event_ledger_tutorial_unique", "inventory", "reason_code",
+            unique("event_ledger_tutorial_unique", "user", "inventory", "reason_code",
                    condition=Q(reason_code="TUTORIAL_NOTE_REWARD")),
-            unique("event_ledger_action_unique", "inventory", "action_uuid",
+            unique("event_ledger_action_unique", "user", "inventory", "action_uuid",
                    condition=Q(action_uuid__isnull=False)),
             check("event_ledger_source_valid",
                   Q(reason_code="PURCHASE", order__isnull=False, note__isnull=True, action_uuid__isnull=True)
@@ -264,7 +260,7 @@ class InventoryLedger(models.Model):
                   | (~Q(reason_code="ADJUSTMENT") & Q(adjust_reason__isnull=True))),
             check("event_ledger_after_range",
                   Q(note_after__gte=0, note_after__lte=100, snowball_after__gte=0,
-                    snowball_after__lte=1000, reserve_after__gte=0,
+                    snowball_after__lte=1000,
                     big_snowball_after__gte=0, big_snowball_after__lte=25)),
         ]
 
@@ -294,7 +290,8 @@ class GamePlay(models.Model):
 
     play_uuid = uuid_pk()
     user = user_ref()
-    session = ref("eventing.PlatformSession", "session_uuid")
+    # 접속 테이블은 나눠 저장하지 않아 DB 외래키를 걸 수 없다. 서버가 확인한다.
+    session = ref("eventing.PlatformSession", "session_uuid", db_constraint=False)
     game = ref(GameDefinition, "game_uuid")
     # 비어 있으면 아래 튜토리얼 지급 고유 제약이 중복을 막지 못한다.
     event = event_ref()
@@ -573,10 +570,11 @@ class PendingResult(models.Model):
     user = user_ref()
     request_kind = models.CharField(max_length=24, choices=RequestKind.choices)
     request_uuid = models.UUIDField(null=True, blank=True)
-    order = ref(MarketOrder, "order_uuid", null=True, blank=True)
+    order = same_user_ref(MarketOrder, "order_uuid", null=True, blank=True)
     note = ref(WishNote, "note_uuid", null=True, blank=True)
-    play = ref(GamePlay, "play_uuid", null=True, blank=True)
-    learning_session = ref("learning.LearningSession", "learning_session_id", null=True, blank=True)
+    play = same_user_ref(GamePlay, "play_uuid", null=True, blank=True)
+    learning_session = ref("learning.LearningSession", "learning_session_id", null=True, blank=True,
+                           db_constraint=False)
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
     wait_started_at = models.DateTimeField(default=timezone.now)
     resolved_at = models.DateTimeField(null=True, blank=True)
@@ -589,11 +587,11 @@ class PendingResult(models.Model):
         constraints = [
             unique("event_pending_request_unique", "user", "request_kind", "request_uuid",
                    condition=Q(request_uuid__isnull=False)),
-            unique("event_pending_play_unique", "request_kind", "play", condition=Q(play__isnull=False)),
-            unique("event_pending_learning_unique", "request_kind", "learning_session",
+            unique("event_pending_play_unique", "user", "request_kind", "play", condition=Q(play__isnull=False)),
+            unique("event_pending_learning_unique", "user", "request_kind", "learning_session",
                    condition=Q(learning_session__isnull=False)),
-            unique("event_pending_note_unique", "request_kind", "note", condition=Q(note__isnull=False)),
-            unique("event_pending_order_unique", "request_kind", "order", condition=Q(order__isnull=False)),
+            unique("event_pending_note_unique", "user", "request_kind", "note", condition=Q(note__isnull=False)),
+            unique("event_pending_order_unique", "user", "request_kind", "order", condition=Q(order__isnull=False)),
             check("event_pending_has_source",
                   Q(request_uuid__isnull=False) | Q(order__isnull=False) | Q(note__isnull=False)
                   | Q(play__isnull=False) | Q(learning_session__isnull=False)),

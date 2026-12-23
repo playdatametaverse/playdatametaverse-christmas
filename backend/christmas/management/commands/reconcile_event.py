@@ -14,9 +14,9 @@ from points.service import lock_wallet
 from wish_tree.gateway import ChristmasGateway
 
 
-def reconcile(pk):
+def reconcile(pk, user_id):
     with transaction.atomic():
-        item = pending_rows().select_for_update().filter(pk=pk, status="PENDING").first()
+        item = pending_rows().select_for_update().filter(pk=pk, user_id=user_id, status="PENDING").first()
         if not item:
             return
         if item.request_kind == "LEARNING_SETTLE":
@@ -46,7 +46,9 @@ def reconcile(pk):
             return
         item.status = "DONE"
         item.resolved_at = timezone.now()
-        item.save(update_fields=['status','result_code','resolved_at','notified_at'])
+        # save()는 번호만으로 찾으므로, 계정 조건을 넣어 직접 고친다.
+        pending_rows().filter(pk=pk, user_id=user_id).update(
+            status=item.status, result_code=item.result_code, resolved_at=item.resolved_at, notified_at=item.notified_at)
 
 
 class Command(BaseCommand):
@@ -60,11 +62,11 @@ class Command(BaseCommand):
             return
         while True:
             try:
-                ids = pending_rows().filter(status='PENDING',
-                    request_kind__in=['LEARNING_SETTLE','TUTORIAL_REWARD']).values_list('pk',flat=True)
-                for pk in list(ids):
+                rows = pending_rows().filter(status='PENDING',
+                    request_kind__in=['LEARNING_SETTLE','TUTORIAL_REWARD']).values_list('pk','user_id')
+                for pk, user_id in list(rows):
                     try:
-                        reconcile(pk)
+                        reconcile(pk, user_id)
                     except Exception:
                         logging.exception('Settlement deferred for %s', pk)
             except Exception:

@@ -28,10 +28,6 @@
     if(!stock)return;
     write('snowSmall',stock.small);
     write('snowBig',stock.big);
-    if(valid(stock.reserve)){
-      $('reserveHint').textContent='튜토리얼 보관분 '+count(stock.reserve)+'개';
-      $('smallStock').setAttribute('aria-describedby','reserveHint');
-    }
   }
   function market(snapshot){
     wallet(snapshot.balance);

@@ -21,9 +21,7 @@
   box-shadow:0 0 0 2px #592f22,0 4px 0 2px #46221d,0 9px 12px #10222655,inset 0 2px #ffffff40
 }
 #winterMenu #winterToggle:is(:hover,[aria-expanded=true]){filter:brightness(1.15)}
-#stockGain,#reserveHint{position:absolute;top:calc(100% + 12px);border-radius:9px;padding:7px 10px;background:#123e37;color:#ffdc86;box-shadow:0 3px 10px #0003;font:700 13px/1.4 system-ui;pointer-events:none}
-#reserveHint{display:none;right:0}
-#smallStock:is(:hover,:focus-visible) #reserveHint{display:block}
+#stockGain{position:absolute;top:calc(100% + 12px);border-radius:9px;padding:7px 10px;background:#123e37;color:#ffdc86;box-shadow:0 3px 10px #0003;font:700 13px/1.4 system-ui;pointer-events:none}
 #stockGain{left:0}
 body.wish-active #winterMenu,#learningDialog #learning-wallet{display:none}
 body:has(#winterMenu[popover]) dialog[open]:is(#marketDialog,#learningDialog,#winterPanel,#arenaDialog,.arcade-modal){
@@ -40,7 +38,6 @@ body:has(#winterMenu[popover]) dialog[open]:is(#marketDialog,#learningDialog,#wi
   .stock-item{height:27px;padding-right:4px}
   .stock-item img{width:25px;height:25px}
   #winterMenu #winterToggle{width:34px;height:34px;font-size:18px;border-radius:11px}
-  #reserveHint{right:-30px}
 }
 @media(max-width:360px){
   #stockBar{font-size:12px}

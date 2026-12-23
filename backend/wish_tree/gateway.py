@@ -85,7 +85,7 @@ class ChristmasGateway:
             balance = points.wallet_balance(self.user)
             stock = Inventory.objects.filter(event_id=self.event, user_id=ctx.user).first() or Inventory()
         return dict(shard_balance=balance, note_count=stock.note_count, snowball_count=stock.snowball_count,
-                    snowball_reserve=stock.snowball_reserve, updated_at=stock.updated_at or timezone.now())
+                    updated_at=stock.updated_at or timezone.now())
 
     def consume_note(self, ctx, note_id, request_id):
         service = inventory_service()
@@ -108,11 +108,12 @@ class ChristmasGateway:
         service = inventory_service()
         try:
             stock = service.lock_inventory(self.user)
-            usable = min(50, 1000 - stock.snowball_count)
+            # 보유 한도를 넘는 몫은 버린다. 0개여도 지급 이력은 남긴다.
+            granted = min(50, 1000 - stock.snowball_count)
             points.grant_points(self.user, 100, reason_code=REWARD, request_uuid=note_id,
                                 description="소원트리 첫 등록 보상")
             service.change_inventory(self.user, reason_code=REWARD, source_uuid=note_id,
-                                     snowball=usable, reserve=50 - usable)
+                                     snowball=granted)
         except (points.PointError, service.InventoryError, DatabaseError, OverflowError,
                 TimeoutError, ConnectionError) as exc:
             # Tree의 안쪽 저장 구간에서만 두 보상을 함께 되돌린다.
@@ -128,7 +129,7 @@ class ChristmasGateway:
         ).values_list("status", flat=True).first()
         if pending in ("PENDING", "FAILED"):
             return pending
-        paid = InventoryLedger.objects.filter(inventory__event_id=self.event, inventory__user_id=ctx.user,
+        paid = InventoryLedger.objects.filter(user_id=ctx.user, inventory__user_id=ctx.user, inventory__event_id=self.event,
                                               note_id=note_id, reason_code=REWARD).exists()
         credited = PointLedger.objects.filter(profile__user_id=ctx.user, request_uuid=note_id,
                                               reason_code=REWARD, delta=100).exists()

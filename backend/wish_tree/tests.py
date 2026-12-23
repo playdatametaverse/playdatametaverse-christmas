@@ -272,7 +272,7 @@ class ModerationTests(TreeTestCase):
     def test_staff_reads_all_public_topics_before_first_registration(self):
         ops = self.service(self.new_user(), operator=True, can_read=False)
         ops.gateway.wallet.return_value = dict(note_count=0, shard_balance=0, snowball_count=0,
-                                               snowball_reserve=0, updated_at=now())
+                                               updated_at=now())
         overview = ops.overview()
         self.assertTrue(overview["can_read"])
         self.assertEqual(len(overview["topics"]), 5)
@@ -378,7 +378,7 @@ class RegistrationTests(TreeTestCase):
                            received + timedelta(hours=1))
         self.gateway = Mock()
         self.gateway.wallet.return_value = dict(note_count=1, shard_balance=0, snowball_count=0,
-                                                snowball_reserve=0, updated_at=received)
+                                                updated_at=received)
         self.gateway.participant.return_value = (False, "NOTE_BOUGHT")
         self.gateway.reward_status.return_value = "DONE"
         self.gateway.complete_first_note.side_effect = self.record_first
@@ -571,13 +571,13 @@ class ParticipationTests(TreeTestCase):
     def setUp(self):
         self.start = now()
         self.end = self.start + timedelta(hours=1)
-        self.student, self.manager, self.instructor, self.test = (self.new_user() for _ in range(4))
+        self.student, self.second, self.third, self.test = (self.new_user() for _ in range(4))
         self.operator = self.new_user()
         self.ctx = Context(uuid4(), self.tree, True, True, self.start, self.end)
         self.service = Tree(self.ctx, Mock(), self.start)
         self.args = dict(phase="MAIN", windows=[(self.start, self.end)], student_total=4,
-                         roles={self.student: "STUDENT", self.manager: "MANAGER",
-                                self.instructor: "MANAGER", self.operator: "OPERATOR", self.test: "OPERATOR"},
+                         roles={self.student: "STUDENT", self.second: "STUDENT",
+                                self.third: "STUDENT", self.operator: "OPERATOR", self.test: "OPERATOR"},
                          test_accounts={self.test}, excluded_notes=set())
 
     def record(self, user, slot, received, visibility="PUBLIC", *, confirmed=True):
@@ -615,8 +615,8 @@ class ParticipationTests(TreeTestCase):
     def test_counts_confirmed_notes_by_role_without_disclosing_authors(self):
         self.record(self.student, 1, self.start, "DELETED")
         self.record(self.student, 2, self.start)
-        self.record(self.manager, 3, self.start, "HIDDEN")
-        self.record(self.instructor, 4, self.start)
+        self.record(self.second, 3, self.start, "HIDDEN")
+        self.record(self.third, 4, self.start)
         self.record(self.test, 5, self.start)
         self.record(self.student, 6, self.start, confirmed=False)
         self.args["excluded_notes"].add(self.record(self.student, 7, self.start).pk)
@@ -626,12 +626,9 @@ class ParticipationTests(TreeTestCase):
         Note.objects.filter(pk=self.record(self.student, 11, self.start).pk).update(abnormal_confirmed_at=now())
         self.record(self.operator, 12, self.start)
         rows = self.service.participation(**self.args)
-        self.assertEqual(rows["STUDENT"], dict(registrations=2, authors=1, repeat_authors=1,
-                                               average=2, public=1, rate_pct=25.0))
-        self.assertEqual(set(rows), {"STUDENT", "MANAGER", "OPERATOR"})
-        self.assertEqual(rows["MANAGER"]["authors"], 2)
-        self.assertEqual(rows["MANAGER"]["public"], 1)
-        self.assertIsNone(rows["MANAGER"]["rate_pct"])
+        self.assertEqual(rows["STUDENT"], dict(registrations=4, authors=3, repeat_authors=1,
+                                               average=4 / 3, public=2, rate_pct=75.0))
+        self.assertEqual(set(rows), {"STUDENT", "OPERATOR"})
         self.assertEqual(rows["OPERATOR"]["registrations"], 1)
         self.assertIsNone(rows["OPERATOR"]["rate_pct"])
 

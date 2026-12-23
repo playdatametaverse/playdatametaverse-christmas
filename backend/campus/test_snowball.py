@@ -399,7 +399,7 @@ class InventoryTests(TestCase):
 
     def test_craft_once_with_remaining_space_and_no_throw_cooldown(self):
         self.stock.snowball_count = 950
-        self.stock.save()
+        self.stock.save(update_fields=["snowball_count", "big_snowball_count"])
         action = uuid4()
         for token, created in ((action, True), (action, False), (uuid4(), False)):
             self.assertEqual(change(self.user.pk, token, lambda: self.user, reason=PACK),
@@ -426,7 +426,7 @@ class InventoryTests(TestCase):
 
     def test_last_big_shot_replay_and_shared_cooldown(self):
         self.stock.snowball_count, self.stock.big_snowball_count = 0, 1
-        self.stock.save()
+        self.stock.save(update_fields=["snowball_count", "big_snowball_count"])
         action = uuid4()
         for first in (True, False):
             self.assertEqual(change(self.user.pk, action, lambda: self.user, reason=BIG_FIRE),
@@ -444,26 +444,17 @@ class InventoryTests(TestCase):
             change(self.user.pk, uuid4(), lambda: self.user, reason=BIG_FIRE)
         self.assertEqual(balance(self.user), {"small": 5, "big": 2})
         self.stock.big_snowball_count = 0
-        self.stock.save()
+        self.stock.save(update_fields=["snowball_count", "big_snowball_count"])
         with self.assertRaisesMessage(ControlError, "큰 눈덩이"):
             change(self.user.pk, uuid4(), lambda: self.user, reason=BIG_FIRE)
         self.assertFalse(self.stock.ledger.exists())
 
     def test_empty_shot_does_not_write(self):
         self.stock.snowball_count = 0
-        self.stock.save()
+        self.stock.save(update_fields=["snowball_count", "big_snowball_count"])
         with self.assertRaises(ControlError):
             change(self.user.pk, uuid4(), lambda: self.user)
         self.assertFalse(self.stock.ledger.exists())
-
-    def test_small_shot_never_refills_from_reserve(self):
-        self.stock.snowball_reserve = 4
-        self.stock.save(update_fields=["snowball_reserve"])
-        change(self.user.pk, uuid4(), lambda: self.user)
-        self.stock.refresh_from_db()
-        self.assertEqual((self.stock.snowball_count, self.stock.snowball_reserve), (4, 4))
-        entry = self.stock.ledger.get()
-        self.assertEqual((entry.snowball_delta, entry.reserve_delta, entry.reserve_after), (-1, 0, 4))
 
     def test_once_and_cooldown(self):
         action = uuid4()

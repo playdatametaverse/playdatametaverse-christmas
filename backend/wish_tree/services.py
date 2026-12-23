@@ -36,7 +36,7 @@ class Tree:
         wallet = self.gateway.wallet(self.ctx)
         return dict(can_read=first or self.ctx.operator, tutorial_completed=step == "COMPLETED",
                     wallet={k: wallet[k] for k in ("shard_balance", "note_count", "snowball_count",
-                                                  "snowball_reserve", "updated_at")})
+                                                  "updated_at")})
 
     def overview(self):
         state = self.state()
@@ -321,8 +321,7 @@ class Tree:
             receipts__user_uuid=F("author_id"), receipts__request_uuid=F("request_uuid"),
         ).exclude(author__in=test_accounts).exclude(pk__in=excluded_notes)
         result = {}
-        # 행사에서 매니저와 강사는 모두 MANAGER로 기록된다.
-        for role in ("STUDENT", "MANAGER", "OPERATOR"):
+        for role in ("STUDENT", "OPERATOR"):
             members = [user for user, category in roles.items() if category == role]
             stats = self._counts(confirmed.filter(author__in=members))
             stats["rate_pct"] = None

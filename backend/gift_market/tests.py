@@ -114,7 +114,7 @@ class MarketTests(TestCase):
 
     def test_first_note_moves_the_tutorial_on(self):
         player = Participant.objects.create(event_id=EVENT, user=self.user, class_group=ClassGroup.objects.first(),
-                                            participant_role='STUDENT', role_source='COHORT', tutorial_step='GAME01_DONE')
+                                            participant_role='STUDENT', tutorial_step='GAME01_DONE')
         step = lambda: Participant.objects.get(pk=player.pk).tutorial_step
         self.buy()
         self.assertEqual(step(), 'GAME01_DONE')
