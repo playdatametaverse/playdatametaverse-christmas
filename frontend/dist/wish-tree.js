@@ -232,8 +232,13 @@ function fitBody() {
 window.addEventListener('resize',fitBody);
 document.fonts.ready.then(fitBody);
 for (const input of [field,nick]) {
-  input.oninput=e=>{ if (!e.isComposing) { $('notice').textContent=''; measure(); } };
-  input.oncompositionend=measure;
+  input.oninput=e=>{
+    // 본문은 조합 중에도 세고, 닉네임은 조합이 끝난 뒤에만 길이를 제한한다.
+    if (input===nick && e.isComposing) return;
+    $('notice').textContent='';
+    measure();
+  };
+  input.addEventListener('compositionend',measure);
 }
 $('compose').onsubmit=e=>e.preventDefault();
 $('compose').addEventListener('click',e=>{
