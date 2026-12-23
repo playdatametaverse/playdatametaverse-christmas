@@ -79,7 +79,7 @@ const deliveryMaps = [
   return {id,name,plan,start:plan.indexOf('R'),gifts:locate('123'),homes:locate('ABC')}
 })
 const deliveryDirs=[-8,-1,8,1]
-let lastDeliveryMap=null
+
 
 'use strict'
 function adjacent(i,j,size){
@@ -132,12 +132,14 @@ function paintTiles(hit=new Set()){
   el.className='tile'+(g.sel===i||g.pair?.includes(i)?' chosen':'')+(hit.has(i)?' match':'');el.disabled=!!g.first&&!g.first.includes(i);if(g.first&&!el.disabled)el.classList.add('guide')
  })
 }
-function exchange(i,j){
+function exchange(i,j,elapsed=now()-g.begin){
  if(g.first){
   if(!g.first.includes(i)||!g.first.includes(j)||i===j)return
   if(parent.CampusClosing?.remaining()<=0)return;
-  g.first=null;g.begin=now();g.end=g.begin+30000
+  return measureTutorial(i,j)
  }
+ if(elapsed>=g.end-g.begin)return
+ g.inputs.push([elapsed,i,j])
  g.lock=true;g.sel=null;g.pair=[i,j]
  swapCells(g.board,i,j);paintTiles()
  const hit=matches(g.board)
@@ -208,6 +210,9 @@ function setupSort(){
   if(g.drag?.id!==e.pointerId||!inputOK())return
   const idx=place(e),last=el.style.transform;resetParcel()
   if(idx<0){rebound(el,last);note('상자 안에 절반 이상 넣어 주세요.');return}
+  const elapsed=now()-g.begin
+  if(elapsed>=20000||elapsed-(g.inputs.at(-1)?.[0]||0)<80||g.inputs.length>=240)return
+  g.inputs.push([elapsed,idx])
   const good=idx===g.color
   if(good)g.correct=true
   binFeedback(idx,good)
@@ -257,7 +262,7 @@ function replenish(){
   const candidates=Array.from({length:64},(_,i)=>i).filter(i=>![0,7,56,63,g.pos,...g.boxes,...g.map.homes].includes(i)&&g.map.plan[i]!=='#')
   let added=false
   while(candidates.length){
-   const idx=candidates.splice(Math.floor(Math.random()*candidates.length),1)[0]
+   const idx=candidates.splice(draw(candidates.length),1)[0]
    if(pathToHouse(g.map,g.pos,g.boxes,idx)){
     g.boxes.push(idx);added=true;break
    }
@@ -266,9 +271,7 @@ function replenish(){
  }
 }
 function setupDelivery(){
- const previous=lastDeliveryMap
- g.map=pick(deliveryMaps.filter(m=>m.id!==previous))
- lastDeliveryMap=g.map.id
+ g.map=deliveryMaps[g.layout]
  g.pos=g.map.start;g.boxes=g.map.gifts.slice()
  $('game').innerHTML='<div class="grid" id="village"></div><div class="pad">'+[-1,-8,8,1].map((d,i)=>btn(['◀','▲','▼','▶'][i],'if(inputOK())walk('+d+')')).join('')+'</div>'
  note(g.map.name+' · 방향키로 선물을 집까지 밀어 주세요.')
@@ -290,6 +293,8 @@ function paintMap(){
 }
 function walk(d){
  if(!deliveryDirs.includes(d))return
+ const elapsed=now()-g.begin
+ if(elapsed>=30000||elapsed-(g.inputs.at(-1)?.[0]??-35)<35||g.inputs.length>=750)return
  const clear=(a,b)=>b>=0&&b<64&&adjacent(a,b,8)&&g.map.plan[b]!=='#'
  const dest=g.pos+d,box=g.boxes.indexOf(dest)
  lever(d)
@@ -301,6 +306,7 @@ function walk(d){
   if(g.map.homes.includes(next)){g.boxes.splice(box,1);delivered=true;g.score+=100}
   else g.boxes[box]=next
  }
+ g.inputs.push([elapsed,d])
  g.pos=dest;g.moves++
  replenish();paintMap();updateScore();stepMotion(d,box!==-1,delivered)
  note((delivered?'배달 완료! +100점　':g.map.name+' · ')+g.score/100+'건 배달'+(g.boxes.length<3?' · 보충 대기':''))
@@ -308,7 +314,7 @@ function walk(d){
 function setupHeat(){
  $('game').innerHTML=heatScene()
  const el=$('handCrank')
- g.coolFrom=Infinity
+ g.coolFrom=Infinity;g.budget=10
  note('빨간 손잡이를 잡고 축 주위를 돌리세요.')
  function angle(e){
   let r=el.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2
@@ -328,6 +334,12 @@ function setupHeat(){
   if(a==null||b==null)return
   const delta=Math.atan2(Math.sin(a-b),Math.cos(a-b))
   if(!delta||Math.abs(delta)>Math.PI/2)return
+  const elapsed=t-g.begin
+  const cost=Math.abs(delta)*5/Math.PI
+  const budget=Math.min(10,g.budget+(elapsed-(g.inputs.at(-1)?.[0]||0))*.12)
+  if(cost>budget||g.inputs.length>=6000)return
+  g.budget=budget-cost
+  g.inputs.push([elapsed,Math.abs(delta)])
   g.angle=(g.angle||0)+delta;g.turns+=Math.abs(delta)/(Math.PI*2)
   g.heat=Math.min(100,g.heat+Math.abs(delta)*5/Math.PI)
   g.coolFrom=t+200;paintHeat()
