@@ -227,8 +227,12 @@ class EventTableTests(TestCase):
         m.WishReport.objects.create(note=note, reporter_user=self.user, reason_text="신고")
         self.blocked("event_report_user_unique", m.WishReport.objects.create,
                      note=note, reporter_user=self.user, reason_text="다시")
-        self.blocked("operator_user_uuid", m.WishNoteAction.objects.create, note=note, action="HIDE",
-                     from_visibility="PUBLIC", to_visibility="HIDDEN")
+        action = dict(note=note, from_visibility="PUBLIC", to_visibility="HIDDEN")
+        self.blocked("event_note_action_operator_valid", m.WishNoteAction.objects.create, **action, action="HIDE")
+        self.blocked("event_note_action_operator_valid", m.WishNoteAction.objects.create,
+                     **action, action="AUTO_HIDE", operator_user=self.user)
+        m.WishNoteAction.objects.create(**action, action="AUTO_HIDE")
+        m.WishNoteAction.objects.create(**action, action="HIDE", operator_user=self.user)
 
     def test_learning(self):
         run = dict(session=self.study, event=self.event, desk_code="Python-desk-0")

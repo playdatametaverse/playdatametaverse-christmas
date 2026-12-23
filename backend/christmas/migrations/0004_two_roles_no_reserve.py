@@ -1,6 +1,7 @@
-"""역할을 교육생·운영자 2개로 줄이고, 눈덩이 보관분을 없애고, 행사 시간을 바꾼다. 규칙은 DB-05 3.1–3.3과 같다.
+"""역할을 교육생·운영자 2개로 줄이고, 눈덩이 보관분을 없애고, 행사 시간을 바꾸고, 쪽지 자동 숨김 이력을 허용한다.
 
 보관 수량, 보관 증감 이력, 예전 역할과 판정 출처는 되돌려도 복구되지 않는다.
+자동 숨김 이력이 있으면 운영자 칸을 다시 필수로 만들 수 없어 되돌리기가 실패한다.
 """
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid5
@@ -77,4 +78,14 @@ class Migration(migrations.Migration):
             name="event_ledger_after_range",
             condition=Q(note_after__gte=0, note_after__lte=100, snowball_after__gte=0, snowball_after__lte=1000,
                         big_snowball_after__gte=0, big_snowball_after__lte=25))),
+        migrations.AlterField(model_name="wishnoteaction", name="action", field=models.CharField(
+            choices=[("DELETE", "삭제"), ("HIDE", "숨김"), ("REPUBLISH", "재공개"), ("AUTO_HIDE", "자동 숨김")],
+            max_length=16)),
+        migrations.AlterField(model_name="wishnoteaction", name="operator_user", field=models.ForeignKey(
+            blank=True, db_column="operator_user_uuid", null=True, on_delete=models.PROTECT, related_name="+",
+            to=settings.AUTH_USER_MODEL)),
+        migrations.AddConstraint(model_name="wishnoteaction", constraint=models.CheckConstraint(
+            name="event_note_action_operator_valid",
+            condition=Q(action="AUTO_HIDE", operator_user__isnull=True)
+            | (~Q(action="AUTO_HIDE") & Q(operator_user__isnull=False)))),
     ]

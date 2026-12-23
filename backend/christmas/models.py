@@ -447,15 +447,16 @@ class WishReport(models.Model):
 
 
 class WishNoteAction(models.Model):
-    """운영진이 쪽지 공개 상태를 바꾼 이력."""
+    """쪽지 공개 상태를 바꾼 이력. 신고가 쌓여 자동으로 숨긴 행만 운영자가 없다."""
     class Action(models.TextChoices):
         DELETE = "DELETE", "삭제"
         HIDE = "HIDE", "숨김"
         REPUBLISH = "REPUBLISH", "재공개"
+        AUTO_HIDE = "AUTO_HIDE", "자동 숨김"
 
     note_action_uuid = uuid_pk()
     note = ref(WishNote, "note_uuid", related_name="actions")
-    operator_user = user_ref("operator_user_uuid")
+    operator_user = user_ref("operator_user_uuid", null=True, blank=True)
     action = models.CharField(max_length=16, choices=Action.choices)
     from_visibility = models.CharField(max_length=16, choices=WishNote.Visibility.choices)
     to_visibility = models.CharField(max_length=16, choices=WishNote.Visibility.choices)
@@ -467,6 +468,11 @@ class WishNoteAction(models.Model):
 
     class Meta:
         db_table = "event_wish_note_action"
+        constraints = [
+            check("event_note_action_operator_valid",
+                  Q(action="AUTO_HIDE", operator_user__isnull=True)
+                  | (~Q(action="AUTO_HIDE") & Q(operator_user__isnull=False))),
+        ]
 
 
 # 학습교실
