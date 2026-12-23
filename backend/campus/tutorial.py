@@ -17,7 +17,7 @@ def targets(game):
 
 
 ACTIONS = {
-    "manager": (0, 3), "guide": (1, 4), "intro": (2, 5),
+    "manager": (0, 3), "guide": (1, 4),
     "cabinet": (3, 6), "start": (3, 7), "swap": (3, None),
     "finish": (3, None), "quit": (3, None), "reshuffle": (3, None), "return": (4, 11),
     "market": (4, 12), "buy": (4, 13), "tree": (5, 15),
@@ -52,7 +52,11 @@ def sites():
 def validate_action(step, op, pose, panel):
     """Validate only server-owned state. Domain success comes from its own transaction."""
     index, _ = ACTIONS[op]
-    require(step == STEPS[index])
+    # Existing players who already finished game 01 can still use the market.
+    if op in ("market", "buy"):
+        require(step in ("GUIDE_TALK", "GAME01_DONE"))
+    else:
+        require(step == STEPS[index])
     if op in ("cabinet", "start", "swap"):
         require(pose and at_cabinet(pose), "01번 게임기 정면으로 가까이 가세요.")
     elif op not in ("finish", "quit", "reshuffle", "return"):

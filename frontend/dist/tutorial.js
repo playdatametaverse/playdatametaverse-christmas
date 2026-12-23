@@ -12,18 +12,17 @@
   const goals = {
     NOT_STARTED: ['수현 매니저님에게 말 걸기', '수현 매니저님', 'manager'],
     MANAGER_TALK: ['꾸왕이에게 말 걸기', '꾸왕이', 'guide'],
-    GUIDE_TALK: ['기프트 마켓에서 쪽지 알아보기', '기프트 마켓', 'intro'],
+    GUIDE_TALK: ['기프트 마켓에서 쪽지 1장 구매하기', '기프트 마켓', 'market'],
     MARKET_INTRO: ['01 뒤섞인 트리 장식 플레이하기', '직원실 · 01번 게임기', 'cabinet'],
     GAME01_DONE: ['기프트 마켓에서 쪽지 1장 구매하기', '기프트 마켓', 'market'],
     NOTE_BOUGHT: ['소원트리에 쪽지 등록하기', '소원트리', 'tree'],
   };
   const talks = {
     manager: ['수현 매니저님', '빌리지에 오신 걸 환영해요! 시그니처 홀에 있는 꾸왕이가 여러분을 기다리고 있어요. 먼저 꾸왕이에게 말을 걸어 보세요.'],
-    guide: ['꾸왕이', '크리스마스를 우리의 소원으로 채울 거야. 너도 쪽지를 가져와서 소원을 적어줘! 기프트 마켓에서 쪽지를 구할 수 있어.'],
-    intro: ['기프트 마켓 주인', '쪽지 한 장은 반짝임의 조각 100개예요. 직원실 게임존의 01 뒤섞인 트리 장식을 처음 완주하면 100조각을 받을 수 있어요. 다녀오세요!'],
+    guide: ['꾸왕이', '반가워! 우리 함께 소원트리를 채워 볼까? 반짝임의 조각 100개를 줄게. 기프트 마켓에서 쪽지 한 장을 사서 소원트리에 걸어 줘!'],
   };
   const extras = [
-    '직원실에서 다른 게임도 해봐! 선물을 분류하거나 루돌프와 배달하고, 얼어붙은 선물상자도 녹일 수 있어.',
+    '직원실에서 미니게임을 해 봐! 트리 장식을 맞추거나, 선물을 분류하거나, 루돌프와 배달하고 얼어붙은 선물상자도 녹일 수 있어.',
     'Python · SQL · CS 교실에서 빈 책상에 앉아 문제를 풀어봐. 정답을 맞히면 반짝임의 조각을 받을 수 있어!',
     '5·6·7 통합 강의실은 눈싸움장이야. 자세한 방법은 ☰ 메뉴의 설명을 확인해 봐!',
   ];
@@ -34,12 +33,13 @@
       Math.max(0, height/2-108)/Math.max(.001, Math.abs(dy))) : 1;
     return {
       x: Math.max(94, Math.min(width-94, width/2 + dx*scale)),
-      y: Math.max(width<=700 ? 128 : 96, Math.min(height-114, height/2 + dy*scale - (outside ? 0 : 82))),
+      y: Math.max(outside ? (width<=840 ? 155 : 122) : (width<=700 ? 128 : 96),
+        Math.min(height-(outside ? 165 : 114), height/2 + dy*scale - (outside ? 0 : 82))),
       angle: outside ? Math.atan2(dy, dx) : null,
     };
   }
   function create({viewport, canvas, presence, player, worldToScreen, toast, logoutForm, isDialogOpen,
-                   treeDialog, game01}) {
+                   treeDialog, game01, entryPoint, releaseMovement=()=>{}}) {
     let guide = 'campus-guide-kkuwang';
     const el = (tag, parent, text='', cls='') => {
       const node = document.createElement(tag);
@@ -57,13 +57,59 @@
     const wallet = el('div', viewport, '', 'ct-wallet');
     const marker = el('button', viewport, '', 'ct-marker');
     const symbol = el('b', marker), destination = el('span', marker);
+    symbol.setAttribute('aria-hidden','true');
     const tip = el('div', viewport, '', 'ct-hint');
     const modal = el('dialog', document.body, '', 'ct-dialog');
     modal.setAttribute('aria-labelledby', 'ct-title');
     let state, connection, pending=false, extra=false, closeAction, activeGame, serverNearby;
     let draft = {}, cutoff=Infinity, finalScore=null, deferredEnd=null;
     let noticeShown=false, sendingId=null;
-    let nextCheck=0;
+    let nextCheck=0, giftWaiting=false;
+    let entering=false, entrySeen=false, readyAt=null, startedAt=null;
+    const gift = el('div', viewport, '', 'ct-gift');
+    gift.hidden = true;
+    gift.setAttribute('role','status');
+    const mascot = el('img', gift);
+    mascot.alt = '';
+    mascot.src = 'assets/seasonal/christmas/entry/kkuwang-santa-v1.webp';
+    const bubble = el('div', gift, '', 'ct-bubble');
+    el('span', bubble, '꾸왕이', 'ct-speaker');
+    const words = el('div', bubble, '', 'ct-words');
+    el('span',words,'편지 ');
+    el('strong',words,'5통');
+    el('span',words,'을 보내면');
+    el('br',words);
+    el('strong',words,'특별한 선물');
+    el('span',words,'을 받으실 수 있어요!');
+    el('div',bubble,'','ct-countdown');
+    const giftDuration = 5000;
+    gift.style.setProperty('--ct-duration',giftDuration+'ms');
+    let giftTimer;
+    function showGift(){
+      giftWaiting=false;
+      gift.hidden=false;
+      giftTimer=setTimeout(()=>{gift.hidden=true;},giftDuration);
+    }
+    function walkIn(){
+      const now=performance.now();
+      if(readyAt===null){
+        releaseMovement();
+        readyAt=now+550;
+      }
+      if(now<readyAt)return;
+      if(startedAt===null){
+        startedAt=now;
+        const origin=connection;
+        presence.command('navigate',entryPoint).catch(()=>{
+          if(connection===origin)entering=false;
+        });
+      }
+      const arrived=Math.hypot(player.x-entryPoint.x,player.y-entryPoint.y)<5 && !player.moving;
+      if(arrived || now-startedAt>2500){
+        entering=false;
+        canvas.focus({preventScroll:true});
+      }
+    }
     const shownReceipts = new Set();
     const resultNames = {
       GAME_RESULT:'게임 결과 저장', GAME_REWARD:'게임 보상 지급', PURCHASE:'쪽지 구매',
@@ -157,6 +203,11 @@
     };
     function sync(snapshot) {
       state = snapshot;
+      if (!entrySeen && entryPoint && state.step==='NOT_STARTED' && (!state.closesAt || state.now<state.closesAt)) {
+        entrySeen=true;
+        entering=true;
+      }
+      if(state.step!=='NOT_STARTED')entering=false;
       nextCheck = performance.now() + 5000;
       guide = state.guideId || 'campus-guide-kkuwang';
       viewport.dataset.tutorialActive=String(locked());
@@ -250,7 +301,10 @@
           treeRequest=null;
           if (recovered) {
             extra=true;
-            if (!fromTree || !window.CampusWishTree?.showsCompletion) {
+            if (fromTree && window.CampusWishTree?.showsCompletion) {
+              // The shared wish tree owns the free-play button and may still cover the map.
+              giftWaiting=true;
+            } else {
               if (window.CampusWishTree?.blocking) completionWaiting=true;
               else completion();
             }
@@ -352,7 +406,7 @@
     function completion() {
       panel('튜토리얼 완료!', rewardText(), null);
       modal.dataset.completion = 'yes';
-      button('자유 플레이 시작', () => {modal.dataset.completion = ''; hide();});
+      button('자유 플레이 시작', () => {modal.dataset.completion = ''; hide(); showGift();});
     }
     function result() {
       panel('30초 완주!', '튜토리얼 보상 +100조각', null);
@@ -449,6 +503,7 @@
       button(i === 2 ? '확인' : '다음', i === 2 ? hide : () => tour(i+1));
     }
     function interact(item) {
+      if (entering) return true;
       if (item.type === 'sliding-door') return false;
       if (!locked() && !(extra && item.id === guide)) return false;
       if (!state || isDialogOpen()) return true;
@@ -473,7 +528,9 @@
       if (presence.connected && connection !== presence.selfId) {
         connection = presence.selfId;
         state = null;
-        extra = pending = false;
+        extra = pending = entering = giftWaiting = false;
+        gift.hidden=true;
+        if (giftTimer) clearTimeout(giftTimer);
         treeStatus = noticeShown = completionWaiting = false;
         checkClosedTree=false;
         shownReceipts.clear();
@@ -510,6 +567,14 @@
       }
       if (!pending && presence.connected) activeGame?.tick();
       const hidden = !state || !presence.connected || floor !== 'campus' || blocked || pending;
+      if (giftWaiting && !hidden && !window.CampusWishTree?.blocking) showGift();
+      if(entering && !hidden && !document.hidden)walkIn();
+      if(entering){
+        toolbar.hidden=marker.hidden=true;
+        tip.hidden=hidden;
+        tip.textContent=startedAt===null?'크리스마스 마을에 오신 걸 환영해요!':'마을에 들어가는 중…';
+        return null;
+      }
       toolbar.hidden = hidden || !locked();
       marker.hidden = hidden || (!locked() && !extra);
       tip.hidden = true;
@@ -524,9 +589,10 @@
       const markerY=inReach ? Math.min(top,Math.max(width<=700 ? 128 : 100,height/2-138)) : top;
       marker.style.setProperty('--marker-y',markerY+'px');
       const label = window.CampusKeyboard.label('interact');
-      const action = ['manager','guide','intro'].includes(goal?.[2]) || !goal ? '말 걸기' : '이용하기';
-      symbol.textContent = angle == null ? (goal ? '!' : '★') : '➜';
-      symbol.style.transform = 'rotate('+(angle || 0)+'rad)';
+      const action = ['manager','guide'].includes(goal?.[2]) || !goal ? '말 걸기' : '이용하기';
+      marker.dataset.offscreen=String(angle!=null);
+      symbol.textContent = angle == null ? (goal ? '!' : '★') : '';
+      symbol.style.transform = angle==null ? '' : 'rotate('+(angle+Math.PI/2)+'rad)';
       destination.textContent = goal ? goal[1] + (inReach ? '  ['+label+'] '+action : '') : '다른 놀거리 알아보기';
       if (!goal && angle != null) marker.hidden = true;
       if (inReach) return {id, name:destination.textContent, tutorialHint:true};
@@ -545,6 +611,7 @@
     }
     window.CampusTutorial.finishAtClose=()=>activeGame?.finishAtClose?.() || false;
     return {update, interact, treeClosed(){checkClosedTree=true;},
+      get entering(){return entering;},
       get blocking(){return modal.open || (pending && locked());}};
   }
   window.CampusTutorial = {create};

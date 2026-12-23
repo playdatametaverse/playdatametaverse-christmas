@@ -14,6 +14,67 @@
 .ct-marker {top:var(--marker-y); display:flex; gap:7px; align-items:center; font-size:13px; padding:5px 10px 5px 5px; border:2px solid #fff9e1; max-width:175px}
 .ct-marker b {display:grid; place-items:center; flex:none; background:#ffda78; color:#833222; font-size:19px; width:26px; height:26px; border-radius:50%}
 .ct-marker:hover {background:#236450}
+.ct-marker[data-offscreen=true] {
+  flex-direction:column;gap:5px;padding:0;background:transparent;border:0;box-shadow:none;
+  font-size:16px;font-weight:800;line-height:1.25;white-space:nowrap
+}
+.ct-marker[data-offscreen=true] b {
+  width:64px;height:64px;background:transparent url("assets/tutorial-arrow.svg") center/contain no-repeat;
+  border-radius:0;filter:drop-shadow(0 3px 1px #061a24a6) drop-shadow(0 5px 6px #13293359)
+}
+.ct-marker[data-offscreen=true] span {
+  padding:6px 15px;background:#102f38;color:#fffdf0;border:2px solid #fff9df;
+  border-radius:22px;box-shadow:0 3px 0 #09292e48,0 6px 11px #09292e48
+}
+/* Free play continues beneath the five-second guide message. */
+.ct-gift[hidden] {display:none}
+.ct-gift {
+  position:absolute;z-index:6;top:60px;left:50%;translate:-50% 0;
+  width:min(505px,calc(100% - 24px));height:156px;display:flex;align-items:center;
+  pointer-events:none;container-type:inline-size;font-family:inherit;
+  animation:ct-appear .3s ease-out both,ct-disappear .3s ease-in calc(var(--ct-duration) - .3s) forwards
+}
+.ct-gift * {box-sizing:border-box}
+.ct-gift img {z-index:1;flex:none;width:27%;margin:0 -3.5%;filter:drop-shadow(0 4px 6px #2612174d)}
+.ct-bubble {
+  position:relative;isolation:isolate;flex:1;min-width:0;margin-left:8px;
+  padding:28px 85px 25px 23px;border-radius:24px;border:3px solid #f4c268;color:#103f34;
+  background:url("assets/tutorial-letter.svg") right 13px center/65px auto no-repeat,linear-gradient(168deg,#fffef7 35%,#fff4d9);
+  box-shadow:inset 0 0 0 3px #fffef8,0 2px 0 1px #9a5323,0 10px 28px #30100b55
+}
+.ct-bubble::before {
+  content:"";position:absolute;left:-13px;top:calc(50% - 10px);width:22px;height:22px;
+  transform:rotate(-45deg) skew(8deg,8deg);background:#fffef7;border-top:3px solid #f4c268;
+  border-left:3px solid #f4c268;border-radius:5px 0 0 0;z-index:-1
+}
+.ct-speaker {
+  position:absolute;top:-16px;left:18px;display:flex;align-items:center;gap:7px;
+  padding:4px 13px 5px;border-radius:20px;background:#b62135;color:#fffdf3;
+  font-weight:800;font-size:14px;line-height:1.35;border:2px solid #ffdc8b;box-shadow:0 2px 2px #71371933
+}
+.ct-speaker::before,.ct-speaker::after {content:"✦";color:#ffde8a;font-size:11px}
+.ct-words {font-size:19px;font-weight:700;line-height:1.57;letter-spacing:-.045em;word-break:keep-all}
+.ct-words strong {font-weight:900;color:#b62135;background:linear-gradient(transparent 70%,#ffe19d 70% 96%,transparent 96%)}
+.ct-countdown {position:absolute;left:22px;right:22px;bottom:12px;height:4px;border-radius:5px;background:#eddfc5;overflow:hidden}
+.ct-countdown::before {
+  content:"";display:block;width:100%;height:100%;transform-origin:left;
+  background:linear-gradient(90deg,#cd8131,#f9bc36);animation:ct-drain var(--ct-duration) linear both
+}
+@keyframes ct-appear {from{opacity:0;transform:translateY(13px)}to{opacity:1;transform:translateY(0)}}
+@keyframes ct-disappear {from{opacity:1}to{opacity:0;transform:translateY(-8px)}}
+@keyframes ct-drain {to{transform:scaleX(0)}}
+@container (max-width:490px) {
+  .ct-bubble {padding:25px 65px 24px 18px;background-size:46px auto,auto}
+  .ct-words {font-size:17px}
+}
+@container (max-width:435px) {
+  .ct-bubble {padding:24px 9px 23px 14px;background-image:linear-gradient(168deg,#fffef7 35%,#fff4d9);background-size:auto}
+  .ct-words {font-size:clamp(14px,4.5cqw,16px)}
+  .ct-speaker {font-size:12px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .ct-gift,.ct-countdown::before {animation:none}
+}
 dialog.ct-dialog {position:fixed; inset:0; margin:auto; width:min(405px,92vw); max-height:90dvh; text-align:left; padding:28px; border:1px solid #fff; border-top:6px solid #b83242; border-radius:22px; color:#153e33; background:#fffaf0; box-shadow:0 15px 60px #102c2b55; font-family:inherit; word-break:keep-all}
 .ct-dialog::backdrop {background:#082d2633}
 .ct-dialog h2 {margin:12px 0 8px; letter-spacing:-.04em; font-size:23px}

@@ -310,7 +310,11 @@ class MotionController:
                 if distance == length and active_world.clear(actor, target):
                     actor.update(x=target['x'], y=target['y'], moving=length > .01)
                     self.route.pop(0)
+                    if self.tutorial_locked and not self.route:
+                        actor['dir']='up'
                 elif length:
+                    if self.tutorial_locked and dx:
+                        actor['dir']='right' if dx>0 else 'left'
                     active_world.move(actor,dx/length*distance,dy/length*distance)
         if not self.interior:
             if not self.tutorial_locked and self.pose['floor']=='campus' and now-self.last_classroom_transition>=CLASSROOM_TRANSITION_DELAY:
