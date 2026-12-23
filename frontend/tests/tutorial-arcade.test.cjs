@@ -79,9 +79,41 @@ test('confirmed quit is sent once before collection and never completes the roun
   const ui=game.mount(game.prepare(),{quit:()=>quits++,finish:assert.fail});
   ui.requestExit();
   assert.equal(frame.get('ask').open,true);
+  assert.match(frame.get('ask').innerHTML,/아직 첫 교환 전/);
   frame.run('accept()');
   frame.advance(50000);
   assert.equal(quits,1);
+});
+
+test('server round retries the same input trace without opening another game',async()=>{
+  const frame=arcade();
+  const round=frame.run("seed=37;const layout=freshBoard();({id:'native',seed:37,board:layout.map(v=>ornaments.indexOf(v)).join(''),first:availablePair(layout)})");
+  const calls=[],results=[];
+  frame.ctx.sendRound=async (path,data)=>{
+    calls.push([path,JSON.stringify(data)]);
+    if(calls.length===1)throw Error('lost reply');
+    return {status:'FINISHED',value:data.value};
+  };
+  const game=frame.ctx.CampusMatch01.mount(round,{finish:value=>results.push(value)});
+  game.acceptFirst(30000);
+  frame.drain();
+  frame.advance(30000);
+  await flush();
+  assert.equal(frame.run('phase'),'retry');
+  await frame.run('saveTutorial()');
+  assert.equal(calls.length,2);
+  assert.deepEqual(calls[0],calls[1]);
+  assert.equal(calls[0][0],'native/finish');
+  assert.deepEqual(JSON.parse(calls[0][1]).inputs,[[0,...round.first]]);
+  assert.equal(results.length,1);
+  assert.ok(results[0]>=300);
+  assert.equal(frame.run('WinterProgress.tutorialDone'),false);
+});
+
+test('integrated free play hides the standalone tutorial entry',()=>{
+  const frame=arcade('#1');
+  frame.ctx.CampusTutorial={};
+  assert.doesNotMatch(frame.run('intro(1)'),/첫 교환 튜토리얼/);
 });
 
 test('normal arcade continues to use its own game clock and result',async()=>{

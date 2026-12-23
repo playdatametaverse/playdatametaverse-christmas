@@ -107,3 +107,43 @@ body { margin: 0; }
   .login-card { padding-top: 16px; padding-bottom: 16px; }
   .login-brand h1 { font-size: 28px; }
 }
+
+/* Winter village — leave the mascot and the form in the foreground. */
+.login-page:has(.login-form) {
+  background: #10285b url("winter-village.webp") center center / cover fixed no-repeat;
+}
+.login-page:has(.login-form)::before, .login-page:has(.login-form)::after {
+  inset: 0; width: auto; height: auto; transform: none; border: none; border-radius: 0;
+  background-image: radial-gradient(circle at 16px 28px, #fff 1.4px, transparent 2px),
+                    radial-gradient(circle at 84px 94px, #fff9 1px, transparent 2px);
+  background-size: 182px 212px;
+  animation: village-snow 13s linear infinite;
+}
+.login-page:has(.login-form)::after {
+  opacity: .7; background-size: 305px 212px; animation-duration: 8s; animation-delay: -5s;
+}
+@keyframes village-snow { to { background-position: 0 212px; } }
+@media (prefers-reduced-motion:reduce) {
+  .login-page:has(.login-form)::before, .login-page:has(.login-form)::after { animation:none }
+}
+.login-card:has(.login-form) {
+  color:#55473f; background:linear-gradient(#fffaf0,#fff6e6);
+  border: 2px solid #fff1b7; border-radius: 22px;
+  box-shadow: inset 0 0 0 4px #fff9eb, inset 0 0 0 5px #dfba78,
+              0 0 0 2px #bb8643, 0 7px 0 #703a27, 0 20px 42px #13113766;
+}
+.login-card .login-brand h1, .login-card .login-signup a { color:#105544 }
+.login-card .login-brand h1 span { color:#994328 }
+.login-card .login-logo-tile { background:#115445; box-shadow:0 0 0 2px #e6bc70 }
+.login-form .login-field input { background:#fffef9; border-color:#ddccae }
+.login-form .login-field input:focus { border-color:#16775f; box-shadow:0 0 0 3px #11634a22 }
+.login-form .login-submit {
+  background:linear-gradient(#c83743,#94142a); border:1px solid #87192b;
+  box-shadow: inset 0 1px #ffb599, 0 3px #6a1420;
+}
+.login-form .login-submit:hover { background:linear-gradient(#da4450,#a71d31) }
+.login-form .login-submit:active { transform:translateY(2px); box-shadow:none }
+@media (max-height:740px) {
+  .login-page .login-main { padding-top:130px; padding-bottom:18px }
+  .login-page .login-quokka { width:160px }
+}

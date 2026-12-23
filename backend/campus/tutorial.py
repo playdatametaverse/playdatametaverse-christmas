@@ -38,14 +38,14 @@ def sites():
     manager = objects[MANAGER]
     guide = objects[GUIDE]["footprint"]
     stall = objects[MARKET]
-    tree = objects[TREE]["footprint"]
+    tree = objects[TREE]
     return {
         MANAGER: (*manager["interactionPoint"], manager["interactionRadius"]),
         GUIDE: (guide["x"] + guide["w"]/2, guide["y"] + guide["h"]/2,
                 objects[GUIDE]["interactionRadius"]),
         MARKET: (*stall["interactionPoint"], stall["interactionRadius"]),
         GAME: approach(),
-        TREE: (tree["x"] + tree["w"]/2, tree["y"] + tree["h"]/2, 96),
+        TREE: (*tree["interactionPoint"], tree["interactionRadius"]),
     }
 
 
@@ -57,7 +57,7 @@ def validate_action(step, op, pose, panel):
         require(pose and at_cabinet(pose), "01번 게임기 정면으로 가까이 가세요.")
     elif op not in ("finish", "quit", "reshuffle", "return"):
         x, y, radius = sites()[TARGETS[step]]
-        require(pose and pose["floor"] == "campus" and hypot(pose["x"]-x, pose["y"]-y) <= radius,
+        require(pose and pose["floor"] == "campus" and hypot(pose["x"]-x, pose["y"]-y) < radius,
                 "목표에 조금 더 가까이 가세요.")
     previous = {"start": "cabinet", "return": "result", "buy": "market",
                 "write": "tree", "send": "write"}

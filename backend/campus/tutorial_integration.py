@@ -6,6 +6,12 @@ GUIDE-01 검수 01의 비로그인 관람 경로는 임시 보류한다.
 기본 제공자는 campus.tutorial_db이다. 시즌은 SNOW_ARENA_EVENT_UUID 또는 0003 기본값을 사용한다.
 마켓은 gift_market.service, 소원트리는 기존 화면과 HTTP API, 눈덩이는 SnowSession을 사용한다.
 CHRISTMAS_TUTORIAL_GATEWAY는 게임 서버 등 추가 서비스 연결 모듈 경로이다.
+CHRISTMAS_TUTORIAL_SETTLE=0(기본값)은 외부 게임 정산을 기다린다. 외부 정산은 판 ID를 요청 ID로
+TUTORIAL_GAME_REWARD +100을 기록하고 판을 PAID로 변경한다. 튜토리얼이 원장과 판을 대조해
+GAME01_DONE과 GAME_REWARD 대기 해제를 확정한다. 별도 지급자가 없는 환경에서 튜토리얼이
+직접 정산을 맡을 때만 CHRISTMAS_TUTORIAL_SETTLE=1을 사용한다. 두 지급자를 함께 실행하지 않는다.
+reconcile_event --watch는 접수된 판과 보상 대기를 재처리한다. 단계별 대조에는
+tutorial_results.step_counts(운영창, 집계 대상 참여자 QuerySet)를 사용한다.
 다른 제공자를 사용할 때만 CHRISTMAS_TUTORIAL_PROVIDER를 지정한다.
 run-tutorial-integration.cmd --check-tutorial 로 서비스와 게임 파일 연결을 점검한다.
 
@@ -29,8 +35,9 @@ waiting은 재처리 중인 결과 종류이다. 재접속과 대기 중에는 s
 기본 GAME_SCRIPT는 실제 게임과 연결하는 tutorial-arcade.js다.
 GAME_SCRIPT 및 선택적 GAME_CSS는 frontend/dist 바로 아래의 파일명이다.
 게임 스크립트는 window.CampusTutorialGame01의 prepare(), mount(host, hooks)를 제공한다.
-기본 게임의 prepare()는 board(0~5 문자열 49칸)와 first(교환할 두 인덱스)를 반환한다.
-서비스는 보드와 첫 교환을 검증하고 round에 board, first, id, until을 포함한다.
+기본 게임은 serverBoard=True일 때 서버가 판을 만들고 seed, board, first, id, until을 내려준다.
+첫 교환은 소켓에서 확정한다. 종료 시 게임 HTTP API로 inputs, value를 전송한 뒤 소켓으로 결과를 조회한다.
+별도 game 게이트웨이를 사용하면 기존 prepare()의 board, first 연동을 유지한다.
 finish의 score는 클라이언트 표시값이며 지급과 공식 순위의 근거로 사용하지 않는다.
 mount는 tutorial.js의 play()가 전달하는
 round, remainingMs, firstSwap, reshuffle, quit, finish를 사용하고
@@ -121,7 +128,7 @@ def snapshot(result):
         require(result["step"] == "MARKET_INTRO" and isinstance(game, dict) and game.get("id") and "until" in game and
                 (game["until"] is None or (type(game["until"]) in (int, float) and math.isfinite(game["until"]))), error)
     optional = ("registrationId", "registrationRequestId", "purchaseId", "completedRoundId", "waiting", "notices",
-                "bigSnowballs", "rewardSnowballs",
+                "bigSnowballs", "rewardSnowballs", "serverBoard",
                 "guideId", "rewardNotice")
     return {key: result[key] for key in (*required, *optional) if key in result}
 

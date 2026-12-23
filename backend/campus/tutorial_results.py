@@ -1,5 +1,5 @@
 """Tutorial projections of the owning services' committed records (DB-07 §§9–10)."""
-from django.db.models import Q
+from django.db.models import Count, Q
 
 from christmas.models import GamePlay, MarketOrder, PendingResult, TutorialStepLog, WishNote
 from event_inventory.service import tutorial_reward_snowballs
@@ -18,6 +18,17 @@ def record(participant, number, action, when):
     )
     require(row.event_id == participant.event_id, "다른 행사의 요청 번호입니다.")
     return created
+
+
+def step_counts(window, participants):
+    """DB-08 E1. The reporting service supplies its eligible participant queryset."""
+    users = participants.filter(event_id=window.event_id).values("user_id")
+    return TutorialStepLog.objects.filter(
+        event_id=window.event_id, user_id__in=users,
+        occurred_at__gte=window.starts_at, occurred_at__lt=window.ends_at,
+        step_code__in=[f"U{i:02d}" for i in range(1, 18)],
+    ).values("step_code").annotate(reached_users=Count("user_id", distinct=True),
+                                   actions=Count("pk")).order_by("step_code")
 
 
 def plays(participant):

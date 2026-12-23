@@ -42,7 +42,7 @@
     clearInterval(clock);clearTimeout(cutoff);
     banner.remove();
     window.CampusApp?.presence.close();
-    const playing=window.CampusArcade?.finishAtClose?.();
+    const playing=window.CampusTutorial?.finishAtClose?.() || window.CampusArcade?.finishAtClose?.();
     const study=window.CampusLearning?.finishAtClose();
     const order=window.CampusMarket?.finishAtClose();
     const note=window.CampusWishTree?.finishAtClose();

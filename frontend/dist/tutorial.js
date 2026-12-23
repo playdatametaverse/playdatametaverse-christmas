@@ -117,7 +117,7 @@
     const near = id => {
       if (state.step==='MARKET_INTRO' && id===state.target) return serverNearby===id;
       const [x,y,r] = state.sites[id];
-      return Math.hypot(player.x-x,player.y-y) <= r;
+      return Math.hypot(player.x-x,player.y-y) < r;
     };
     const locked = () => state?.step !== 'COMPLETED';
     function resetPanel() {
@@ -281,7 +281,7 @@
           const origin=connection;
           start.disabled=true;
           try {
-            const fields=await game01.prepare();
+            const fields=state.serverBoard ? {} : await game01.prepare();
             if (origin===connection && modal.open && modal.contains(start)) request('start',fields);
           } catch {
             if (origin===connection) toast('게임을 불러오지 못했어요. 다시 시도해 주세요.');
@@ -377,6 +377,12 @@
           panel('게임 연결 실패','같은 판으로 다시 연결해 주세요.',null);
           button('재시도',()=>request('status'));
           button('중도포기',()=>request('quit',{roundId}),'ct-secondary');
+        },
+        checkResult:()=>request('status'),
+        rejected:message=>{
+          hide();
+          toast(message);
+          request('status');
         },
         finish:score=>{
           finalScore=score;
@@ -537,6 +543,7 @@
       tip.textContent = text;
       return door ? {...nearby,tutorialHint:!!text} : null;
     }
+    window.CampusTutorial.finishAtClose=()=>activeGame?.finishAtClose?.() || false;
     return {update, interact, treeClosed(){checkClosedTree=true;},
       get blocking(){return modal.open || (pending && locked());}};
   }

@@ -1,0 +1,30 @@
+[Unit]
+Description=Christmas {{ item.name }}
+Wants=network-online.target{{ ' christmas-frontend.service christmas-jobs.service' if item.name == 'service' else '' }}
+After=network-online.target{{ ' christmas-service.service' if item.name in ['frontend', 'jobs'] else '' }}
+{% if item.name in ['frontend', 'jobs'] %}
+PartOf=christmas-service.service
+{% endif %}
+{% if item.name != 'game' %}
+Wants=christmas-pgbouncer.service
+After=christmas-pgbouncer.service
+{% endif %}
+{% if 'redis' in group_names %}
+Wants=christmas-redis.service
+After=christmas-redis.service
+{% endif %}
+
+[Service]
+Type=simple
+User={{ ansible_user }}
+WorkingDirectory={{ christmas_app_dir }}/{{ item.directory }}
+EnvironmentFile={{ christmas_game_env_file if item.name == 'game' else christmas_env_file }}
+{% if item.name == 'frontend' %}
+ExecStartPre={{ christmas_venv }}/bin/python manage.py collectstatic --noinput
+{% endif %}
+ExecStart={{ item.command }}
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

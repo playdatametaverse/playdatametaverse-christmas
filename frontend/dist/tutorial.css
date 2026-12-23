@@ -64,6 +64,13 @@ dialog.ct-dialog {position:fixed; inset:0; margin:auto; width:min(405px,92vw); m
   .map-shell[data-snb-open=true]>.viewport[data-tutorial-active=true] .ct-marker {top:126px}
 }
 
+/* Keep the inventory popover clear of the game's exit button. */
+body:has(dialog.ct01-dialog[open]) #winterMenu {visibility:hidden}
+.viewport[data-tutorial-active=true] #toast {top:104px; z-index:9}
+@media (max-width:700px) {
+  .viewport[data-tutorial-active=true] #toast {top:156px}
+}
+
 /* Keep the game's original responsive layout inside the tutorial modal. */
 dialog.ct-dialog.ct01-dialog:has(iframe) {
   width:100vw; height:100dvh; max-width:none; max-height:none; margin:0;

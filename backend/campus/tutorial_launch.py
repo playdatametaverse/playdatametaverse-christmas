@@ -22,7 +22,11 @@ def main():
             module = import_module(gateway) if gateway else None
         except ImportError as exc:
             raise ImproperlyConfigured(f"튜토리얼 팀 서비스 모듈을 불러올 수 없습니다. {exc}") from exc
-        missing = [] if callable(getattr(module, "game", None)) else ["game"]
+        missing = []
+        if not callable(getattr(module, "game", None)):
+            from . import tutorial_game
+            owner = "튜토리얼" if settings.CHRISTMAS_TUTORIAL_SETTLE else "외부 정산 대기"
+            print(f"01 게임 · {tutorial_game.__name__} / 완주 보상 · {owner}", flush=True)
         if not settings.WISH_TREE_GATEWAY:
             missing.append("tree (WISH_TREE_ENABLED=1)")
         if missing:
@@ -32,7 +36,7 @@ def main():
              "gift-market.js", "wish-entry.js", "wish-tree.js", "point-wallet.js", "snowfight.js", "event-closing.js",
              config["gameScript"], config["gameCss"]]
     if config["gameScript"] == "tutorial-arcade.js":
-        files.extend("arcade/" + name for name in ("index.html", "games.js", "effects.js", "play.js", "style.css"))
+        files.extend("arcade/" + name for name in ("index.html", "round.js", "games.js", "effects.js", "play.js", "style.css"))
         files.append("winter-progress.js")
     for name in files:
         if name and not (dist / name).is_file():

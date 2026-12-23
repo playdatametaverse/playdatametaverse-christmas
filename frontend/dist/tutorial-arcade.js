@@ -45,6 +45,7 @@
       acceptFirst(ms) { game.acceptFirst(ms); },
       syncTime(ms) { game.syncTime(ms); },
       requestExit() { game?.requestExit(); },
+      finishAtClose() { return frame.contentWindow?.finishAtClose?.() === true; },
       destroy() { destroyed=true; frame.remove(); }
     };
   }

@@ -1298,6 +1298,10 @@
       for(const e of entities){
         if(e.actor){if(!portraits.has(e.actor))drawActor(ctx,e.actor,t,camera.zoom);continue;}
         else drawSprite(ctx,e);
+        if(e.o.id==='christmas-signature-tree'){
+          const origin=projectGround(e.o.x+e.o.w/2,e.o.y+e.o.h/2);
+          window.CampusSeasonal?.drawWishLights?.(ctx,e.o,origin,t);
+        }
         if(e.o.type==='winter-photo')drawPhotoSpots(ctx,t);
         if(e.o.type==='guard-sandbag'){
           const q=projectGround(e.o.x+e.o.w/2,e.o.y+e.o.h/2);ctx.save();ctx.translate(q.x,q.y-12);window.CampusSnow?.guard(ctx,{guarding:true},t);ctx.restore();

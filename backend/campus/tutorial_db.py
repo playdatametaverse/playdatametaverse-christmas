@@ -22,6 +22,7 @@ from christmas.models import Inventory, InventoryLedger, Participant, TutorialSt
 from points.service import wallet_balance
 
 from .tutorial import ACTIONS, STEPS, TARGETS, require, sites, validate_action
+from . import tutorial_game
 from .tutorial_arcade import validate_board
 from .tutorial_results import acknowledge, plays, project, record
 
@@ -37,6 +38,11 @@ class Connection:
     finishing_id: str | None = None
     last_quit: tuple | None = None
     entered: bool = False
+
+
+def _native_game():
+    gateway = settings.CHRISTMAS_TUTORIAL_GATEWAY
+    return not gateway or not callable(getattr(import_module(gateway), "game", None))
 
 
 def _window(now):
@@ -80,7 +86,7 @@ def _state(p, conn, now, window):
     if info["waiting"]:
         conn.current = None
     stock = Inventory.objects.filter(event_id=p.event_id, user_id=p.user_id).first()
-    return dict(info, step=p.tutorial_step, target=TARGETS[p.tutorial_step], sites=sites(),
+    return dict(info, serverBoard=_native_game(), step=p.tutorial_step, target=TARGETS[p.tutorial_step], sites=sites(),
                 now=now.timestamp(), closesAt=(window["ends"] if window else now).timestamp(), panel=conn.panel,
                 round=conn.current, shards=wallet_balance(p.user_id),
                 notes=stock.note_count if stock else 0, snowballs=stock.snowball_count if stock else 0,
@@ -88,6 +94,8 @@ def _state(p, conn, now, window):
 
 
 def enter(user_id, connection):
+    if _native_game():
+        tutorial_game.recover(user_id)
     now = timezone.now()
     with transaction.atomic():
         end = _window(now)
@@ -131,6 +139,8 @@ def _call(domain, p, conn, pose, data, now):
     """Never hold a participant lock while the service locks a wallet or inventory."""
     name = settings.CHRISTMAS_TUTORIAL_GATEWAY
     handler = getattr(import_module(name), domain, None) if name else None
+    if handler is None and domain == "game":
+        return tutorial_game.handle(p, conn, data, now)
     if handler is None and domain == "market":
         from event_inventory.service import InventoryError
         from gift_market import service
@@ -157,7 +167,10 @@ def _call(domain, p, conn, pose, data, now):
 def _validate_request(op, data, conn):
     if op == "start":
         require(not conn.current)
-        validate_board(data.get("board"), data.get("first"))
+        if _native_game():
+            require("board" not in data and "first" not in data, "서버에서 생성한 판만 이용할 수 있어요.")
+        else:
+            validate_board(data.get("board"), data.get("first"))
     elif op in ("swap", "finish", "quit", "reshuffle"):
         require(conn.current and conn.current["id"] == data.get("roundId"), "현재 진행 중인 판을 확인해 주세요.")
         if op == "swap":
@@ -188,6 +201,8 @@ def _accept_round(p, conn, data, response):
         validate_board(board, first)
         require(play.measure_started_at is None and response.get("until") is None)
         conn.current = dict(id=str(play.pk), until=None, board=board, first=first)
+        if _native_game():
+            conn.current["seed"] = response["seed"]
         conn.swap_id = None
     else:
         require(play.measure_started_at)
@@ -207,7 +222,12 @@ def _fired(p, request_id):
 def _execute(domain, user_id, conn, pose, data):
     if not conn.entered:
         enter(user_id, conn)
-    now, op = timezone.now(), data["op"]
+    op = data["op"]
+    if op == "status" and _native_game():
+        tutorial_game.recover(user_id)
+    if op == "finish" and conn.current and data.get("roundId") == conn.current["id"]:
+        conn.finishing_id = conn.current["id"]
+    now = timezone.now()
     with transaction.atomic():
         end = _window(now)
         p = _participant(user_id)
@@ -235,7 +255,8 @@ def _execute(domain, user_id, conn, pose, data):
             return state
         if op == "start" and conn.current and plays(p).filter(
                 pk=conn.current["id"], start_request_uuid=data["id"]).exists():
-            require(all(data.get(k) == conn.current[k] for k in ("board", "first")))
+            if not _native_game():
+                require(all(data.get(k) == conn.current[k] for k in ("board", "first")))
             return state
         if state["waiting"] and op != "throw":
             return state
@@ -253,8 +274,6 @@ def _execute(domain, user_id, conn, pose, data):
         if op in ("start", "buy"):
             record(p, ACTIONS[op][1], data["id"], now)
     # Domain services must validate the current step again in their own transaction.
-    if op == "finish":
-        conn.finishing_id = data["roundId"]
     reply = _call(domain, p, conn, pose, data, now)
     with transaction.atomic():
         p = _participant(user_id)

@@ -142,6 +142,10 @@
       if (world.id !== 'campus') return null;
       const t = world.objects.find(o => o.id === 'christmas-signature-tree');
       if (!t) return null;
+      if (t.interactionPoint) {
+        const [x,y] = t.interactionPoint;
+        return Math.hypot(x-player.x,y-player.y) < t.interactionRadius ? t : null;
+      }
       return Math.hypot(Math.max(t.x-player.x,0,player.x-t.x-t.w),
                         Math.max(t.y-player.y,0,player.y-t.y-t.h)) <= 50 ? t : null;
     },

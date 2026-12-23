@@ -139,7 +139,7 @@ class TutorialDatabaseTests(TestCase):
         self.assertEqual(socket.send_packet.call_args.args[0]["result"]["target"], GUIDE)
         self.assertTrue(socket.controller.tutorial_locked)
 
-    def test_missing_service_and_bad_board_cannot_create_a_play(self):
+    def test_client_board_cannot_create_a_native_play(self):
         self.intro()
         self.request("cabinet", GAME)
         for pair in ([0, 2], [6, 7], [True, 2], [], [0, 1]):
@@ -149,9 +149,9 @@ class TutorialDatabaseTests(TestCase):
         key = uuid4()
         with self.settings(CHRISTMAS_TUTORIAL_GATEWAY=""):
             for _ in range(2):
-                with self.assertRaisesRegex(ControlError, "서비스"):
+                with self.assertRaisesRegex(ControlError, "서버에서 생성"):
                     self.request("start", GAME, key=key, **self.board())
-        self.assertEqual(self.logs.filter(step_code="U07").count(), 1)
+        self.assertFalse(self.logs.filter(step_code="U07").exists())
         self.assertFalse(m.GamePlay.objects.exists())
 
     @staticmethod
@@ -410,6 +410,137 @@ class TutorialDatabaseTests(TestCase):
         return self.client.post("/api/christmas/wish-tree/notes/", {
             "request_uuid": str(rid), "topic_code": "WISH", "page_no": 1, "body": "첫 소원"
         }, content_type="application/json")
+
+    def native_start(self):
+        self.request("cabinet", GAME)
+        key = uuid4()
+        state = self.request("start", GAME, key=key)
+        self.assertTrue(state["serverBoard"])
+        self.assertEqual(self.request("start", GAME, key=key)["round"], state["round"])
+        return state["round"]
+
+    def native_round(self):
+        from christmas.arcade_rules import replay
+        from eventing.events import ensure_platform_session
+        self.use_shared_services()
+        session = self.client.session
+        sid = ensure_platform_session(self.user, session)
+        session.save()
+        self.session = PlatformSession.objects.get(pk=sid)
+        self.connect()
+        self.intro()
+        for seconds in (60, 50):
+            with patch("django.utils.timezone.now", return_value=self.now-timedelta(seconds=seconds)):
+                self.request("quit", GAME, roundId=self.native_start()["id"])
+        game = self.native_start()
+        self.request("swap", GAME, roundId=game["id"], cells=game["first"])
+        row = m.GamePlay.objects.get(**self.owner, pk=game["id"])
+        inputs = [[0, *game["first"]]]
+        score, _, elapsed = replay(1, row.evidence, inputs)
+        at = timezone.now() - timedelta(milliseconds=elapsed+100)
+        m.GamePlay.objects.filter(**self.owner, pk=row.pk).update(started_at=at, measure_started_at=at)
+        self.url = "/api/christmas/arcade/" + game["id"] + "/finish/"
+        self.payload = {"inputs": inputs, "value": score}
+        return game["id"]
+
+    def submit_game(self):
+        return self.client.post(self.url, self.payload, content_type="application/json")
+
+    @override_settings(CHRISTMAS_TUTORIAL_SETTLE=True)
+    def test_native_replay_purchase_registration_and_free_play(self):
+        rid = self.native_round()
+        for _ in range(2):
+            response = self.submit_game()
+            self.assertEqual(response.status_code, 200, response.content)
+            self.assertEqual(response.json()["value"], self.payload["value"])
+        result = self.request("finish", GAME, roundId=rid)
+        self.assertEqual((result["panel"], result["shards"]), ("result", 100))
+        self.request("return", GAME)
+        self.request("market", MARKET)
+        self.request("buy", MARKET)
+        self.request("tree", TREE)
+        self.request("write", TREE)
+        self.assertEqual(self.register_http(uuid4()).status_code, 201)
+        state = self.connect()
+        self.assertEqual((state["step"], state["shards"], state["notes"], state["snowballs"]),
+                         ("COMPLETED", 100, 0, 50))
+        self.assertEqual(set(self.logs.values_list("step_code", flat=True)), {f"U{i:02d}" for i in range(1, 18)})
+        from .tutorial_results import step_counts
+        participants = m.Participant.objects.filter(**self.owner)
+        totals = {r["step_code"]: (r["reached_users"], r["actions"])
+                  for r in step_counts(self.window, participants)}
+        self.assertEqual(totals["U07"], (1, 3))
+        self.assertEqual(totals["U09"], (1, 1))
+        self.assertEqual(totals["U17"], (1, 1))
+        self.assertFalse(step_counts(self.window, participants.filter(is_test=False)).exists())
+        for code in ("U08", "U09", "U10", "U14", "U17"):
+            self.assertEqual(self.logs.filter(step_code=code).count(), 1)
+        self.assertEqual(PointLedger.objects.filter(reason_code="TUTORIAL_GAME_REWARD").count(), 1)
+        self.assertFalse(m.PendingResult.objects.filter(**self.owner, status="PENDING").exists())
+        for tutorial, status in ((True, 409), (False, 200)):
+            response = self.client.post("/api/christmas/arcade/start/",
+                dict(game=1, tutorial=tutorial, request_uuid=str(uuid4())), content_type="application/json")
+            self.assertEqual(response.status_code, status, response.content)
+
+    @override_settings(CHRISTMAS_TUTORIAL_SETTLE=False)
+    def test_native_recover_receipt_then_wait_for_external_ledger(self):
+        rid = self.native_round()
+        with patch("campus.tutorial_game._verify", side_effect=TimeoutError):
+            with self.assertRaises(TimeoutError):
+                self.submit_game()
+        self.assertTrue(m.PendingResult.objects.filter(**self.owner, request_kind="GAME_RESULT", status="PENDING").exists())
+        state = self.connect()
+        self.assertEqual((state["waiting"], state["shards"]), (["GAME_REWARD"], 0))
+        m.GamePlay.objects.filter(**self.owner, pk=rid).update(reward_status="PAID")
+        m.PendingResult.objects.filter(**self.owner, play_id=rid, request_kind="GAME_REWARD").update(
+            status="DONE", resolved_at=timezone.now())
+        self.assertEqual(self.connect()["step"], "MARKET_INTRO")
+        grant_points(self.user, 100, reason_code="TUTORIAL_GAME_REWARD", request_uuid=rid)
+        self.assertEqual(self.connect()["step"], "GAME01_DONE")
+        self.assertEqual(self.connect()["shards"], 100)
+
+    @override_settings(CHRISTMAS_TUTORIAL_SETTLE=True)
+    def test_native_invalid_score_no_payout(self):
+        rid = self.native_round()
+        self.payload["value"] += 1
+        self.assertEqual(self.submit_game().status_code, 422)
+        self.assertEqual(self.connect()["step"], "MARKET_INTRO")
+        self.assertFalse(PointLedger.objects.exists())
+        self.assertEqual(m.GamePlay.objects.get(**self.owner, pk=rid).status, "INTERRUPTED")
+
+    @override_settings(CHRISTMAS_TUTORIAL_GATEWAY="")
+    def test_native_cancel_at_cutoff_before_measure(self):
+        self.intro()
+        rid = self.native_start()["id"]
+        with patch("django.utils.timezone.now", return_value=self.window.ends_at):
+            self.request("quit", GAME, roundId=rid)
+        self.assertEqual(m.GamePlay.objects.get(**self.owner, pk=rid).status, "CANCELLED")
+        self.assertFalse(self.logs.filter(step_code="U08").exists())
+
+    @override_settings(CHRISTMAS_TUTORIAL_SETTLE=True)
+    def test_native_settlement_worker_at_close_and_retry(self):
+        from django.core.management import call_command
+        rid = self.native_round()
+        self.window.ends_at = timezone.now() - timedelta(seconds=1)
+        self.window.save()
+        with patch("campus.tutorial_game.grant_points", side_effect=OverflowError), self.assertLogs(
+                "campus.tutorial_game", level="ERROR"):
+            self.assertEqual(self.submit_game().status_code, 200)
+        self.assertFalse(PointLedger.objects.exists())
+        self.assertEqual(m.GamePlay.objects.get(**self.owner, pk=rid).reward_status, "PENDING")
+        # The command normally owns its connection. Here it shares TestCase's outer transaction.
+        with patch("christmas.management.commands.reconcile_event.close_old_connections"):
+            for _ in range(2):
+                call_command("reconcile_event")
+        self.assertEqual(self.connect()["step"], "GAME01_DONE")
+        self.assertEqual(PointLedger.objects.filter(reason_code="TUTORIAL_GAME_REWARD").count(), 1)
+
+    def test_new_tree_approaches_follow_map(self):
+        from .tutorial import validate_action
+        for x, y in ((1434, 189), (1294, 329), (1419, 314), (1380, 350)):
+            validate_action("NOTE_BOUGHT", "tree", dict(x=x, y=y, floor="campus"), None)
+        with self.assertRaises(ControlError):
+            validate_action("NOTE_BOUGHT", "tree", dict(x=1450, y=345, floor="campus"), None)
 
     def test_shared_market_tree_and_snow_inventory_after_confirmed_game(self):
         from campus.snowball_inventory import change

@@ -20,7 +20,7 @@ async function sendRound(path,data={},keepalive=false){
    body:JSON.stringify(data)
   })
   const result=await response.json()
-  if(!response.ok)throw new Error(result.message||'게임 기록을 확인하지 못했어요.')
+  if(!response.ok)throw Object.assign(new Error(result.message||'게임 기록을 확인하지 못했어요.'),{status:response.status})
   return result
  }finally{clearTimeout(timer)}
 }
