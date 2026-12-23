@@ -30,6 +30,40 @@ test('점프 중 발사한 눈은 본인과 상대 화면에서 발사 높이를
   }
 });
 
+test('일반 맵에서는 본인·상대·꾸왕이에게 마지막 명중부터 각각 3초만 눈을 표시한다',()=>{
+  let now=0;
+  const player={floor:'campus'},peer={floor:'campus',inArcade:true},guide={guideNpc:true};
+  const presence={selfId:'me',peers:new Map([['peer',peer]])};
+  const window={matchMedia:()=>({matches:false}),CampusWorlds:{campus:{npcs:[guide]}}};
+  const document={getElementById:()=>({}),querySelectorAll:()=>[]};
+  for(const script of ['jump','snowfight']){
+    vm.runInNewContext(fs.readFileSync(require.resolve('../dist/'+script+'.js'),'utf8'),
+      {window,document,performance:{now:()=>now}});
+  }
+  const ui=window.CampusSnow.create({presence,player});
+  const hit=(targetId,extra={})=>ui.receive({type:'snow_end',targetId,reason:'hit',floor:'campus',arena:false,...extra});
+  const snow=actor=>{
+    let circles=0;
+    window.CampusSnow.actor({save(){},restore(){},beginPath(){},arc(){circles++;},fill(){}},actor,now);
+    return circles;
+  };
+  const visible=()=>[player,peer,guide].map(snow);
+  hit('me',{arena:true});hit('peer',{reason:'guard'});hit('campus-guide-kkuwang',{floor:'rooftop'});
+  peer.floor='rooftop';hit('peer');peer.floor='campus';
+  player.combat={damage:0};hit('me');delete player.combat;
+  assert.deepEqual(visible(),[0,0,0]);
+  hit('me');hit('peer');hit('campus-guide-kkuwang');
+  assert.deepEqual(visible(),[5,5,5]);
+  now=2000;hit('me');hit('campus-guide-kkuwang');
+  now=3000;assert.deepEqual(visible(),[5,0,5]);
+  now=4999;assert.deepEqual(visible(),[5,0,5]);
+  now=5000;assert.deepEqual(visible(),[0,0,0]);
+  assert.ok(peer.inArcade);
+  assert.equal(player.combat,undefined);
+  hit('me');hit('peer');hit('campus-guide-kkuwang');ui.reset();
+  assert.deepEqual(visible(),[0,0,0]);
+});
+
 test('재고 복구와 일시정지 해제 뒤에는 새 입력만 발사한다',()=>{
   const window={matchMedia:()=>({matches:false}),dispatchEvent(){}};
   const sent=[],control={classList:{toggle(){}},style:{setProperty(){}},querySelector:()=>({})};

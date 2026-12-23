@@ -1143,7 +1143,11 @@
       const q=projectActor(actor);ctx.save();ctx.translate(q.x,q.y);
       const jumpHeight=(window.CampusJump?.height(actor,t)||0),jumpScale=(window.CampusJump?.squash(actor,t)||1);
       ctx.fillStyle=jumpHeight?'#304d4028':'#304d4038';ctx.beginPath();ctx.ellipse(0,1,7-jumpHeight*.025,2.8-jumpHeight*.008,0,0,Math.PI*2);ctx.fill();
-      if(actor.guideNpc){window.CampusGuideSprite?.draw(ctx);ctx.restore();return;}
+      if(actor.guideNpc){
+        window.CampusGuideSprite?.draw(ctx);
+        window.CampusSnow?.actor(ctx,actor,t);
+        ctx.restore();return;
+      }
       ctx.translate(0,-jumpHeight);ctx.scale(1/jumpScale,jumpScale);
       ctx.translate(0,-(actor.stairMotion?.lift||0));ctx.rotate(actor.stairMotion?.lean||0);
       const body=window.CampusJump?.pose(actor,t)||actor;
@@ -1212,10 +1216,14 @@
         if(actor){
           ctx.translate(photoOrigin.x+offset,photoOrigin.y+photo.faceY(offset));
           photo.clip??=new Path2D(photo.facePath);
-          ctx.clip(photo.clip);
+          ctx.save();ctx.clip(photo.clip);
           // Idle sheet face centre is near (64,52), feet anchored at row 124.
           ctx.translate(0,22.5);
           window.CampusAvatars.draw(ctx,{avatar:actor.avatar,dir:'down',moving:false},t);
+          ctx.restore();
+          // Fit the snow above the small face cutout, outside its clipping path.
+          ctx.scale(.6,.6);ctx.translate(0,23);
+          window.CampusSnow?.actor(ctx,actor,t);
         }else{
           ctx.translate(mark.x,mark.y);
           ctx.fillStyle='#103c43de';ctx.strokeStyle='#ffe099';ctx.lineWidth=1;

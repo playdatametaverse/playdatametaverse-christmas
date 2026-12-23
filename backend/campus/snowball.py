@@ -68,6 +68,7 @@ def contacts(players, shot, start, end):
 
 async def fly(shot, players, cluster, emit, event_end=None):
     track = flight_map(shot["floor"], shot["big"])
+    guide = track.objects.get("campus-guide-kkuwang") if not shot["arena"] and not shot["big"] else None
     start = 0
     began = time.monotonic()
     while True:
@@ -86,8 +87,12 @@ async def fly(shot, players, cluster, emit, event_end=None):
             steps = max(1, math.ceil((end-start)/2))
             for i in range(steps+1):
                 d = start+(end-start)*i/steps
-                if wall(track, shot["x"]+shot["dx"]*d, shot["y"]+shot["dy"]*d, shot["arena"]):
+                x, y = shot["x"]+shot["dx"]*d, shot["y"]+shot["dy"]*d
+                if wall(track, x, y, shot["arena"]):
                     end, reason = d, "wall"
+                    # The guide already blocks movement. Reuse its footprint for snowballs.
+                    if guide and rect_distance(guide["footprint"], x, y) < shot["radius"]:
+                        target, reason = guide["id"], "hit"
                     break
             for d, pid, visit, damage in contacts(players(), shot, start, end):
                 if reason and d >= end:
@@ -104,7 +109,7 @@ async def fly(shot, players, cluster, emit, event_end=None):
                 break
         if reason or end == shot["range"]:
             await emit({"type": "snow_end", "id": shot["id"], "reason": reason or "range",
-                        "targetId": target, "freezeRevision": shot["freezeRevision"],
+                        "targetId": target, "arena": shot["arena"], "freezeRevision": shot["freezeRevision"],
                         "floor": shot["floor"], "x": shot["x"]+shot["dx"]*end,
                         "y": shot["y"]+shot["dy"]*end})
             return

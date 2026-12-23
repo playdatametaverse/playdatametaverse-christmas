@@ -237,7 +237,7 @@
   function visibleActors(){return [player,...[...presence.peers.values()].filter(peer=>peer.inView!==false&&(peer.floor||'campus')===D.id&&peer.inClassroom!==true)];}
   function restorePosition(position,refresh=true){
     if(!validPosition(position))return;
-    jump.reset();keys.clear();hover=nearby=null;lastRoom='';
+    jump.reset();snow.pause();keys.clear();hover=nearby=null;lastRoom='';
     if(D.id!==position.floor){
       D=worlds[position.floor];window.CampusData=D;
       renderer=renderers.get(D.id)||window.CampusIsometric.create({data:D});renderers.set(D.id,renderer);P=renderer.projection;scene=renderer.scene;

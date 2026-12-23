@@ -76,6 +76,7 @@
           peers.set(p.id, {...p, targetX: p.x, targetY: p.y, receivedAt: now});
           return true;
         }
+        if(peer.floor!==p.floor||p.combat)delete peer._campusSnowUntil;
         const renamed = peer.nickname !== p.nickname || peer.floor !== p.floor;
         // Room navigation teleports instead of drawing a trip through walls.
         if (peer.inView===false&&p.inView===true||peer.floor!==p.floor||Math.hypot(peer.x - p.x, peer.y - p.y) > 180) {peer.x = p.x; peer.y = p.y;}
@@ -123,6 +124,7 @@
         if(!validPeer(p)||p.id!==selfId)return;
         const floor=p.floor||'campus';
         applyIdentity(p);
+        if(p.combat)delete player._campusSnowUntil;
         if(player.floor!==floor||!Number.isFinite(player.targetX)||Math.hypot(player.x-p.x,player.y-p.y)>80){player.x=p.x;player.y=p.y;}
         Object.assign(player,{combat:p.combat,floor,targetX:p.x,targetY:p.y,dir:p.dir,moving:p.moving,running:p.running===true,guarding:p.guarding===true,inClassroom:p.inClassroom===true,receivedAt:performance.now()});
       }
