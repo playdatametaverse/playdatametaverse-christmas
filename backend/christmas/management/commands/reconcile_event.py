@@ -3,10 +3,12 @@ import logging
 import time
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
-from django.db import close_old_connections, transaction
+from django.db import close_old_connections, models, transaction
 from django.utils import timezone
 
+from christmas.arcade_rewards import settle
 from christmas.closing import pending_rows, schedule
 from christmas.models import Participant
 from learning.services import complete_session
@@ -52,7 +54,7 @@ def reconcile(pk, user_id):
 
 
 class Command(BaseCommand):
-    help = "마감된 학습 세트와 지급 대기 중인 첫 소원 보상을 다시 확인합니다."
+    help = "미니게임, 마감된 학습 세트와 지급 대기 중인 첫 소원 보상을 다시 확인합니다."
 
     def add_arguments(self, parser):
         parser.add_argument('--watch', action='store_true')
@@ -62,6 +64,14 @@ class Command(BaseCommand):
             return
         while True:
             try:
+                rewards = pending_rows().filter(status='PENDING', request_kind='GAME_REWARD',
+                    play__reward_status='PENDING').filter(
+                        models.Q(play__play_kind='FREE') | models.Q(play__evidence__campus__isnull=True))
+                for user_id in list(rewards.values_list('user_id', flat=True).distinct()):
+                    try:
+                        settle(get_user_model().objects.get(pk=user_id), settings.SNOW_ARENA_EVENT_UUID)
+                    except Exception:
+                        logging.exception('Game settlement deferred for %s', user_id)
                 rows = pending_rows().filter(status='PENDING',
                     request_kind__in=['LEARNING_SETTLE','TUTORIAL_REWARD']).values_list('pk','user_id')
                 for pk, user_id in list(rows):
@@ -81,7 +91,10 @@ class Command(BaseCommand):
             except Exception:
                 logging.exception('Could not read pending settlements')
             finally:
-                close_old_connections()
+                # One-shot callers may own an open transaction. Only the worker
+                # needs to recycle its connections between polling cycles.
+                if options['watch']:
+                    close_old_connections()
             if not options['watch']:
                 return
             time.sleep(5)

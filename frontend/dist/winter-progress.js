@@ -7,10 +7,9 @@
   }
   const names = ['눈송이','루돌프','솔방울','별사탕','코코아','겨울밤','전나무','눈꽃','오로라','산타'];
   const examples = [[],[12400,9200,9200,5400],[25,18,12,10],[1700,1200,900,500],[455,517,632,804]];
-  const goals = [[],[5000,7000,9000,11000,13000],[12,16,20,24,28],[600,900,1200,1500,1800]];
   const games = examples.map(scores=>scores.map((value,i)=>({name:names[i],value})));
   const studies = new Map(), solved = new Set();
-  let balance=0, tutorialDone=false;
+  let tutorialDone=false;
   function rank(rows,ascending=false) {
     const sorted=[...rows].sort((a,b)=>ascending?a.value-b.value:b.value-a.value);
     let rank=0;
@@ -23,16 +22,16 @@
     const rows=rank(games[id],id===4);
     return {top:rows.slice(0,3),best:rows.find(r=>r.mine),current:rows.find(r=>r.token===current && current)};
   }
-  function finish(id,value,achieved,tutorial=false) {
+  function finish(id,verified,tutorial=false) {
+    const {value,reward_status:status}=verified;
     const token=Symbol();
     const before=game(id).best;
     if(value!==null) games[id].push({name:'나',value,mine:true,token});
     const result=game(id,token);
-    const base=!achieved?0:tutorial?100:id===4?10:70;
-    const bonus=!base||tutorial?0:id===4?(value<=500?10:0):goals[id].filter(v=>value>=v).length*10;
-    if(tutorial && achieved)tutorialDone=true;
-    balance+=base+bonus;
-    return {...result,base,bonus,balance,record:!!result.current && (!before || result.best.token===token)};
+    const paid=status==='PAID';
+    const base=paid?verified.reward_base:0, bonus=paid?verified.reward_bonus:0;
+    if(tutorial && (paid||status==='PENDING'))tutorialDone=true;
+    return {...result,base,bonus,paid,record:!!result.current && (!before || result.best.token===token)};
   }
   function study(subject,level) {
     const key=subject+'/'+level;

@@ -209,12 +209,16 @@ async function finish(heatTime){
  if(g!==round)return
  g.done=true
  phase='result'
- const result=WinterProgress.finish(n,verified.value,verified.achieved,g.tutorial)
+ const result=WinterProgress.finish(n,verified,g.tutorial)
+ if(result.paid && window.parent!==window)parent.postMessage('campus:arcade-paid',location.origin)
+ const notice=verified.reward_status==='PENDING'?'지급 대기 중 · 자동으로 다시 처리해요':
+   verified.reward_status==='EXCLUDED'?'테스트 계정은 자유 플레이 보상에서 제외돼요':
+   verified.reward_status==='NONE'?'이번 판은 지급 조건을 충족하지 못했어요':'지급 상태를 확인할 수 없어요'
  const reward=g.tutorial?'튜토리얼 보상':`기본 ${result.base} + 보너스 ${result.bonus}`
  show(`<section class="summary"><div class="gameInfo">
    <div class="hero">${art(n===4&&!success?10:11)}</div>
    <h2>${status}</h2><div class="big">${score}</div>
- <div class="prize" role="status">${result.record?'개인 신기록! · ':''}${reward}<br><strong>✦ +${result.base+result.bonus}조각</strong></div>
+ <div class="prize" role="status">${result.record?'개인 신기록! · ':''}${result.paid?`${reward}<br><strong>✦ +${result.base+result.bonus}조각</strong>`:notice}</div>
  </div>${rankings(result)}</section>
  <div class="actions">${g.tutorial?'':primary('재도전','start()')}${btn(g.tutorial?'기프트 마켓으로 돌아가기':'닫기','closeGame()')}</div>`);
  if(closing){
