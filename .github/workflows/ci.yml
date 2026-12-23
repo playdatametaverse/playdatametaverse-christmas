@@ -2,9 +2,9 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [dev]
   push:
-    branches: [main]
+    branches: [dev]
 
 permissions:
   contents: read
@@ -46,7 +46,7 @@ jobs:
   publish-release:
     name: Publish release SHA
     needs: code-checks
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
     runs-on: ubuntu-24.04
 
     permissions:
@@ -67,11 +67,11 @@ jobs:
         env:
           SOURCE_SHA: ${{ github.sha }}
         run: |
-          main_ref=$(git ls-remote --exit-code origin refs/heads/main)
-          read -r latest_main _ <<< "$main_ref"
+          dev_ref=$(git ls-remote --exit-code origin refs/heads/dev)
+          read -r latest_dev _ <<< "$dev_ref"
 
-          if [[ "$SOURCE_SHA" != "$latest_main" ]]; then
-            echo "main에 더 최신 커밋이 있어 이번 배포 요청은 건너뜁니다."
+          if [[ "$SOURCE_SHA" != "$latest_dev" ]]; then
+            echo "dev에 더 최신 커밋이 있어 이번 배포 요청은 건너뜁니다."
             exit 0
           fi
 
