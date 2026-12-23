@@ -50,9 +50,13 @@
 #songheeGuides details+details{margin-top:10px}
 #songheeGuides summary{display:flex;align-items:center;gap:12px;cursor:pointer;overflow:hidden;padding:5px 20px 5px 12px;font-weight:800;font-size:17px;border-radius:14px}
 #songheeGuides summary::-webkit-details-marker{display:none}
-#songheeGuides summary img{width:44px;height:54px;object-fit:contain;transform:translateY(-9px) scale(1.4)}
-#songheeGuides details+details summary img{transform:translateY(-24px) scale(1.9)}
-#songheeGuides .guide-keys{display:flex;flex-wrap:wrap;gap:8px 14px}
+#songheeGuides summary img{width:44px;height:54px;object-fit:contain;transform:translateY(-24px) scale(1.9)}
+#songheeGuides summary .guide-snowman{transform:translateY(-9px) scale(1.4)}
+#songheeGuides .guide-keys{margin:8px 18px 0;font-size:15px}
+#songheeGuides .guide-keys div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;padding:8px 0;border-bottom:1px solid #eee4cf}
+#songheeGuides .guide-keys dt{display:flex;align-items:center;gap:8px;font-weight:700}
+#songheeGuides .guide-keys dd{margin:0;text-align:right;line-height:1.5;font-weight:700;color:#98263a}
+#songheeGuides .guide-keys kbd{min-width:40px;text-align:center}
 #songheeGuides summary:after{content:"";width:8px;height:8px;border:solid #9f2439;border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 0 0 auto}
 #songheeGuides details[open] summary:after{transform:rotate(225deg);margin-top:4px}
 #songheeGuides summary:hover,#songheeGuides details[open] summary{background:#f9efd6}
@@ -64,5 +68,7 @@
   #detailDialog.songhee .dialog-top{padding:18px 12px 18px 96px}
   #detailDialog.songhee .dialog-top h2{font-size:19px}
   #detailDialog.songhee .eyebrow{letter-spacing:.6px}
-  #songheeGuides p{font-size:14px;margin-inline:12px}
+  #songheeGuides p,#songheeGuides .guide-keys{font-size:14px;margin-inline:12px}
+  #songheeGuides .guide-keys div{flex-direction:column;align-items:flex-start}
+  #songheeGuides .guide-keys dd{margin-left:48px;text-align:left}
 }

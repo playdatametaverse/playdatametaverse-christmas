@@ -183,23 +183,32 @@
       <p id="detailText"></p>
       <section id="songheeGuides" aria-label="눈싸움장 이용 안내" hidden>
         <details name="songhee">
-          <summary><img alt="" src="assets/seasonal/christmas/snowman-1.svg">눈싸움 규칙</summary>
-          <p class="guide-keys">
-            <span><kbd data-key-action="smallSnow">Z</kbd> 작은 눈덩이 던지기</span>
-            <span><kbd data-key-action="bigSnow">F</kbd> 큰 눈덩이 굴리기</span>
-            <span><kbd data-key-action="guard">Ctrl</kbd> 정면 방어</span>
-          </p>
-          <p><span data-guide="rules"></span> 얼음이 녹으면 2초 동안 보호받아요.</p>
-        </details>
-        <details name="songhee">
-          <summary><img alt="" src="assets/seasonal/christmas/firebasket-1.svg">두 방 이용법</summary>
-          <p data-guide="rooms"></p>
-          <p>피해는 0.3초마다 1점씩 줄어요. 눈을 만들려면 눈더미 앞에서 <kbd data-key-action="interact">E</kbd> 키를 한 번 눌러 주세요.</p>
-        </details>
-        <details name="songhee">
           <summary><img alt="" src="assets/seasonal/christmas/gifts-1.svg">눈덩이 준비</summary>
           <p>작은 눈덩이는 눈 뭉치는 방에서 무료로 만들어요. 4초에 최대 100개씩, 총 1,000개까지 모을 수 있어요.</p>
-          <p data-guide="shop"></p>
+          <p><span data-guide="shop"></span> 총 25개까지 모을 수 있어요.</p>
+        </details>
+        <details name="songhee">
+          <summary><img class="guide-snowman" alt="" src="assets/seasonal/christmas/snowman-1.svg">눈싸움 규칙</summary>
+          <dl class="guide-keys" aria-label="눈싸움장 조작과 피해량">
+            <div>
+              <dt><kbd data-key-action="smallSnow">Z</kbd> 작은 눈덩이 던지기</dt>
+              <dd>명중 시 피해 +1</dd>
+            </div>
+            <div>
+              <dt><kbd data-key-action="bigSnow">F</kbd> 큰 눈덩이 굴리기</dt>
+              <dd>직격 시 피해 +10<br>스치면 피해 +5</dd>
+            </div>
+            <div>
+              <dt><kbd data-key-action="guard">Ctrl</kbd> 정면 방어</dt>
+              <dd>방어 성공 시 피해 없음</dd>
+            </div>
+          </dl>
+          <p><span data-guide="rules"></span> 결빙이 해제되면 2초 동안 무적 상태가 돼요.</p>
+        </details>
+        <details name="songhee">
+          <summary><img alt="" src="assets/seasonal/christmas/firebasket-1.svg">특수 공간 이용법</summary>
+          <p><strong>몸 녹이는 방</strong>에서는 피해가 0.3초마다 1점씩 줄어요.</p>
+          <p><strong>눈 뭉치는 방</strong>에서는 작은 눈덩이를 만들 수 있어요. 눈더미 앞에서 <kbd data-key-action="interact">E</kbd> 키를 한 번 눌러 주세요.</p>
         </details>
       </section>
       <div id="detailTags" class="detail-tags"></div>
