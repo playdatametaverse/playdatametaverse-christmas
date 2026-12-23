@@ -67,6 +67,19 @@ class GatewayTests(TreeTestCase):
         self.assertEqual(urls.cases(self.request).status_code, 200)
         self.assertFalse(self.gateway.context(self.request, self.at).can_read_reported_body)
 
+    def test_statistics_follow_staff_promotion_without_changing_affiliation(self):
+        self.tree_service.register(self.entry)
+        self.user.is_staff = True
+        self.user.save(update_fields=["is_staff"])
+        ctx = self.gateway.context(self.request, self.at)
+        inputs = self.gateway.participation_inputs(ctx, "MAIN")
+        rows = Tree(ctx, self.gateway, self.at).participation(phase="MAIN", **inputs)
+        self.assertEqual(rows["OPERATOR"]["authors"], 1)
+        self.assertEqual(rows["STUDENT"]["authors"], 0)
+        self.member.refresh_from_db()
+        self.assertEqual(self.member.class_group.code, "mlo-1")
+        self.assertEqual(self.member.participant_role, "STUDENT")
+
     def test_window_boundaries_overlap_and_statistics(self):
         from christmas.models import OpenWindow
 

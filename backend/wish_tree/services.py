@@ -321,7 +321,8 @@ class Tree:
             receipts__user_uuid=F("author_id"), receipts__request_uuid=F("request_uuid"),
         ).exclude(author__in=test_accounts).exclude(pk__in=excluded_notes)
         result = {}
-        for role in ("STUDENT", "MANAGER", "INSTRUCTOR"):
+        # 행사에서 매니저와 강사는 모두 MANAGER로 기록된다.
+        for role in ("STUDENT", "MANAGER", "OPERATOR"):
             members = [user for user, category in roles.items() if category == role]
             stats = self._counts(confirmed.filter(author__in=members))
             stats["rate_pct"] = None

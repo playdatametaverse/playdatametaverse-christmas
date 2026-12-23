@@ -140,7 +140,10 @@ class ChristmasGateway:
         windows = list(OpenWindow.objects.filter(event_id=self.event, phase=phase)
                        .values_list("starts_at", "ends_at"))
         require(windows, "TEMPORARY_FAILURE")
-        members = Participant.objects.filter(event_id=self.event).values_list("user_id", "participant_role", "is_test")
-        return dict(windows=windows, roles={user: role for user, role, _ in members},
-                    test_accounts={user for user, _, test in members if test},
+        members = Participant.objects.filter(event_id=self.event).values_list(
+            "user_id", "participant_role", "is_test", "user__is_staff")
+        # 참여 후 부여한 관리자 권한도 반영하되 기존 소속과 참여자 행은 변경하지 않는다.
+        roles = {user: Participant.Role.OPERATOR if staff else role for user, role, _, staff in members}
+        return dict(windows=windows, roles=roles,
+                    test_accounts={user for user, _, test, _ in members if test},
                     excluded_notes=set(), student_total=STUDENT_TOTAL)
