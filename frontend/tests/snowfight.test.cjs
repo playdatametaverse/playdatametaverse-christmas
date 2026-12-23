@@ -82,6 +82,45 @@ test('재고 복구와 일시정지 해제 뒤에는 새 입력만 발사한다'
   assert.equal(ui.held.size,0);
 });
 
+test('완전한 눈사람에서 시작하고 캐릭터는 키우지 않으며 물웅덩이는 앞 장면 하나의 절반만 표시한다',()=>{
+  const frames=[];
+  const window={matchMedia:()=>({matches:false}),Image:class{complete=true;naturalWidth=1536;},
+    CampusAvatars:{draw(){frames.push('avatar');return true;}}};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../dist/snowfight.js'),'utf8'),{window,Date:{now:()=>10000}});
+  const ctx={save(){},restore(){},beginPath(){},ellipse(){},clip(){},translate(){},
+    drawImage:(image,x,y,w,h,dx,dy,width)=>frames.push([x,y,width])};
+  for(const [left,cell] of [[5001,0],[5000,0],[3889,0],[3888,1],[2778,1],[2777,2],[1667,2],[1666,3],[556,3],[555,4],[1,4],[0,4]]){
+    const actor={dir:'down',combat:{frozen:true,frozenUntil:10000+left}};
+    frames.length=0;
+    if(!window.CampusSnow.drawFrozen(ctx,actor,0))window.CampusAvatars.draw();
+    window.CampusSnow.actor(ctx,actor,0);
+    const sprite=[cell%3*512,Math.floor(cell/3)*512,cell===4?54:65];
+    assert.deepEqual(frames,cell===0?[sprite]:cell===4?[sprite,'avatar']:['avatar',sprite]);
+  }
+});
+
+test('무적 캐릭터와 테두리는 2초간 네 번 깜빡이고 동작 줄이기에서는 고정된다',()=>{
+  const motion={matches:false};
+  const window={matchMedia:()=>motion,CampusAvatars:{size:40,draw:()=>true}};
+  const canvas={cloneNode(){return this;},getContext:()=>({canvas,setTransform(){},clearRect(){},fillRect(){},drawImage(){}})};
+  const document={createElement:()=>canvas};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../dist/snowfight.js'),'utf8'),{window,document,Date:{now:()=>10000}});
+  function opacity(left,frozen=false){
+    let alpha;
+    const ctx={globalAlpha:1,save(){},restore(){},drawImage(){alpha=this.globalAlpha;}};
+    window.CampusSnow.drawProtection(ctx,{combat:{frozen,protectedUntil:10000+left}},0);
+    return alpha;
+  }
+  for(const left of [2000,1500,1000,500]){
+    assert.equal(opacity(left),1);
+    assert.ok(Math.abs(opacity(left-250)-.4)<1e-6);
+  }
+  assert.equal(opacity(3000,true),undefined);
+  motion.matches=true;
+  assert.equal(opacity(250),1);
+  assert.equal(opacity(0),undefined);
+});
+
 test('결빙 중 피해 숫자를 숨기고 보호와 회복 상태를 표시한다',()=>{
   const window={matchMedia:()=>({matches:false}),dispatchEvent(){}};
   const button={dataset:{throw:'z'}},hud={classList:{toggle(){}}};
@@ -102,6 +141,7 @@ test('결빙 중 피해 숫자를 숨기고 보호와 회복 상태를 표시한
   assert.deepEqual(labels,[]);
   draw({protectedUntil:Date.now()+1000,damage:0});
   assert.match(nodes.snowStatus.textContent,/보호 중/);
+  assert.equal(circles.length,0);
   assert.equal(button.disabled,false);
   draw({warming:true,damage:2});
   assert.equal(button.disabled,true);

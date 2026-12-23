@@ -1158,7 +1158,9 @@
         if(actor.dir==='left')ctx.rotate(-.07);else if(actor.dir==='right')ctx.rotate(.07);
       }
       if(actor.seated){ctx.beginPath();ctx.rect(-22,-45,44,34);ctx.clip();}
-      if(!D.drawActor?.(ctx,body,t)&&!window.CampusAvatars?.draw(ctx,body,t)){
+      const snowBody=actor.combat?.frozen ? window.CampusSnow?.drawFrozen?.(ctx,body,t)
+        : actor.combat?.protectedUntil&&window.CampusSnow?.drawProtection?.(ctx,body,t);
+      if(!snowBody&&!D.drawActor?.(ctx,body,t)&&!window.CampusAvatars?.draw(ctx,body,t)){
         ctx.fillStyle=actor.color||'#4e9b91';ctx.fillRect(-5,-21,10,18);
         ctx.fillStyle='#e9bc98';ctx.fillRect(-5,-30,10,9);
       }
@@ -1244,6 +1246,7 @@
       ctx.font=`600 11px ${font}`;
       const w=Math.min(155,ctx.measureText(labelText).width+16);
       let x=q.x, y=q.y-(window.CampusJump?.height(actor,t)||0)-(window.CampusAvatars?.size||40)-12*scale;
+      if(actor.combat?.frozen)y-=6;
       const pose=portraits.get(actor);
       if(pose){
         const slot=pose.offset;
