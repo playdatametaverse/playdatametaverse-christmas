@@ -1,19 +1,21 @@
 """Authenticated arcade rounds. Results are verified, wallet settlement is separate."""
 import hashlib
 import json
+import logging
 import secrets
 from datetime import timedelta
 from uuid import NAMESPACE_DNS, uuid5
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.db import transaction
+from django.db import DatabaseError, transaction
 from django.http import JsonResponse
 from django.utils import timezone
 
 from eventing.events import ensure_platform_session
 from points.service import PointError, parse_uuid4
 from points.views import body, endpoint
+from .arcade_rewards import queue_reward, settle
 from .arcade_rules import LIMIT, InvalidRound, replay
 from .closing import schedule
 from .models import GameDefinition, GamePlay, Participant
@@ -143,9 +145,9 @@ def abort(request, pk):
     return JsonResponse({'status': row.status})
 
 
-def result(row):
+def result(row, **extra):
     return JsonResponse({'status': row.status, 'value': row.clear_time_cs if row.evidence['game'] == 4 else row.score,
-                         'achieved': row.first_success_at is not None})
+                         'achieved': row.first_success_at is not None, **extra})
 
 
 @endpoint('POST')
@@ -157,11 +159,26 @@ def finish(request, pk):
     with transaction.atomic():
         row = locked(request, pk)
         if not row.evidence.get('campus'):
-            return save_result(row, data, digest, at)
-        from campus.tutorial_game import receive_result, resolve_result
-        receive_result(row, data, digest, at)
-    # Commit the receipt before replay so a retry uses the original server time.
-    return resolve_result(row.user_id, pk)
+            fresh = row.status == 'RUNNING'
+            response = save_result(row, data, digest, at)
+            if response.status_code != 200:
+                return response
+            if fresh:
+                queue_reward(row)
+        else:
+            from campus.tutorial_game import receive_result, resolve_result
+            receive_result(row, data, digest, at)
+    # The campus tutorial owns its receipt, payment and progression log.
+    if row.evidence.get('campus'):
+        return resolve_result(row.user_id, pk)
+    if row.reward_status == 'PENDING':
+        try:
+            settle(request.user, row.event_id)
+            row = GamePlay.objects.get(user_id=row.user_id, pk=row.pk)
+        except (DatabaseError, PointError, OverflowError):
+            logging.getLogger(__name__).exception('Arcade reward deferred for %s', row.pk)
+    return result(row, reward_status=row.reward_status, reward_base=row.reward_base,
+                  reward_bonus=row.reward_bonus)
 
 
 def save_result(row, data, digest, at):

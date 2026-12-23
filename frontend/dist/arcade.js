@@ -9,14 +9,15 @@
     dialog.remove();
     restore();
     window.CampusClosing?.arcadeClosed();
-    // Refresh confirmed earnings only. The iframe's demo balance is local.
+    // Recheck any delayed settlement on close.
     window.dispatchEvent(new Event('campus:wallet'));
   }
   window.addEventListener('message', event => {
-    if (active && event.origin === location.origin && event.source === active.frame.contentWindow &&
-        ['campus:arcade-close','campus:market-guide'].includes(event.data)) {
+    if (!active || event.origin !== location.origin || event.source !== active.frame.contentWindow) return;
+    if (event.data === 'campus:arcade-paid') window.dispatchEvent(new Event('campus:wallet'));
+    if (['campus:arcade-close','campus:market-guide'].includes(event.data)) {
       close();
-      if(event.data==='campus:market-guide')window.CampusApp?.toast('직원실 옆 기프트 마켓으로 걸어가세요. 시연 조각은 실제 구매에 사용할 수 없어요.');
+      if(event.data==='campus:market-guide')window.CampusApp?.toast('직원실 옆 기프트 마켓으로 걸어가세요.');
     }
   });
   window.addEventListener('campus:freeze', close);
@@ -35,7 +36,7 @@
       const frame = document.createElement('iframe');
       frame.title = item.name;
       frame.style.cssText = 'display:block;border:0;width:100%;height:100%';
-      frame.src = 'arcade/index.html?v=round1#' + (item.index + 1);
+      frame.src = 'arcade/index.html?v=reward1#' + (item.index + 1);
       frame.onload = () => frame.focus();
       dialog.addEventListener('cancel', e => { e.preventDefault(); close(); });
       dialog.append(frame);
