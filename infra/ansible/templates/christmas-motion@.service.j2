@@ -1,0 +1,17 @@
+[Unit]
+Description=Movement Daphne on loopback port %i
+Wants=network-online.target christmas-pgbouncer.service
+After=network-online.target christmas-pgbouncer.service christmas-redis.service
+
+[Service]
+User={{ ansible_user }}
+WorkingDirectory=/opt/christmas-movement/%i
+EnvironmentFile=/etc/christmas/app.env
+Environment=MOVEMENT_PORT=%i PYTHONDONTWRITEBYTECODE=1
+ExecStart=/srv/christmas-runtime/venv/bin/daphne -b 127.0.0.1 -p %i movement_runtime:application
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

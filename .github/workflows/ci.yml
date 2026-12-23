@@ -10,42 +10,126 @@ permissions:
   contents: read
 
 jobs:
-  code-checks:
-    name: Code checks
+  checks:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { check: static, name: "01 · 코드 정적 분석" }
+          - { check: schema, name: "02 · Django 설정과 PostgreSQL 마이그레이션" }
+          - { check: backend, name: "03 · 백엔드 비즈니스 로직" }
+          - { check: frontend, name: "04 · 프런트엔드 빌드와 기능" }
+          - { check: realtime, name: "05 · WebSocket과 Redis 좌표 동기화" }
+          - { check: browser, name: "06 · Chromium 사용자 시나리오" }
+
+    services:
+      postgres:
+        image: ${{ matrix.check != 'static' && matrix.check != 'frontend' && 'postgres:16-alpine' || '' }}
+        env:
+          POSTGRES_DB: platform
+          POSTGRES_PASSWORD: ephemeral_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d platform"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+      redis:
+        image: ${{ contains(fromJSON('["backend","realtime","browser"]'), matrix.check) && 'redis:7-alpine' || '' }}
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+
+    env:
+      CI_EPHEMERAL_DB: "1"
+      DATABASE_ENGINE: postgresql
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_DB: platform
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ephemeral_ci
+      POSTGRES_POOL_MAX_SIZE: "0"
+      CAMPUS_REDIS_URL: redis://127.0.0.1:6379/0
+      SNOW_TEST_REDIS_URL: redis://127.0.0.1:6379/8
 
     steps:
-      - name: Check out code
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            frontend/requirements.txt
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
           package-manager-cache: false
 
-      - name: Check Python syntax
-        run: python -m compileall -q backend frontend run-split.py
+      - name: Install runtime dependencies
+        if: matrix.check != 'static'
+        run: pip install -r backend/requirements.txt -r frontend/requirements.txt
+
+      - name: Static checks and deployment safeguards
+        if: matrix.check == 'static'
+        run: |
+          pip install 'ruff>=0.11,<1'
+          python -m compileall -q backend frontend run-split.py infra
+          ruff check --select F821,F822,F823,E9 backend frontend run-split.py infra
+          git ls-files -z -- 'frontend/*.js' 'frontend/*.mjs' 'frontend/*.cjs' | xargs -0 -n1 node --check
+          bash -n infra/ansible/deploy-movement.sh
+          bash infra/ansible/tests/test_controller.sh
+          python infra/ansible/tests/test_rollout.py
 
       - name: Build Christmas map
+        if: matrix.check != 'static'
         run: node frontend/tools/build-christmas-map.cjs
 
-      - name: Run Node tests
+      - name: Validate settings and migration files
+        if: matrix.check == 'schema'
         run: |
-          node --test \
-            frontend/tests/christmas-public.test.cjs \
-            frontend/minigames/hideout/tests/integration.test.cjs
+          python backend/manage.py check
+          python frontend/manage.py check
+          python backend/manage.py makemigrations --check --dry-run
+
+      - name: Migrate disposable PostgreSQL
+        if: matrix.check != 'static' && matrix.check != 'frontend'
+        run: |
+          python backend/manage.py migrate --noinput
+          python backend/manage.py migrate --check
+
+      - name: Run Django tests
+        if: matrix.check == 'backend'
+        working-directory: backend
+        run: python manage.py test --noinput
+
+      - name: Collect static assets and run Node tests
+        if: matrix.check == 'frontend'
+        run: |
+          python frontend/manage.py collectstatic --noinput
+          node --test frontend/tests/*.test.cjs frontend/minigames/hideout/tests/integration.test.cjs
+
+      - name: Test two independent Movement processes
+        if: matrix.check == 'realtime'
+        run: |
+          python infra/ci/smoke.py realtime
+          sudo apt-get update -qq
+          sudo apt-get install -y nginx
+          python infra/ansible/tests/test_handoff.py
+
+      - name: Sign up, sign in, create a character and enter campus
+        if: matrix.check == 'browser'
+        run: |
+          pip install 'playwright>=1.51,<2'
+          python -m playwright install --with-deps chromium --only-shell
+          python infra/ci/smoke.py browser
 
   publish-release:
-    name: Publish release SHA
-    needs: code-checks
+    name: CD · 팀 배포 PC에 승인 SHA 발행
+    needs: checks
     if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
     runs-on: ubuntu-24.04
 

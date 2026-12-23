@@ -71,6 +71,18 @@
           - ansible_facts['distribution'] == 'Ubuntu'
           - ansible_facts['distribution_version'] == '24.04'
 
+    - name: Detect hosts already managed by the rolling deployer
+      ansible.builtin.stat:
+        path: /opt/christmas-movement/nginx.conf
+      register: movement_pool
+      when: christmas_role == 'movement'
+
+    - name: Keep initial provisioning away from live Movement pools
+      ansible.builtin.meta: end_host
+      when:
+        - christmas_role == 'movement'
+        - movement_pool.stat.exists
+
     - name: Validate Vault inputs before applying changes
       ansible.builtin.assert:
         that:
@@ -162,13 +174,13 @@
         repo: "{{ christmas_repo }}"
         dest: "{{ christmas_app_dir }}"
         version: "{{ christmas_release.content | trim }}"
-        refspec: "+refs/heads/main:refs/remotes/origin/main"
+        refspec: "+refs/heads/dev:refs/remotes/origin/dev"
       become: false
       notify: Restart application
 
-    - name: Verify that the application commit belongs to main
+    - name: Verify that the application commit belongs to dev
       ansible.builtin.command:
-        argv: [git, -C, "{{ christmas_app_dir }}", merge-base, --is-ancestor, HEAD, refs/remotes/origin/main]
+        argv: [git, -C, "{{ christmas_app_dir }}", merge-base, --is-ancestor, HEAD, refs/remotes/origin/dev]
       become: false
       changed_when: false
 
