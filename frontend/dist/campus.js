@@ -75,7 +75,7 @@
     onJump:()=>jump.trigger(),
     onExit(){keys.clear();focusPlayer();canvas.focus({preventScroll:true});}
   })||{blocking:false,applyState(){},tick(){}};
-  const presence=window.CampusPresence.create({player,width:D.width,height:D.height,floors:worlds,onRestore:position=>restorePosition(position),onState:state=>applyControlState(state),onControlEvent:event=>applyControlEvent(event),onSnow:event=>snow.receive(event),onJump:event=>jump.receive(event),onAuthExpired(){snow.reset();keys.clear();player.moving=false;},onChat:message=>social.receive(message),onChatError:message=>social.reportError(message),onConnectionChange(value){social.setConnected(value);},onControlError:message=>toast(message),onLogoutPending(pending){logoutPending=pending;$('exitYes').disabled=$('exitNo').disabled=pending;keys.clear();player.moving=false;}});
+  const presence=window.CampusPresence.create({player,width:D.width,height:D.height,floors:worlds,onRestore:position=>restorePosition(position),onState:state=>applyControlState(state),onControlEvent:event=>applyControlEvent(event),onSnow:event=>snow.receive(event),onJump:event=>jump.receive(event),onAuthExpired(){snow.reset();keys.clear();player.moving=false;},onChat:message=>social.receive(message),onChatError:message=>social.reportError(message),onConnectionChange(value){social.setConnected(value);window.CampusMarket?.connection(value);},onControlError:message=>toast(message),onLogoutPending(pending){logoutPending=pending;$('exitYes').disabled=$('exitNo').disabled=pending;keys.clear();player.moving=false;}});
   const snow=window.CampusSnow.create({presence,player,notify:toast,blocked:()=>isDialogOpen()||player.combat?.frozen,
     send:held=>presence.setInput([...keys],held),focus:()=>canvas.focus({preventScroll:true})});
   const jump=window.CampusJump.create({getPlayer:()=>player,getPresence:()=>presence,getClassroom:()=>classroom,isBlocked:()=>isDialogOpen(false),notify:toast});
@@ -190,6 +190,10 @@
     if(menuBlocked!==lastMenuBlocked||tree!==lastTree){
       window.WinterMenu.setState(menuBlocked,tree);
       document.body.classList.toggle('wish-active',tree);
+      if(lastTree&&!tree){
+        window.dispatchEvent(new Event('campus:inventory'));
+        presence.command('snow_inventory').catch(()=>{});
+      }
       lastTree=tree;lastMenuBlocked=menuBlocked;
     }
     const paused=menuBlocked||social.isTyping||editing(document.activeElement)||player.combat?.frozen||!presence.connected;

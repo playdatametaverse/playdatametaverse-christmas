@@ -166,7 +166,7 @@ function finish(heatTime){
  show(`<section class="summary"><div class="gameInfo">
    <div class="hero">${art(n===4&&!success?10:11)}</div>
    <h2>${status}</h2><div class="big">${score}</div>
- <div class="prize" role="status">${result.record?'개인 신기록! · ':''}${reward}<br><strong>✦ +${result.base+result.bonus}조각</strong><br>시연 잔액 ${result.balance}조각</div>
+ <div class="prize" role="status">${result.record?'개인 신기록! · ':''}${reward}<br><strong>✦ +${result.base+result.bonus}조각</strong></div>
  </div>${rankings(result)}</section>
  <div class="actions">${g.tutorial?'':primary('재도전','start()')}${btn(g.tutorial?'기프트 마켓으로 돌아가기':'닫기','closeGame()')}</div>`);
  if(heater)thaw(heater,success);

@@ -13,7 +13,6 @@
   <link rel="stylesheet" href="campus-guide.css?v=20261105-event-guide">
   <link rel="stylesheet" href="avatars.css">
   <link rel="stylesheet" href="social.css">
-  <link rel="stylesheet" href="point-wallet.css">
   <link rel="stylesheet" href="gift-market.css">
   <link rel="stylesheet" href="snowfight.css">
   <link rel="stylesheet" href="board-shortcut.css">
@@ -32,6 +31,7 @@
   <link rel="preload" as="image" href="assets/seasonal/christmas/entry/arrival-village-v1.webp" fetchpriority="high">
   <link rel="stylesheet" href="christmas-entry.css?v=20261108-santa7">
   <link rel="stylesheet" href="winter-menu.css">
+  <link rel="stylesheet" href="point-wallet.css">
 </head>
 <body>
   <section id="christmasEntry" class="christmas-entry" aria-labelledby="entryTitle" aria-busy="true">
@@ -56,6 +56,12 @@
       <div id="viewport" class="viewport">
         <canvas id="mapCanvas" tabindex="0" role="img" aria-label="PLAYDATA 캠퍼스 지도. 복도 오른쪽은 라운지 1, 왼쪽은 라운지 2입니다. 방향키 또는 WASD로 이동하고 가까운 시설에서 E로 상호작용합니다.">방향키로 움직이는 PLAYDATA 캠퍼스 지도</canvas>
         <div id="winterMenu">
+          <div id="stockBar" role="group" aria-label="보유 수량">
+            <span class="stock-item shards" title="반짝임의 조각"><img src="assets/point-coin.svg" alt=""><strong id="mapWalletBalance">—</strong>조각<em id="stockGain" role="status" hidden></em></span>
+            <span class="stock-item" title="소원 쪽지"><i aria-hidden="true">✉</i><span class="stock-name">쪽지</span><strong id="stockNote">—</strong>장</span>
+            <span class="stock-item" id="smallStock" tabindex="0" role="group" aria-label="작은 눈덩이"><i class="snow-orb" aria-hidden="true"></i><span class="stock-name">작은 눈덩이</span><strong id="snowSmall">—</strong>개<span id="reserveHint" role="tooltip">보관 수량 확인 중</span></span>
+            <span class="stock-item" title="큰 눈덩이"><i class="snow-orb large" aria-hidden="true"></i><span class="stock-name">큰 눈덩이</span><strong id="snowBig">—</strong>개</span>
+          </div>
           <button id="winterToggle" type="button" aria-label="이벤트 메뉴" aria-expanded="false" aria-controls="winterList">☰</button>
           <div id="winterList" hidden>
             <button type="button" data-page="help">설명</button>
@@ -69,21 +75,6 @@
 
             <button id="privateMessagesOpen" type="button" aria-haspopup="dialog" aria-controls="privateMessagesDialog" hidden>쪽지함 <span id="dmBadge" hidden>0</span></button>
             <div class="map-controls" hidden><button id="zoomIn" aria-label="지도 확대" disabled>+</button><span id="zoomLabel">150%</span><button id="zoomOut" aria-label="지도 축소" disabled>−</button></div>
-            <div class="map-wallet-anchor">
-              <button id="mapWallet" type="button" class="map-wallet" data-state="loading" aria-expanded="false" aria-controls="mapWalletHistory" aria-label="보유 포인트를 불러오는 중, 포인트 내역">
-                <img class="map-wallet-coin" src="assets/point-coin.svg" width="40" height="40" alt="" aria-hidden="true" draggable="false">
-                <span class="map-wallet-copy" role="status" aria-live="polite" aria-atomic="true"><span class="map-wallet-label">보유 포인트</span><span class="map-wallet-value"><strong id="mapWalletBalance">—</strong><span class="map-wallet-unit">P</span></span></span>
-                <svg class="map-wallet-toggle" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                <span id="mapWalletGain" class="map-wallet-gain" hidden aria-hidden="true"></span>
-              </button>
-              <div id="mapInventory" class="map-inventory" role="group" aria-label="보유 아이템"><span>📝 소원 쪽지 <strong data-held="NOTE">—</strong></span><span>❄️ 큰 눈덩이 <strong data-held="BIG_SNOWBALL">—</strong></span></div>
-              <section id="mapWalletHistory" class="map-wallet-history" aria-labelledby="mapWalletHistoryTitle" hidden>
-                <div class="map-wallet-history-heading"><strong id="mapWalletHistoryTitle">포인트 내역</strong></div>
-                <p id="mapWalletHistoryStatus" class="map-wallet-history-status" role="status" aria-live="polite">내역을 불러오는 중…</p>
-                <ol id="mapWalletHistoryList" class="map-wallet-history-list" aria-label="최근 포인트 내역" tabindex="0" hidden></ol>
-                <div class="map-wallet-history-actions"><button id="mapWalletHistoryMore" type="button" hidden>더 보기</button><button id="mapWalletHistoryRetry" type="button" hidden>다시 불러오기</button></div>
-              </section>
-            </div>
           </div>
         </div>
         <ul id="presencePeers" class="sr-only" aria-label="다른 접속자"></ul>
@@ -103,10 +94,10 @@
           <button id="openBoardShortcut" class="board-shortcut-open" type="button" aria-haspopup="dialog" aria-controls="boardDialog">PLAYDATA 게시판 <span aria-hidden="true">↗</span></button>
           <button id="openCafeteriaShortcut" class="board-shortcut-open" type="button" aria-haspopup="dialog" aria-controls="boardDialog">지하1층 구내식당 &amp; Talk <span aria-hidden="true">↗</span></button>
         </section>
-        <section id="snowHud" aria-label="눈덩이 보유량" hidden>
+        <section id="snowHud" aria-label="눈덩이 조작 및 피해 상태" hidden>
           <div class="snow-stock">
-            <button type="button" data-throw="z"><kbd data-key-action="smallSnow">Z</kbd><i></i>작은 눈덩이 <b id="snowSmall"></b></button>
-            <button type="button" data-throw="f"><kbd data-key-action="bigSnow">F</kbd><i></i>큰 눈덩이 <b id="snowBig"></b></button>
+            <button type="button" data-throw="z"><kbd data-key-action="smallSnow">Z</kbd><i></i>작은 눈덩이</button>
+            <button type="button" data-throw="f"><kbd data-key-action="bigSnow">F</kbd><i></i>큰 눈덩이</button>
           </div>
           <div id="snowHealth" hidden><span id="snowStatus" role="status"></span><div id="snowMeter"></div></div>
         </section>
@@ -332,7 +323,6 @@
     </div>
     <div class="dialog-content">
       <p>구매를 누르면 바로 결제돼요. 되팔 수는 없어요.</p>
-      <p class="market-balance">보유 조각(포인트) <strong id="marketBalance">—</strong></p>
       <ul id="marketProducts"></ul>
       <p id="marketStatus" role="status"></p>
     </div>

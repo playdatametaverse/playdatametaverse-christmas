@@ -21,7 +21,14 @@ def market_state(user):
         products.append({'product_code': code, 'name': product['name'], 'unit': product['unit'],
                          'unit_qty': product['unit_qty'], 'price': product['price'],
                          'limit': limit, 'held': getattr(inventory, field)})
-    return {'balance': wallet_balance(user), 'products': products}
+    return {
+        'balance': wallet_balance(user), 'products': products,
+        'snow': {
+            'small': inventory.snowball_count,
+            'big': inventory.big_snowball_count,
+            'reserve': inventory.snowball_reserve,
+        },
+    }
 
 
 def find_order(user, request_uuid):

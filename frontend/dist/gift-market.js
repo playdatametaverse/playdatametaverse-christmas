@@ -2,8 +2,8 @@
 (() => {
   'use strict';
   const $=id=>document.getElementById(id);
-  const dialog=$('marketDialog'),list=$('marketProducts'),status=$('marketStatus'),inventory=$('mapInventory');
-  if(!dialog||!inventory)return;
+  const dialog=$('marketDialog'),list=$('marketProducts'),status=$('marketStatus');
+  if(!dialog)return;
   const API='/api/christmas/market/',KEY='campus:market-request',LOOKUPS=5;
   const icons={NOTE:'📝',BIG_SNOWBALL:'❄️'},cards=new Map();
   const count=value=>value.toLocaleString('ko-KR');
@@ -46,38 +46,73 @@
   }
   function render(){
     if(!state)return;
-    $('marketBalance').textContent=count(state.balance)+'개';
+
     for(const product of state.products){
       if(!cards.has(product.product_code))cards.set(product.product_code,card(product));
       const {button,reason,limit}=cards.get(product.product_code);
-      limit.textContent=`${count(product.held)}${product.unit} 보유 · 최대 ${count(product.limit)}${product.unit}`;
+      limit.textContent=`최대 ${count(product.limit)}${product.unit}`;
       reason.textContent=blocked(product);
       button.disabled=!!pending||!!reason.textContent;
-      const held=inventory.querySelector(`[data-held=${product.product_code}]`);
-      if(held)held.textContent=count(product.held)+product.unit;
     }
   }
   function say(text){
     status.textContent=text;
     if(text&&!dialog.open)window.CampusApp?.toast(text);
   }
+  let lastRead=0,reconnecting=false,scheduled=false;
+  // A socket update can overtake a GET. Keep just the newer fields so
+  // the same response can still settle points and notes.
+  const snowChanges={small:0,big:0},latestSnow={};
+  window.addEventListener('campus:snow-stock',({detail})=>{
+    for(const key of ['small','big']){
+      if(Number.isSafeInteger(detail[key])&&detail[key]!==latestSnow[key]){
+        latestSnow[key]=detail[key];
+        snowChanges[key]++;
+      }
+    }
+    const product=state?.products.find(item=>item.product_code==='BIG_SNOWBALL');
+    if(product&&product.held!==latestSnow.big&&Number.isSafeInteger(latestSnow.big)){
+      product.held=latestSnow.big;
+      if(dialog.open)render();
+    }
+  });
+  function applySnapshot(data){
+    state=data;
+    window.CampusStock.market(data);
+  }
+  // The tree can confirm a note and a reward in the same turn.
+  function requestRefresh(){
+    if(scheduled||window.CampusSession?.ending)return;
+    scheduled=true;
+    queueMicrotask(()=>{scheduled=false;refresh();});
+  }
   async function refresh(){
-    const turn=++version;
+    lastRead=Date.now();
+    const turn=++version,atStart={...snowChanges};
     let data={};
     try{({data}=await call());}catch{ /* Reported below. */ }
     if(turn!==version)return; // A purchase or a newer read has answered since.
-    if(data.products)state=data;
-    else if(dialog.open)say(data.message||'상품을 불러오지 못했어요. 창을 닫았다가 다시 열어 주세요.');
+    if(data.products){
+      for(const key of ['small','big']){
+        if(!data.snow||atStart[key]===snowChanges[key])continue;
+        data.snow[key]=latestSnow[key];
+        if(key==='big'){
+          const big=data.products.find(item=>item.product_code==='BIG_SNOWBALL');
+          if(big)big.held=latestSnow.big;
+        }
+      }
+      applySnapshot(data);
+    }else if(dialog.open)say(data.message||'상품을 불러오지 못했어요. 창을 닫았다가 다시 열어 주세요.');
     render();
   }
   function finish(data){
     pending=null;sessionStorage.removeItem(KEY);version++;
     if(data.order)asked=null;
-    if(data.products)state=data;
+    if(data.products)applySnapshot(data);
     render();
     const sold=data.order?.status==='SUCCEEDED'&&state.products.find(product=>product.product_code===data.order.product_code);
     say(sold?`${sold.name} ${data.order.unit_qty}${sold.unit} 구매 완료`:data.message||'구매하지 못했어요.');
-    if(sold)window.dispatchEvent(new CustomEvent('campus:wallet'));
+    if(sold&&!data.products)requestRefresh();
     if(sold?.product_code==='BIG_SNOWBALL'){
       window.CampusApp?.presence.command('snow_inventory').catch(error=>say(error.message));
     }
@@ -115,16 +150,20 @@
   }
   $('marketClose').onclick=()=>dialog.close();
   window.addEventListener('campus:freeze',event=>{if(event.detail?.blocking!==false)dialog.close();else if(!state)refresh();});
-  // Other features that use notes or snowballs dispatch this after a confirmed change.
-  window.addEventListener('campus:inventory',event=>{
-    const product=state?.products.find(item=>item.product_code==='BIG_SNOWBALL');
-    if(!product||!Number.isInteger(event?.detail?.big))return refresh();
-    // A confirmed throw already carries the balance. Ignore older market reads.
-    version++;
-    product.held=event.detail.big;
-    render();
-  });
+  window.addEventListener('campus:inventory',requestRefresh);
+  window.addEventListener('campus:wallet',requestRefresh);
+  window.addEventListener('pageshow',e=>{if(e.persisted)requestRefresh();});
+  window.addEventListener('online',requestRefresh);
+  function resume(){
+    if(!document.hidden&&Date.now()-lastRead>15000)requestRefresh();
+  }
+  window.addEventListener('focus',resume);
+  document.addEventListener('visibilitychange',resume);
   window.CampusMarket={
+    connection(connected){
+      if(!connected)reconnecting=true;
+      else if(reconnecting){reconnecting=false;requestRefresh();}
+    },
     async open(){
       if(dialog.open)return;
       say('');dialog.showModal();

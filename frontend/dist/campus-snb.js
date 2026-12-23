@@ -18,8 +18,6 @@
   if(player){heading('나의 계정');player.classList.add('snb-player');content.append(player);}
   heading('부트캠프 메타버스');if(status)content.append(status);
   const mailbox=panel.querySelector('#privateMessagesOpen')||document.getElementById('privateMessagesOpen');
-  const wallet=panel.querySelector('.map-wallet-anchor');
-  if(mailbox&&wallet)wallet.append(mailbox);
   heading('커뮤니티');
   const services=document.createElement('nav');services.className='snb-services';services.setAttribute('aria-label','게시판과 구내식당');
   const icon=paths=>`<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
