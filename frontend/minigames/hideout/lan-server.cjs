@@ -14,9 +14,12 @@ const mime={html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',js:'te
 function reply(res,status,data={}){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));}
 function signed(data){const payload=Buffer.from(JSON.stringify(data)).toString('base64url');return payload+'.'+createHmac('sha256',process.env.HIDEOUT_SHARED_SECRET).update(payload).digest('base64url');}
 function verified(token,kind){try{if(!process.env.HIDEOUT_SHARED_SECRET)return null;const [payload,signature,...rest]=(token||'').split('.');if(rest.length)return null;const expected=createHmac('sha256',process.env.HIDEOUT_SHARED_SECRET).update(payload).digest(),actual=Buffer.from(signature,'base64url');if(actual.length!==expected.length||!timingSafeEqual(actual,expected))return null;const data=JSON.parse(Buffer.from(payload,'base64url'));if(data.kind!==kind||typeof data.sub!=='string'||!data.sub||data.sub.length>80||!Number.isFinite(data.exp)||data.exp<Date.now()/1000)return null;return data;}catch{return null;}}
-function identity(req,res){
+function authenticatedAccount(req){
   const accountCookie=req.headers.cookie?.split(';').map(s=>s.trim()).find(s=>s.startsWith('hideout_account='))?.slice('hideout_account='.length);
-  const account=verified(accountCookie,'account');if(account){const key='account:'+account.sub;profiles[key]??={name:clean(account.name)||'참가자',account:true,points:0,matches:0,best:0,seekPoints:0,hidePoints:0};return key;}
+  return verified(accountCookie,'account');
+}
+function identity(req,res){
+  const account=authenticatedAccount(req);if(account){const key='account:'+account.sub;profiles[key]??={name:clean(account.name)||'참가자',account:true,points:0,matches:0,best:0,seekPoints:0,hidePoints:0};return key;}
   let token=req.headers.cookie?.split(';').map(s=>s.trim()).find(s=>s.startsWith('hideout_profile='))?.split('=')[1];
   if(!/^[a-f0-9]{64}$/.test(token||'')){token=randomBytes(32).toString('hex');res.setHeader('Set-Cookie',`hideout_profile=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000`);}
   const key=createHash('sha256').update(token).digest('hex');
@@ -46,10 +49,24 @@ function remove(m){const r=rooms.get(m.roomId);if(!r||!members.delete(m.id))retu
 }
 async function body(req){let size=0;const chunks=[];for await(const c of req){size+=c.length;if(size>32000)throw Error('요청이 너무 큽니다.');chunks.push(c);}return JSON.parse(Buffer.concat(chunks).toString());}
 function clean(s,max=24){return typeof s==='string'?s.replace(/[\u0000-\u001f]/g,'').trim().slice(0,max):'';}
+const restrictUntil = process.env.CHRISTMAS_RESTRICT_UNTIL?.trim();
+const admissionDeadline = restrictUntil ? Date.parse(restrictUntil) : 0;
+if (restrictUntil && (!/(Z|[+-]\d{2}:\d{2})$/.test(restrictUntil) || !Number.isFinite(admissionDeadline))) {
+  throw new Error('CHRISTMAS_RESTRICT_UNTIL requires a valid timestamp with timezone');
+}
+function admissionDenied(res) {
+  return reply(res,403,{code:'EVENT_RESTRICTED',message:'게임은 정식 운영 시작 후 이용할 수 있습니다.'});
+}
+
 const server=http.createServer(async(req,res)=>{
  const ip=req.socket.remoteAddress?.replace(/^::ffff:/,'');if(ip!=='127.0.0.1'&&!ip?.startsWith(subnet))return reply(res,403);
  const url=new URL(req.url,'http://localhost');
  if(req.method==='GET'&&url.pathname==='/lan/rooms')return reply(res,200,{rooms:[...rooms.values()].map(r=>({id:r.id,name:r.name,count:r.members.size,playing:r.playing&&!r.finished,finished:r.finished,bots:5-r.members.size}))});
+ const limited = Date.now() < admissionDeadline;
+ if (limited && url.pathname.startsWith('/lan/') && url.pathname !== '/lan/auth') {
+   const account = authenticatedAccount(req);
+   if (account?.eventUntil !== admissionDeadline) return admissionDenied(res);
+ }
  if(req.method==='GET'&&url.pathname==='/lan/ranks'){const me=identity(req,res);return reply(res,200,{me:{...profiles[me],tier:tier(profiles[me].points)},rows:Object.values(profiles).filter(p=>p.matches>0).sort((a,b)=>b.points-a.points||b.best-a.best).slice(0,30).map(p=>({...p,tier:tier(p.points)}))});}
  if(req.method==='POST'&&url.pathname.startsWith('/lan/')){
   if(req.headers.origin!=='http://'+req.headers.host)return reply(res,403);
@@ -57,8 +74,9 @@ const server=http.createServer(async(req,res)=>{
    const data=await body(req);
    if(url.pathname==='/lan/auth'){
     const ticket=verified(data.ticket,'ticket');if(!ticket||ticket.exp>Date.now()/1000+300)return reply(res,401,{message:'캠퍼스에서 게임을 다시 열어 주세요.'});
+    if (limited && ticket.eventUntil !== admissionDeadline) return admissionDenied(res);
     const key='account:'+ticket.sub;profiles[key]??={points:0,matches:0,best:0,seekPoints:0,hidePoints:0};profiles[key].name=clean(ticket.name)||'참가자';profiles[key].account=true;
-    res.setHeader('Set-Cookie',`hideout_account=${signed({kind:'account',sub:ticket.sub,name:profiles[key].name,exp:Math.floor(Date.now()/1000)+43200})}; Path=/; HttpOnly; SameSite=Lax; Max-Age=43200`);return reply(res,200);
+    res.setHeader('Set-Cookie',`hideout_account=${signed({kind:'account',sub:ticket.sub,name:profiles[key].name,eventUntil:ticket.eventUntil,exp:Math.floor(Date.now()/1000)+43200})}; Path=/; HttpOnly; SameSite=Lax; Max-Age=43200`);return reply(res,200);
    }
    const profile=identity(req,res);
    if(url.pathname==='/lan/profile'){if(profiles[profile].account)return reply(res,400,{message:'닉네임은 캠퍼스 계정 설정에서 바꿔 주세요.'});const name=clean(data.name);if(!name)return reply(res,400,{message:'닉네임을 입력해 주세요.'});profiles[profile].name=name;await saveRanks();return reply(res,200,{name});}

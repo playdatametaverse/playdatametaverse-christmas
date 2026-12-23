@@ -3,6 +3,7 @@ import logging
 from uuid import uuid4
 
 from django.conf import settings
+from christmas.access import restricted
 from django.db import DatabaseError
 from django.db.models import Case, Exists, When
 from django.utils import timezone
@@ -76,7 +77,8 @@ def stop(controller, position):
 
 
 class Arena:
-    def __init__(self, user_id, session_user):
+    def __init__(self, user_id, session_user, *, event_user=None):
+        self.event_user = event_user
         self.session_user = session_user
         self.user_id = user_id
         self.acknowledged = False
@@ -87,7 +89,7 @@ class Arena:
 
     async def check(self, *, crossing=False):
         crossed_at = timezone.now() if crossing else None
-        if not settings.SNOW_ARENA_EVENT_UUID:
+        if not settings.SNOW_ARENA_EVENT_UUID or restricted(self.event_user):
             return "closed"
         try:
             if crossing and await socket_db.run(self.session_user) is None:

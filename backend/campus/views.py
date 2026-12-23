@@ -14,6 +14,7 @@ from accounts.models import get_avatar, get_nickname, needs_profile_setup
 from .menu_images import FILE_NAME, IMAGE_TYPES, latest_menu, storage_root
 from .positions import get_position
 from . import tutorial_runtime
+from christmas.access import restricted
 from direct_messages.service import configuration as message_configuration
 
 
@@ -24,13 +25,14 @@ def map_view(request):
     if needs_profile_setup(request.user):
         return redirect("accounts:setup")
     profile = getattr(request.user, "campus_profile", None)
+    event_restricted = restricted(request.user)
     return presentation_response(request, "index.html", {
         "nickname": get_nickname(request.user),
         "ads_enabled": settings.ADS_ENABLED,
         "view_config": {"operatingWindow": getattr(request, "event_window", None),
             "serverTime": timezone.now(), "canZoom": request.user.is_staff,
             "privateMessages": message_configuration(request.user),
-            "tutorial": tutorial_runtime.view_config(),
+            "tutorial": None if event_restricted else tutorial_runtime.view_config(),
             "guidePending": bool(profile and not profile.guide_completed and not tutorial_runtime.enabled()),
             "guideCompleteUrl": reverse("accounts-api:guide-complete")},
         "presence_config": {"movementSocketPath": "/ws/movement/", "chatSocketPath": "/ws/chat/", "loginUrl": reverse("accounts:login"),

@@ -1,5 +1,6 @@
 """Local Django settings for the campus map and user accounts."""
 import os
+from datetime import datetime
 from pathlib import Path
 from uuid import UUID
 
@@ -22,6 +23,11 @@ DATA_DIR = (data_location if data_location.is_absolute() else BASE_DIR / data_lo
 # This fallback is for local development. A deployed server must provide its own key.
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "django-insecure-campus-local-development")
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
+_restrict_until = os.environ.get("CHRISTMAS_RESTRICT_UNTIL", "").strip()
+CHRISTMAS_RESTRICT_UNTIL = datetime.fromisoformat(_restrict_until) if _restrict_until else None
+if CHRISTMAS_RESTRICT_UNTIL is not None and CHRISTMAS_RESTRICT_UNTIL.utcoffset() is None:
+    raise ValueError("CHRISTMAS_RESTRICT_UNTIL requires a timezone offset")
+CHRISTMAS_TEST_ACCOUNTS = frozenset(os.environ.get("CHRISTMAS_TEST_ACCOUNTS", "").replace(",", " ").split())
 CHRISTMAS_TUTORIAL_MODE = os.environ.get("CHRISTMAS_TUTORIAL_MODE", "off").strip().lower()
 if CHRISTMAS_TUTORIAL_MODE not in {"off", "integration"}:
     raise ValueError("CHRISTMAS_TUTORIAL_MODE must be off or integration")
@@ -69,6 +75,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "christmas.access.EventAdmissionMiddleware",
     "eventing.middleware.PlatformSessionMiddleware",
     "campus_control.middleware.CampusFreezeMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",

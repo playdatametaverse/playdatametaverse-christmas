@@ -6,7 +6,7 @@ const root=path.resolve(__dirname,'..');
 const os=require('node:os');const tempDir=fs.mkdtempSync(path.join(os.tmpdir(),'christmas-hideout-'));const rankFile=path.join(tempDir,'ranks.json');let origin;
 fs.mkdirSync(path.dirname(rankFile),{recursive:true});fs.rmSync(rankFile,{force:true});
 let server;const streams=[];const secret='isolated-test-key';
-async function launch(){server=spawn(process.execPath,[path.join(root,'lan-server.cjs')],{cwd:root,env:{...process.env,HIDEOUT_SHARED_SECRET:secret,HIDEOUT_PORT:'0',HIDEOUT_RANK_FILE:rankFile,HIDEOUT_COUNTDOWN_MS:'100'}});server.stderr.on('data',d=>process.stderr.write(d));await new Promise((resolve,reject)=>{server.stdout.once('data',data=>{const port=/port (\d+)/.exec(data.toString())?.[1];if(!port){reject(Error('Missing listening port'));return;}origin='http://127.0.0.1:'+port;resolve();});server.once('error',reject)});}
+async function launch(restrictUntil=''){server=spawn(process.execPath,[path.join(root,'lan-server.cjs')],{cwd:root,env:{...process.env,HIDEOUT_SHARED_SECRET:secret,HIDEOUT_PORT:'0',HIDEOUT_RANK_FILE:rankFile,HIDEOUT_COUNTDOWN_MS:'100',CHRISTMAS_RESTRICT_UNTIL:restrictUntil}});server.stderr.on('data',d=>process.stderr.write(d));await new Promise((resolve,reject)=>{server.stdout.once('data',data=>{const port=/port (\d+)/.exec(data.toString())?.[1];if(!port){reject(Error('Missing listening port'));return;}origin='http://127.0.0.1:'+port;resolve();});server.once('error',reject)});}
 async function account(){const c=await client();const crypto=require('node:crypto');const payload=Buffer.from(JSON.stringify({kind:'ticket',sub:crypto.randomUUID(),name:'테스트 참가자',exp:Math.floor(Date.now()/1000)+120})).toString('base64url');const ticket=payload+'.'+crypto.createHmac('sha256',secret).update(payload).digest('base64url');const res=await fetch(origin+'/lan/auth',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({ticket})});assert.equal(res.status,200);const cookie=res.headers.get('set-cookie').split(';')[0];c.cookie=cookie;c.post=async(endpoint,data={})=>{const response=await fetch(origin+endpoint,{method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify(data)});return {status:response.status,...await response.json()};};const originalJoin=c.join;c.join=async function(create,data){return originalJoin.call(this,create,data)};return c;}
 async function client(){const response=await fetch(origin+'/lan/ranks');let cookie=response.headers.get('set-cookie').split(';')[0];return {get cookie(){return cookie},set cookie(value){cookie=value},events:[],async post(endpoint,data={}){const response=await fetch(origin+endpoint,{method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify(data)});return {status:response.status,...await response.json()};},async join(create,data){const result=await this.post(create?'/lan/create':'/lan/join',data);assert.equal(result.status,200);this.id=result.id;this.roomId=result.roomId;const controller=new AbortController();streams.push(controller);const response=await fetch(origin+'/lan/events?id='+this.id,{headers:{Cookie:cookie},signal:controller.signal});assert.equal(response.status,200);(async()=>{let buffer='';try{for await(const chunk of response.body){buffer+=Buffer.from(chunk).toString();let end;while((end=buffer.indexOf('\n\n'))>=0){const block=buffer.slice(0,end);buffer=buffer.slice(end+2);const type=/event: (.+)/.exec(block)?.[1],data=/data: (.+)/.exec(block)?.[1];if(type&&data)this.events.push({type,data:JSON.parse(data)});}}}catch{}})();await this.wait('room');return result;},async wait(type,predicate=()=>true){for(let i=0;i<100;i++){const event=this.events.findLast(e=>e.type===type&&predicate(e.data));if(event)return event.data;await new Promise(r=>setTimeout(r,20));}throw Error('Missing '+type);},async command(type,value){const room=await this.wait('room');return this.post('/lan/message',{id:this.id,type,round:room.round,...(type==='seat'?{seat:value}:type==='state'?{state:value}:{value})});},async leave(){return this.post('/lan/leave',{id:this.id});}};}
 test('role scoring has equal caps and counts survival only until caught',()=>{assert.equal(pointsFor(0,0,90),0);assert.equal(pointsFor(0,2,0),200);assert.equal(pointsFor(0,4,0),400);assert.equal(pointsFor(1,0,45),180);assert.equal(pointsFor(1,0,90),400);assert.equal(pointsFor(1,0,300),400);assert.equal(tier(1000),'실버');});
@@ -30,5 +30,30 @@ test('isolated rooms, bot seeker auto-start, ranked persistence and duplicate pr
  for(const c of five.slice(0,4))await c.leave();
  await new Promise(r=>setTimeout(r,100));assert.equal(JSON.parse(fs.readFileSync(rankFile,'utf8'))[Object.keys(JSON.parse(fs.readFileSync(rankFile,'utf8'))).find(k=>JSON.parse(fs.readFileSync(rankFile,'utf8'))[k].points===400)].matches,1);
  const savedCookie=five[0].cookie;server.kill();await new Promise(r=>server.once('exit',r));await launch();const reloaded=await(await fetch(origin+'/lan/ranks',{headers:{Cookie:savedCookie}})).json();assert.equal(reloaded.me.points,400);assert.equal(reloaded.me.matches,1);
+});
+test('event window requires the matching signed admission on direct entry', async () => {
+  if (server) {
+    server.kill();
+    await new Promise(resolve => server.once('exit', resolve));
+  }
+  const deadline = Date.now() + 60000;
+  await launch(new Date(deadline).toISOString());
+  const headers = {Origin: origin, 'Content-Type': 'application/json'};
+  async function post(path, data, cookie) {
+    return fetch(origin + path, {
+      method: 'POST', headers: {...headers, ...(cookie ? {Cookie: cookie} : {})}, body: JSON.stringify(data),
+    });
+  }
+  assert.equal((await post('/lan/create', {})).status, 403);
+  const {createHmac} = require('node:crypto');
+  function ticket(eventUntil) {
+    const data = {kind: 'ticket', sub: 'test-account', name: 'Tester', exp: Math.floor(Date.now() / 1000) + 120, eventUntil};
+    const payload = Buffer.from(JSON.stringify(data)).toString('base64url');
+    return payload + '.' + createHmac('sha256', secret).update(payload).digest('base64url');
+  }
+  assert.equal((await post('/lan/auth', {ticket: ticket(null)})).status, 403);
+  const auth = await post('/lan/auth', {ticket: ticket(deadline)});
+  assert.equal(auth.status, 200);
+  assert.equal((await post('/lan/create', {name: 'Allowed'}, auth.headers.get('set-cookie').split(';')[0])).status, 200);
 });
 after(()=>{for(const stream of streams)stream.abort();server?.kill();assert.equal(path.dirname(tempDir),os.tmpdir());assert.ok(path.basename(tempDir).startsWith('christmas-hideout-'));fs.rmSync(tempDir,{recursive:true,force:true});});
