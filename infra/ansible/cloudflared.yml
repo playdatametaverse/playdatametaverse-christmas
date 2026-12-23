@@ -1,0 +1,41 @@
+---
+- name: Install cloudflared from the configured apt repository
+  ansible.builtin.apt:
+    name: cloudflared
+    state: present
+    policy_rc_d: 101
+
+- name: Store the tunnel token outside the application
+  ansible.builtin.copy:
+    content: "{{ christmas_cloudflared_token }}"
+    dest: /etc/christmas/tunnel.token
+    owner: root
+    mode: "0600"
+  no_log: true
+  diff: false
+  register: tunnel_secret
+
+- name: Configure a dedicated tunnel connector
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/christmas-cloudflared.service
+    mode: "0644"
+    content: |
+      [Unit]
+      Wants=network-online.target nginx.service
+      After=network-online.target nginx.service
+      [Service]
+      DynamicUser=yes
+      LoadCredential=token:/etc/christmas/tunnel.token
+      ExecStart=/usr/bin/cloudflared tunnel --no-autoupdate run --token-file %d/token
+      Restart=on-failure
+      RestartSec=5
+      [Install]
+      WantedBy=multi-user.target
+  register: tunnel_unit
+
+- name: Start the managed tunnel
+  ansible.builtin.systemd_service:
+    name: christmas-cloudflared.service
+    daemon_reload: true
+    enabled: true
+    state: "{{ 'restarted' if tunnel_unit.changed or tunnel_secret.changed else 'started' }}"
