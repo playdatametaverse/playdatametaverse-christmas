@@ -101,11 +101,13 @@
     const held=new Set(),shots=new Map(),bursts=[];
     let zone='outside',counts=null;
     function stock(value){
-      counts=value;
       hud.hidden=!value;
-      if(!value){stop();return;}
-      $('snowSmall').textContent=value.small;
-      $('snowBig').textContent=value.big;
+      if(!value){counts=null;stop();return;}
+      if(!counts||counts.small!==value.small||counts.big!==value.big){
+        window.CampusStock?.snow(value);
+        window.dispatchEvent(new CustomEvent('campus:snow-stock',{detail:value}));
+      }
+      counts=value;
       buttons[1].title=zone==='outside'?'큰 눈덩이는 눈싸움장에서만 던질 수 있습니다.':'큰 눈덩이 '+value.big+' / 25';
       buttons[0].title='작은 눈덩이 '+value.small+' / 1,000';
     }
@@ -150,9 +152,6 @@
     }
     function receive(event){
       if(event.inventory){
-        if(event.inventory.big!==counts?.big){
-          window.dispatchEvent(new CustomEvent('campus:inventory',{detail:{big:event.inventory.big}}));
-        }
         stock(event.inventory);
         return;
       }

@@ -112,6 +112,29 @@
   }
   window.CampusWishTree = {
     open, close, clear,
+    finishAtClose(){
+      const id=frame?.contentWindow?.pendingNoteAtClose?.()||draft.request?.request_uuid;
+      clear();
+      if(!id)return null;
+      return (async()=>{
+        const until=Date.now()+10000;
+        while(Date.now()<until){
+          try{
+            const response=await fetch('/api/christmas/wish-tree/requests/'+encodeURIComponent(id)+'/',{
+              cache:'no-store',signal:AbortSignal.timeout(2000)
+            });
+            if(response.ok){
+              const data=await response.json();
+              if(data.status==='FAILED')return '쪽지가 등록되지 않았어요.';
+              if(data.status==='DONE')return data.reward_status==='PENDING'?
+                '쪽지가 등록됐어요. 보상은 확인 중이에요.':'쪽지가 등록됐어요.';
+            }
+          }catch{ /* Only look up the original receipt; never resend the note. */ }
+          await new Promise(resolve=>setTimeout(resolve,1000));
+        }
+        throw Error('쪽지 처리 확인 중');
+      })();
+    },
     setDeadline(value) { deadline = value; },
     get draft() { return draft; },
     get blocking() { return !!modal?.open; },

@@ -105,7 +105,7 @@ def start_learning_session(user, question_type, difficulty, subject=Subject.PYTH
         raise LearningError('학습 운영이 마감됐어요.', 'learning_closed', 409)
     sessions = daily.lessons(user, subject, now).filter(question_type=question_type, difficulty=difficulty)
     active = sessions.filter(completed_at=None).order_by('-pk').first()
-    if active:
+    if active and now < daily.deadline(active.started_at):
         return active
     correct, failed = daily.history(sessions)
     pool = Question.objects.filter(is_active=True, subject=subject, question_type=question_type, difficulty=difficulty)
@@ -255,6 +255,18 @@ def submit_answer(user, session_id, order, answer, submission_request_uuid=None,
     points = quote_answer_points(result)
     result.response_snapshot = answer_payload(result, points=points)
     UserAnswer.objects.filter(pk=result.pk).update(response_snapshot=result.response_snapshot)
+    # Queue only fully finalized sets. The worker settles an abandoned final
+    # answer at the window boundary using the same idempotent settlement UUID.
+    if order == session.total_questions and (result.is_correct or attempt >= MAX_ATTEMPTS):
+        from django.conf import settings
+        from christmas.closing import schedule
+        from christmas.models import PendingResult
+        window = schedule(received_at)
+        if window and window['open'] and not session_statistics(session)['pending_count']:
+            PendingResult.objects.get_or_create(
+                event_id=settings.SNOW_ARENA_EVENT_UUID, user=user,
+                request_kind='LEARNING_SETTLE', learning_session=session,
+                defaults={'wait_started_at':received_at})
     return result
 
 

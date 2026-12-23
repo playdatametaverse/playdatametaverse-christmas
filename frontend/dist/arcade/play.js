@@ -110,6 +110,7 @@ function closeGame(){
 }
 function leave(){
  if(phase==='settle')return
+ if(play()&&closing)return closeGame()
  if(play())return confirmRound('exit')
  closeGame()
 }
@@ -129,7 +130,16 @@ function accept(){
  if(again)start();else closeGame()
 }
 
+let closing=false;
+window.finishAtClose=()=>{
+  if(!active()||g.first)return false;
+  closing=true;
+  ask.close();
+  document.querySelector('.restart')?.setAttribute('disabled','');
+  return true;
+};
 function start(tutorial=false){
+ if(closing||parent.CampusClosing?.remaining()<=0)return;
  if(!['intro','result','ended'].includes(phase))return;
  ask.close();phase='ready'
  g={tutorial:tutorial&&n===1&&!WinterProgress.tutorialDone,score:0,begin:now()+2000,end:0,paused:0,lock:false,heat:0,turns:0,moves:0}
@@ -166,9 +176,13 @@ function finish(heatTime){
  show(`<section class="summary"><div class="gameInfo">
    <div class="hero">${art(n===4&&!success?10:11)}</div>
    <h2>${status}</h2><div class="big">${score}</div>
- <div class="prize" role="status">${result.record?'개인 신기록! · ':''}${reward}<br><strong>✦ +${result.base+result.bonus}조각</strong><br>시연 잔액 ${result.balance}조각</div>
+ <div class="prize" role="status">${result.record?'개인 신기록! · ':''}${reward}<br><strong>✦ +${result.base+result.bonus}조각</strong></div>
  </div>${rankings(result)}</section>
  <div class="actions">${g.tutorial?'':primary('재도전','start()')}${btn(g.tutorial?'기프트 마켓으로 돌아가기':'닫기','closeGame()')}</div>`);
+ if(closing){
+   document.querySelector('.actions').innerHTML=btn('닫고 퇴장하기','closeGame()');
+   parent.CampusClosing.arcadeFinished();
+ }
  if(heater)thaw(heater,success);
 }
 function live(t=now()){
@@ -187,6 +201,7 @@ function tick(){if(phase==='play'&&g.first)return;
  let t=now()
  if(phase==='ready'){
   if(t<g.begin){if(t>=g.begin-1000&&$('cover').textContent!=='GO!')cover('GO!');return}
+  if(parent.CampusClosing?.remaining()<=0)return;
   phase='play';g.end=g.begin+limitSeconds()*1000;cover('');document.querySelector('.restart').disabled=false
  }
  if(!live(t))return

@@ -14,7 +14,11 @@ def day_bounds(at):
 
 
 def deadline(at):
+    from christmas.closing import schedule
     end = day_bounds(at)[1]
+    window = schedule(at)
+    if window and window['open']:
+        end = min(end, window['ends'])
     cutoff = getattr(settings, 'LEARNING_CLOSE_AT', '')
     if cutoff:
         cutoff = datetime.fromisoformat(cutoff)
@@ -57,7 +61,12 @@ def availability(user, subject):
         counts[row['question_type']][row['difficulty']] = row['n']
     # A fully answered set still needs its completion button.
     resume = {}
-    for kind, level, size in sessions.filter(completed_at=None).order_by('pk').values_list(
+    from christmas.closing import schedule
+    window = schedule(now)
+    active = sessions.filter(completed_at=None)
+    if window and window['open']:
+        active = active.filter(started_at__gte=window['starts'])
+    for kind, level, size in active.order_by('pk').values_list(
             'question_type', 'difficulty', 'total_questions'):
         resume.setdefault(kind, {})[level] = size
     return {'remaining': counts, 'resume': resume, 'closed': now >= deadline(now),

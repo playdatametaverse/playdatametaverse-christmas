@@ -42,6 +42,12 @@ function forget() {
   $('preview').textContent='';
   field.value = nick.value = $('reason').value = '';
 }
+window.pendingNoteAtClose = () => {
+  const id=pending;
+  closed=true;
+  forget();
+  return id;
+};
 window.resetWishSession = () => { closed = true; forget(); store(null); };
 function leave() {
   if (host) host.close();
@@ -82,6 +88,7 @@ async function api(path='', method='GET', data) {
   }
   const r = await fetch('/api/christmas/wish-tree/'+path, {
     method, credentials:'same-origin', cache:'no-store', signal:AbortSignal.timeout(8500),
+    keepalive:method==='POST'&&path==='notes/',
     headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},
     body:data === undefined ? undefined : JSON.stringify(data)
   });
@@ -631,7 +638,7 @@ function checkDeadline() {
     }
     return;
   }
-  if (left<=60000) {
+  if (left<=60000 && !parent.CampusClosing) {
     let banner=$('closing');
     if (!banner) { banner=document.createElement('div'); banner.id='closing'; }
     const layer=document.querySelector('dialog[open]') || document.body;

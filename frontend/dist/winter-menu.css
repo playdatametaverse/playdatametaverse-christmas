@@ -1,0 +1,35 @@
+#winterMenu{position:absolute;top:16px;right:16px;z-index:8}
+#winterMenu button,#winterPanel button{font:inherit;cursor:pointer;color:inherit;border:0;background:transparent}
+#winterMenu #winterToggle,#winterList,#winterPanel{border:2px solid #eac783;box-shadow:0 6px 22px #092a3740;border-radius:16px}
+#winterMenu #winterToggle{background:#103e37;color:#fff6dc;width:44px;height:44px;font-size:22px}
+#winterMenu[hidden]{display:none}
+#winterMenu #winterToggle:disabled{opacity:.55;cursor:default}
+body.wish-active :is(.map-wallet-anchor,#snowHud){display:none!important}
+#winterMenu #winterToggle[aria-expanded=true]{background:#9f3341}
+#winterList{position:absolute;right:0;top:52px;padding:6px;background:#fffaf0;color:#15483c;width:150px}
+#winterList button{display:block;width:100%;padding:11px 14px;text-align:left;font-weight:700;border-radius:9px}
+#winterList button:hover,#winterList button:focus-visible{background:#ecdfbf}
+#winterList [data-page=logout]{color:#a12a3b}
+#winterPanel{padding:0;background:#fffbef;color:#203e39;width:min(620px,92vw);max-height:86dvh;overflow:auto;font:500 15px/1.65 system-ui,sans-serif;word-break:keep-all}
+#winterPanel::backdrop{background:#051e29a8}
+#winterPanel header{background:linear-gradient(115deg,#174f42,#0b332f);color:#fff4d8;padding:15px 22px;display:flex;align-items:center;justify-content:space-between}
+#winterPanel h2{margin:0;font-size:20px;color:inherit}
+#winterPanel header button{font-size:25px;line-height:1.25;width:34px}
+#winterPanel section{padding:20px}
+#winterPanel [hidden],#winterList[hidden]{display:none}
+#winterPanel [role=tablist]{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#winterPanel section button{border-radius:9px;background:#f1e8d4;padding:10px 4px;font-weight:700;font-size:14px}
+#winterPanel [aria-selected=true]{background:#176050;color:white}
+#winterPage{max-height:48dvh;overflow:auto;margin-top:12px}
+#winterPage div{padding:12px 4px;border-bottom:1px dashed #dccba9}
+#winterPage strong{display:block;color:#893342;margin-bottom:3px}
+#winterPage kbd{display:inline-block;background:#fff;border:1px solid #d9c8a7;border-bottom-width:2px;border-radius:5px;padding:0 5px;font:700 13px/1.55 system-ui;color:#18463d}
+#winterPanel:has([data-view=help][hidden]){width:min(390px,90vw)}
+#winterPanel [data-view=logout]:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#winterPanel #winterConfirm{background:#a52d42;color:white}
+
+#eventCountdown{position:fixed;inset:10px auto auto 12px;margin:0;max-width:calc(100vw - 660px);padding:9px 15px;border:1px solid #ffe5ac;border-radius:12px;background:#852738;color:#fff9e6;box-shadow:0 3px 14px #0003;pointer-events:none;word-break:keep-all;font:700 13px/1.5 system-ui}
+#eventSettlement,.event-receipts{margin:auto;padding:24px;width:min(400px,88vw);max-height:75dvh;overflow:auto;border:2px solid #d0a357;border-radius:18px;background:#fff9e8;color:#183c36;word-break:keep-all}
+#eventSettlement::backdrop,.event-receipts::backdrop{background:#062331ac}
+#eventSettlement button,.event-receipts button{border:none;border-radius:10px;background:#164c41;color:white;padding:10px 18px;font:inherit;cursor:pointer}
+@media(max-width:1000px){#eventCountdown{inset:100px auto auto 8px;max-width:calc(100vw - 50px);font-size:12px}}

@@ -5,6 +5,7 @@ account_patterns = [path(route, views.display, name=name) for route, name in [
     ('login/', 'login'), ('signup/', 'signup'), ('setup/', 'setup'), ('nickname/', 'nickname'), ('logout/', 'logout'),
     ('session/status/', 'session-status'), ('session/activity/', 'session-activity')]]
 urlpatterns = [
+    path('accounts/event-exit/', views.display, name='event-exit'),
     path('', include(([path('', views.display, name='map')], 'campus'), namespace='campus')),
     path('accounts/', include((account_patterns, 'accounts'), namespace='accounts')),
     path('learning/', views.display, name='learning-home'),

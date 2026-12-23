@@ -230,6 +230,7 @@
         };
         current.onclose = event => {
           if (current !== socket) return;
+          if(event.code===4410&&window.CampusClosing){window.CampusClosing.closeEvent();return;}
           window.dispatchEvent(new Event('campus:study-disconnect'));
           rejectPending();ready = false; chatToken = null; notifyConnection();peers.clear(); roster.replaceChildren(); clearInterval(heartbeat);clearInterval(guardKeepalive);
           if (closed) return;
@@ -306,6 +307,7 @@
         };
         current.onclose = event => {
           if (current !== chatSocket) return;
+          if(event.code===4410&&window.CampusClosing){window.CampusClosing.closeEvent();return;}
           chatReady = false;notifyConnection();clearInterval(chatHeartbeat);
           if (closed) return;
           if (event.code === 4409) {close();setStatus('새 연결로 전환됨 · 이 창에서 계속하려면 새로고침하세요','disconnected');return;}
@@ -355,6 +357,7 @@
         try{
           const result=await command('prepare_logout');
           if(result?.saved!==true)throw new Error('위치 저장을 확인하지 못했어요. 다시 시도해 주세요.');
+          window.dispatchEvent(new Event('wish-tree:session-end'));
           close();logoutForm.submit();
         }catch(error){
           logoutPending=false;onLogoutPending(false);onControlError(error.message);

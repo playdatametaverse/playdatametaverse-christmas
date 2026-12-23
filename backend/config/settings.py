@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     "christmas.apps.ChristmasConfig",
 ]
 MIDDLEWARE = [
+    "christmas.closing.WindowMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "accounts.session_policy.CampusSessionPolicyMiddleware",

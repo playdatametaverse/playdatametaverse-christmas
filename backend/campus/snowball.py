@@ -66,7 +66,7 @@ def contacts(players, shot, start, end):
     return sorted(hits)
 
 
-async def fly(shot, players, cluster, emit):
+async def fly(shot, players, cluster, emit, event_end=None):
     track = flight_map(shot["floor"], shot["big"])
     start = 0
     began = time.monotonic()
@@ -76,6 +76,8 @@ async def fly(shot, players, cluster, emit):
         reason = None
         target = None
         pause = await freeze_state()
+        if event_end is not None and time.time() >= event_end:
+            return
         if pause["paused"] or pause["revision"] != shot["freezeRevision"]:
             reason = "paused"
             end = start

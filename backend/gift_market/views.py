@@ -8,6 +8,7 @@ from . import service
 
 REJECTIONS = {
     'INSUFFICIENT_SHARD': ('insufficient_points', '조각이 부족해요.'),
+    'CLOSED': ('event_closed', '운영 시간이 끝났어요.'),
     'LIMIT_EXCEEDED': ('limit_exceeded', '보유 한도를 넘어 구매할 수 없어요.'),
 }
 
@@ -30,7 +31,7 @@ def market(request):
 def orders(request):
     data = body(request)
     try:
-        order, created = service.purchase(request.user, data.get('product_code'), data.get('request_uuid'))
+        order, created = service.purchase(request.user, data.get('product_code'), data.get('request_uuid'), received_at=getattr(request, 'event_received', None))
     except InventoryError as error:
         return JsonResponse({'error': error.code, 'message': str(error)}, status=error.status)
     return JsonResponse(order_data(request.user, order), status=409 if order.reject_reason else 201 if created else 200)

@@ -296,6 +296,7 @@
     const delay = Date.parse(session.closes_at)-Date.parse(session.server_time);
     if(!Number.isFinite(delay)) return;
     function closeExpired() {
+      if(window.CampusClosing?.active)return;
       if(!panel.open || state.sessionId!==session.session_id || state.screen!=='question')return;
       if(state.busy){
         state.closeTimer=setTimeout(closeExpired,250);
@@ -503,7 +504,7 @@
   $('leave-confirm').addEventListener('click', () => { $('leave-dialog').close(); showHome(); });
   $('blank-answer').addEventListener('input', clearError);
   window.addEventListener('beforeunload', event => {
-    if (state.sessionId && state.screen === 'question') { event.preventDefault(); event.returnValue = ''; }
+    if (!window.CampusClosing?.active && state.sessionId && state.screen === 'question') { event.preventDefault(); event.returnValue = ''; }
   });
 
   panel.addEventListener('cancel', event => { event.preventDefault(); requestHome(); });
@@ -531,6 +532,21 @@
   }
   $('study-tabs').addEventListener('click',e=>{if(e.target.dataset.level)switchLevel(e.target.dataset.level);});
   window.CampusLearning = {
+    finishAtClose(){
+      clearTimeout(state.closeTimer);
+      if(!panel.open||!state.sessionId||state.screen!=='question')return null;
+      const id=state.sessionId;
+      $('leave-dialog').close();
+      return (async()=>{
+        const until=Date.now()+10000;
+        while(state.busy&&Date.now()<until)await new Promise(resolve=>setTimeout(resolve,100));
+        if(state.busy)throw Error('학습 처리 확인 중');
+        let data=await request('sessions/'+id+'/');
+        if(!data.completed_at&&data.pending_count===0)data=await post('sessions/'+id+'/complete/');
+        if(!data.completed_at)return '학습 종료 · '+data.correct_count+'문제 정답 · 미완료 세트는 지급되지 않아요.';
+        return '학습 종료 · '+data.correct_count+'문제 정답 · '+data.points_summary.granted_total+'조각 적립';
+      })();
+    },
     stop(){
       if(!panel.open)return;
       $('leave-dialog').close();showHome();

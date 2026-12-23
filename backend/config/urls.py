@@ -3,7 +3,12 @@ from learning.views import learning_page
 
 from campus_control.views import freeze
 
+from christmas import closing
+
 urlpatterns = [
+    path('accounts/event-exit/', closing.exit_page, name='event-exit'),
+    path('api/christmas/results/', closing.results),
+    path('api/christmas/results/<uuid:pk>/ack/', closing.acknowledge),
     path("api/christmas/wish-tree/", include("wish_tree.urls")),
     path("api/campus/freeze/", freeze, name="campus-freeze"),
     path("api/messages/", include("direct_messages.urls")),

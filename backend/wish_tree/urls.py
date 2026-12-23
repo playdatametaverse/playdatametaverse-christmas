@@ -26,7 +26,7 @@ def endpoint(methods="GET", ops=False):
         @require_http_methods(methods.split())
         @wraps(fn)
         def wrapped(request, **kwargs):
-            received = timezone.now()
+            received = getattr(request, 'event_received', None) or timezone.now()
             try:
                 require(request.user.is_authenticated, "LOGIN_REQUIRED")
                 require(request.user.is_active, "NOT_ELIGIBLE")

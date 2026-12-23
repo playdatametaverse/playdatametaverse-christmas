@@ -51,6 +51,8 @@ class ChatConsumer(CleanupWebsocketConsumer):
         if not self.user.is_authenticated or not self.user.is_active:
             await self.close(code=4401)
             return
+        if not await self.allow_window():
+            return
         if await socket_db.run(needs_profile_setup, self.user):
             await self.close(code=4403)
             return
