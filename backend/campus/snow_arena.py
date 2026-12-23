@@ -3,8 +3,11 @@ import logging
 from uuid import uuid4
 
 from django.conf import settings
-from django.db import DatabaseError, connection
+from django.db import DatabaseError
+from django.db.models import Case, Exists, When
 from django.utils import timezone
+
+from christmas.models import OpenWindow, Participant
 
 from . import socket_db
 from .motion import ControlError, inside, world
@@ -35,25 +38,30 @@ def near_gate(pose):
             and GATE_TOP < pose["y"] < GATE_BOTTOM)
 
 
-def participant(user_id, entered_at=None):
-    """The event team owns the table and creates the row. Never create or replace it here."""
+def participant(user_id, crossed_at=None, acknowledged=False):
+    """Only an actual crossing can record a visit. The event team owns the row."""
     event_id = settings.SNOW_ARENA_EVENT_UUID
-    ids = (event_id, user_id) if connection.features.has_native_uuid_field else (event_id.hex, user_id.hex)
-    with connection.cursor() as cursor:
-        if entered_at is not None:
-            cursor.execute(
-                "UPDATE event_participant SET snowfight_entered_at = %s "
-                "WHERE event_uuid = %s AND user_uuid = %s "
-                "AND tutorial_completed_at IS NOT NULL AND snowfight_entered_at IS NULL",
-                (entered_at, *ids),
-            )
-            if cursor.rowcount == 1:
-                return "entered"
-        cursor.execute(
-            "SELECT tutorial_completed_at, snowfight_entered_at FROM event_participant "
-            "WHERE event_uuid = %s AND user_uuid = %s", ids,
-        )
-        row = cursor.fetchone()
+    member = Participant.objects.filter(event_id=event_id, user_id=user_id)
+    if crossed_at is not None:
+        eligible = member.filter(tutorial_completed_at__isnull=False)
+        # Check the current schedule in the same statement as the first-entry write.
+        main = Exists(OpenWindow.objects.filter(
+            event_id=event_id, phase=OpenWindow.Phase.MAIN,
+            starts_at__lte=crossed_at, ends_at__gt=crossed_at,
+        ))
+        if acknowledged and eligible.filter(snowfight_entered_at__isnull=True).update(
+            snowfight_entered_at=crossed_at,
+            snowfight_main_entered_at=Case(
+                When(main, snowfight_main_entered_at__isnull=True, then=crossed_at),
+                default="snowfight_main_entered_at",
+            ),
+        ):
+            return "entered"
+        # Pre-event players return without a second confirmation dialog.
+        if eligible.filter(main, snowfight_entered_at__isnull=False,
+                           snowfight_main_entered_at__isnull=True).update(snowfight_main_entered_at=crossed_at):
+            return "returning"
+    row = member.values_list("tutorial_completed_at", "snowfight_entered_at").first()
     if not row:
         return "unavailable"
     if row[0] is None:
@@ -78,13 +86,13 @@ class Arena:
         self.visit = None
 
     async def check(self, *, crossing=False):
-        now = timezone.now()
+        crossed_at = timezone.now() if crossing else None
         if not settings.SNOW_ARENA_EVENT_UUID:
             return "closed"
         try:
             if crossing and await socket_db.run(self.session_user) is None:
                 return "unavailable"
-            return await socket_db.run(participant, self.user_id, now if crossing and self.acknowledged else None)
+            return await socket_db.run(participant, self.user_id, crossed_at, self.acknowledged)
         except DatabaseError:
             logging.getLogger(__name__).exception("Cannot verify snow arena admission")
             return "unavailable"
