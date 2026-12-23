@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const definitions = {
+    santa: {name: '운영진 산타', color: '#dfa34d'},
     'male-1': {name: '민트 후드', color: '#4e9b91'},
     'male-2': {name: '보라색 재킷', color: '#8a78bb'},
     'female-1': {name: '보라색 후드', color: '#cb7773'},
@@ -39,7 +40,7 @@
   const load=(im,url)=>window.CampusEntry?window.CampusEntry.image(im,url):(im.src=url);
   for (const id of Object.keys(definitions)) {
     const image = new Image(); images.set(id, image);
-    load(image,`assets/characters/${id}-walk-v5.png`);
+    load(image,id === 'santa' ? 'assets/characters/santa-walk-v1.webp' : `assets/characters/${id}-walk-v5.png`);
     const idle=new Image();idleImages.set(id,idle);load(idle,`assets/characters/${id}-idle-v1.png`);
     const guard=new Image();guardImages.set(id,guard);load(guard,`assets/characters/${id}-guard-v1.webp`);
   }

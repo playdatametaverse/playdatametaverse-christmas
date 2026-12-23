@@ -2864,6 +2864,7 @@
   "classrooms": {},
   "gates": [],
   "avatarColors": {
+    "santa": "#dfa34d",
     "male-1": "#4e9b91",
     "male-2": "#8a78bb",
     "female-1": "#cb7773",
