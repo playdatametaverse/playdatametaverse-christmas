@@ -8,6 +8,8 @@
 .market-icon { font-size:36px; line-height:1.2; }
 #marketProducts strong { font-size:17px; }
 #marketProducts small { color:#6d7a70; font-size:13px; }
-#marketProducts button { width:100%; min-height:46px; margin-top:8px; }
-#marketProducts p { min-height:1.5em; margin:0; color:#ab2518; font-size:13px; line-height:1.5; }
+.market-options { display:flex; flex-wrap:wrap; gap:0 8px; width:100%; margin-top:8px; }
+.market-options > div { flex:1 1 110px; }
+#marketProducts button { width:100%; min-height:46px; margin-bottom:7px; padding:11px 6px; }
+#marketProducts p { text-wrap:balance; min-height:1.5em; margin:0; color:#ab2518; font-size:13px; line-height:1.5; }
 #marketStatus { min-height:1.6em; margin:12px 0 0; text-align:center; font-size:14px; line-height:1.6; }

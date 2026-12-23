@@ -8,8 +8,8 @@ from event_inventory.service import ITEMS, change_inventory, lock_inventory
 from points.service import PointError, lock_wallet, parse_uuid4, spend_points, wallet_balance
 
 PRODUCTS = {
-    'NOTE': {'item': 'note', 'name': '소원 쪽지', 'unit': '장', 'unit_qty': 1, 'price': 100},
-    'BIG_SNOWBALL': {'item': 'big_snowball', 'name': '큰 눈덩이', 'unit': '개', 'unit_qty': 5, 'price': 50},
+    'NOTE': {'item': 'note', 'name': '소원 쪽지', 'unit': '장', 'prices': {1: 100}},  # quantity: price
+    'BIG_SNOWBALL': {'item': 'big_snowball', 'name': '큰 눈덩이', 'unit': '개', 'prices': {1: 12, 5: 50}},
 }
 
 
@@ -19,7 +19,7 @@ def market_state(user):
     for code, product in PRODUCTS.items():
         field, _, limit = ITEMS[product['item']]
         products.append({'product_code': code, 'name': product['name'], 'unit': product['unit'],
-                         'unit_qty': product['unit_qty'], 'price': product['price'],
+                         'options': [{'unit_qty': qty, 'price': price} for qty, price in product['prices'].items()],
                          'limit': limit, 'held': getattr(inventory, field)})
     return {
         'balance': wallet_balance(user), 'products': products,
@@ -36,14 +36,15 @@ def find_order(user, request_uuid):
                                       request_uuid=request_uuid).first()
 
 
-def purchase(user, product_code, request_uuid, *, received_at=None):
+def purchase(user, product_code, unit_qty, request_uuid, *, received_at=None):
     """Return (order, created). A refusal is an order too, so a repeated request gets the same answer."""
     from christmas.closing import schedule
     from christmas.models import PendingResult
     received_at = received_at or timezone.now()
     window = schedule(received_at)
     product = PRODUCTS.get(product_code) if isinstance(product_code, str) else None
-    if product is None:
+    price = product['prices'].get(unit_qty) if product and type(unit_qty) is int else None  # True would count as 1.
+    if price is None:
         raise PointError('판매하지 않는 상품입니다.', 'invalid_product')
     request_uuid = parse_uuid4(request_uuid)
     with transaction.atomic():
@@ -51,16 +52,16 @@ def purchase(user, product_code, request_uuid, *, received_at=None):
         inventory = lock_inventory(user)
         order = MarketOrder.objects.filter(inventory=inventory, request_uuid=request_uuid).first()
         if order:
-            if order.product_code != product_code:
-                raise PointError('이미 다른 상품을 구매한 요청 번호입니다.', 'request_conflict', 409)
+            if (order.product_code, order.unit_qty) != (product_code, unit_qty):
+                raise PointError('이미 다른 상품이나 수량으로 처리한 요청 번호입니다.', 'request_conflict', 409)
             return order, False
         field, _, limit = ITEMS[product['item']]
         reject_reason = None
         if window and not window['open']:
             reject_reason = MarketOrder.RejectReason.CLOSED
-        elif wallet.balance < product['price']:
+        elif wallet.balance < price:
             reject_reason = MarketOrder.RejectReason.INSUFFICIENT_SHARD
-        elif getattr(inventory, field) + product['unit_qty'] > limit:
+        elif getattr(inventory, field) + unit_qty > limit:
             reject_reason = MarketOrder.RejectReason.LIMIT_EXCEEDED
         # The first note moves the tutorial on; the wish tree accepts a first registration only after this (DB-07 5).
         is_tutorial = reject_reason is None and product_code == 'NOTE' and bool(Participant.objects.filter(
@@ -68,14 +69,14 @@ def purchase(user, product_code, request_uuid, *, received_at=None):
         ).update(tutorial_step=Participant.TutorialStep.NOTE_BOUGHT, updated_at=timezone.now()))
         order = MarketOrder.objects.create(
             inventory=inventory, request_uuid=request_uuid, product_code=product_code,
-            unit_qty=product['unit_qty'], price=product['price'], is_tutorial=is_tutorial, reject_reason=reject_reason,
+            unit_qty=unit_qty, price=price, is_tutorial=is_tutorial, reject_reason=reject_reason,
             status=MarketOrder.Status.REJECTED if reject_reason else MarketOrder.Status.SUCCEEDED,
             received_at=received_at, decided_at=timezone.now())
         if reject_reason is None:
-            spend_points(user, product['price'], reason_code='PURCHASE', request_uuid=order.pk,
-                         description=f"기프트 마켓 · {product['name']} {product['unit_qty']}{product['unit']}")
+            spend_points(user, price, reason_code='PURCHASE', request_uuid=order.pk,
+                         description=f"기프트 마켓 · {product['name']} {unit_qty}{product['unit']}")
             change_inventory(user, reason_code='PURCHASE', source_uuid=order.pk, request_uuid=request_uuid,
-                             **{product['item']: product['unit_qty']})
+                             **{product['item']: unit_qty})
         if window and window['open'] and timezone.now() >= window['ends']:
             PendingResult.objects.get_or_create(
                 event_id=inventory.event_id, user=user, request_kind='PURCHASE',

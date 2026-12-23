@@ -5,7 +5,8 @@
   const dialog=$('marketDialog'),list=$('marketProducts'),status=$('marketStatus');
   if(!dialog)return;
   const API='/api/christmas/market/',KEY='campus:market-request',LOOKUPS=5;
-  const icons={NOTE:'📝',BIG_SNOWBALL:'❄️'},cards=new Map();
+  const icons={NOTE:'📝',BIG_SNOWBALL:'❄️'},offers=new Map();
+  const offerKey=(code,qty)=>`${code}:${qty}`;
   const count=value=>value.toLocaleString('ko-KR');
   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   let state=null,pending=sessionStorage.getItem(KEY),checking=false,version=0,asked=null;
@@ -26,34 +27,38 @@
       return {code:response.status,data:await response.json()};
     }finally{clearTimeout(timer);}
   }
-  function blocked(product){
-    if(state.balance<product.price)return `조각 ${count(product.price-state.balance)}개 부족`;
+  function blocked(product,{unit_qty,price}){
     const room=product.limit-product.held;
     if(room<=0)return '보유 한도 도달';
-    return room<product.unit_qty?`${product.name} ${room}${product.unit} 더 보유 가능`:'';
+    if(state.balance<price)return `조각 ${count(price-state.balance)}개 부족`;
+    return room<unit_qty?`${product.name} ${room}${product.unit} 더 보유 가능`:'';
   }
   function card(product){
     const root=document.createElement('li'),icon=document.createElement('span'),name=document.createElement('strong');
-    const price=document.createElement('span'),limit=document.createElement('small'),button=document.createElement('button'),reason=document.createElement('p');
+    const limit=document.createElement('small'),options=document.createElement('div');
     icon.className='market-icon';icon.setAttribute('aria-hidden','true');icon.textContent=icons[product.product_code];
-    name.textContent=`${product.name} ${product.unit_qty}${product.unit}`;
-    price.textContent=`✦ ${count(product.price)}조각`;
-    button.type='button';button.className='btn solid';button.textContent='구매';
-    button.setAttribute('aria-label',name.textContent+' 구매');
-    button.onclick=()=>buy(product.product_code);
-    root.append(icon,name,price,limit,button,reason);list.append(root);
-    return {button,reason,limit};
+    name.textContent=product.name;
+    limit.textContent=`최대 ${count(product.limit)}${product.unit}`;
+    options.className='market-options';
+    for(const option of product.options){
+      const offer=document.createElement('div'),button=document.createElement('button'),reason=document.createElement('p');
+      const label=`${option.unit_qty}${product.unit} · ${count(option.price)}조각`;
+      button.type='button';button.className='btn solid';
+      button.setAttribute('aria-label',`${product.name} ${label} 구매`);
+      button.onclick=()=>buy(product.product_code,option);
+      offer.append(button,reason);options.append(offer);
+      offers.set(offerKey(product.product_code,option.unit_qty),{button,reason,label});
+    }
+    root.append(icon,name,limit,options);list.append(root);
   }
   function render(){
     if(!state)return;
-
-    for(const product of state.products){
-      if(!cards.has(product.product_code))cards.set(product.product_code,card(product));
-      const {button,reason,limit}=cards.get(product.product_code);
-      limit.textContent=`최대 ${count(product.limit)}${product.unit}`;
-      reason.textContent=blocked(product);
+    if(!offers.size)state.products.forEach(card);
+    for(const product of state.products)for(const option of product.options){
+      const key=offerKey(product.product_code,option.unit_qty),{button,reason,label}=offers.get(key);
+      reason.textContent=blocked(product,option);
       button.disabled=!!pending||!!reason.textContent;
-      button.textContent=pending&&asked?.code===product.product_code?'구매 중…':'구매';
+      button.textContent=pending&&asked?.key===key?'구매 중…':label;
     }
   }
   function say(text){
@@ -123,18 +128,18 @@
       window.CampusApp?.presence.command('snow_inventory').catch(error=>say(error.message));
     }
     if(!dialog.open||dialog.contains(document.activeElement))return;
-    const button=cards.get(data.order?.product_code)?.button; // Disabling the pressed button dropped the focus.
+    const button=offers.get(offerKey(data.order?.product_code,data.order?.unit_qty))?.button; // Disabling the pressed button dropped the focus.
     (button&&!button.disabled?button:$('marketClose')).focus({preventScroll:true});
   }
-  async function buy(code){
-    const product=state.products.find(item=>item.product_code===code);
-    if(pending||blocked(product))return;
+  async function buy(code,option){
+    const product=state.products.find(item=>item.product_code===code),key=offerKey(code,option.unit_qty);
+    if(pending||blocked(product,option))return;
     // Until an order is known for it, the same purchase keeps its number, so trying again cannot buy twice.
-    if(asked?.code!==code)asked={code,id:requestId()};
+    if(asked?.key!==key)asked={key,id:requestId()};
     pending=asked.id;sessionStorage.setItem(KEY,pending);
     checking=true;render();say('구매하고 있어요…');
     let answer=null;
-    try{answer=await call('orders/',{product_code:code,request_uuid:pending});}catch{ /* The server may still have sold it. */ }
+    try{answer=await call('orders/',{product_code:code,unit_qty:option.unit_qty,request_uuid:pending});}catch{ /* The server may still have sold it. */ }
     checking=false;
     if(answer&&(answer.data.order||answer.code<500||answer.data.error==='event_not_configured'))finish(answer.data);
     else await check();
