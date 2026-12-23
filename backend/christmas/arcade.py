@@ -169,5 +169,7 @@ def finish(request, pk):
     else:
         row.score = value
         row.status = 'FINISHED'
-    row.save()
+    # 계정 칸까지 다시 쓰면 계정별로 나눠 저장한 DB가 거절하므로 바뀐 칸만 저장한다.
+    row.save(update_fields=['evidence', 'duration_ms', 'ended_at', 'result_saved_at', 'first_success_at',
+                            'clear_time_cs', 'score', 'status'])
     return result(row)
