@@ -3,6 +3,46 @@ const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const fs=require('node:fs');
 
+test('네 방향 모두 지팡이 아래에 눈더미 두 개를 그리고 방어 성공 시에만 종이 흔들린다',()=>{
+  const motion={matches:false};
+  const window={matchMedia:()=>motion,CampusJump:{height:()=>0}};
+  const document={getElementById:()=>({}),querySelectorAll:()=>[]};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../dist/snowfight.js'),'utf8'),
+    {window,document,Path2D:class {},performance:{now:()=>100}});
+  const player={guarding:true},peer={guarding:true};
+  const ui=window.CampusSnow.create({player,presence:{selfId:'me',peers:new Map([['other',peer]])}});
+  function draw(actor,t){
+    const sides=[],angles=[],shadows=[];
+    let depth=0;
+    const ctx=new Proxy({globalAlpha:1,save(){depth++;},restore(){depth--;assert.ok(depth>=0);},
+      createLinearGradient(){return {addColorStop(){}};},
+      setLineDash(){assert.fail('발밑에 줄무늬 원이 남아 있습니다.');},
+      ellipse(x,y,rx,ry){if(y>=0)shadows.push([x,y,rx,ry]);},
+      scale(x,y){if(depth===2)sides.push([x,y]);},
+      rotate(a){angles.push(a);}}, {get:(o,k)=>o[k]??(()=>{})});
+    window.CampusSnow.guard(ctx,actor,t);
+    assert.equal(depth,0);
+    return {sides,angles,shadows};
+  }
+  const idle=draw(player,140);
+  assert.deepEqual(idle.sides,[[-1,1],[1,1]]);
+  assert.deepEqual(idle.shadows,[[0,2.3,10.5,1.92],[0,2.3,10.5,1.92]]);
+  for(const dir of ['up','down','left','right'])assert.deepEqual(draw({guarding:true,dir},140),idle);
+  ui.receive({type:'snow_end',reason:'hit',targetId:'me'});
+  assert.deepEqual(draw(player,140),idle);
+  ui.receive({type:'snow_end',reason:'guard',targetId:'other'});
+  assert.notEqual(draw(peer,140).angles[0],idle.angles[0]);
+  assert.deepEqual(draw(peer,140).shadows,idle.shadows);
+  assert.deepEqual(draw(player,140),idle);
+  motion.matches=true;
+  assert.deepEqual(draw(peer,140).angles,idle.angles);
+  peer.guarding=false;
+  assert.equal(draw(peer,519).sides.length,2);
+  assert.equal(draw(peer,520).sides.length,0);
+  assert.equal(draw(peer,520).shadows.length,0);
+  assert.equal(peer._campusGuardPulse,undefined);
+});
+
 test('점프 중 발사한 눈은 본인과 상대 화면에서 발사 높이를 한 번만 반영한다',()=>{
   let now=360;
   const window={matchMedia:()=>({matches:false}),dispatchEvent(){}};
