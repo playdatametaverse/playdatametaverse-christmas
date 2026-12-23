@@ -57,10 +57,24 @@
         <canvas id="mapCanvas" tabindex="0" role="img" aria-label="PLAYDATA 캠퍼스 지도. 복도 오른쪽은 라운지 1, 왼쪽은 라운지 2입니다. 방향키 또는 WASD로 이동하고 가까운 시설에서 E로 상호작용합니다.">방향키로 움직이는 PLAYDATA 캠퍼스 지도</canvas>
         <div id="winterMenu">
           <div id="stockBar" role="group" aria-label="보유 수량">
-            <span class="stock-item shards" title="반짝임의 조각"><img src="assets/point-coin.svg" alt=""><strong id="mapWalletBalance">—</strong>조각<em id="stockGain" role="status" hidden></em></span>
-            <span class="stock-item" title="소원 쪽지"><i aria-hidden="true">✉</i><span class="stock-name">쪽지</span><strong id="stockNote">—</strong>장</span>
-            <span class="stock-item" id="smallStock" tabindex="0" role="group" aria-label="작은 눈덩이"><i class="snow-orb" aria-hidden="true"></i><span class="stock-name">작은 눈덩이</span><strong id="snowSmall">—</strong>개<span id="reserveHint" role="tooltip">보관 수량 확인 중</span></span>
-            <span class="stock-item" title="큰 눈덩이"><i class="snow-orb large" aria-hidden="true"></i><span class="stock-name">큰 눈덩이</span><strong id="snowBig">—</strong>개</span>
+            <span class="stock-item coin" title="반짝임의 조각">
+              <img src="assets/stock-coin.svg" alt="반짝임의 조각">
+              <strong id="mapWalletBalance">—</strong>
+              <em id="stockGain" role="status" hidden></em>
+            </span>
+            <span class="stock-item note" title="소원 쪽지">
+              <img src="assets/stock-note.svg" alt="소원 쪽지">
+              <strong id="stockNote">—</strong>
+            </span>
+            <span class="stock-item small" id="smallStock" tabindex="0" role="group" aria-label="작은 눈덩이">
+              <img src="assets/stock-small.svg" alt="">
+              <strong id="snowSmall">—</strong>
+              <span id="reserveHint" role="tooltip">보관 수량 확인 중</span>
+            </span>
+            <span class="stock-item big" title="큰 눈덩이">
+              <img src="assets/stock-big.svg" alt="큰 눈덩이">
+              <strong id="snowBig">—</strong>
+            </span>
           </div>
           <button id="winterToggle" type="button" aria-label="이벤트 메뉴" aria-expanded="false" aria-controls="winterList">☰</button>
           <div id="winterList" hidden>

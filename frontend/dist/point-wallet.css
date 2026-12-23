@@ -2,15 +2,25 @@
 .map-view-tools{display:flex;flex-direction:column;gap:8px}
 #winterMenu{display:flex;align-items:center;gap:8px;max-width:calc(100% - 32px);font-family:system-ui,sans-serif}
 #winterMenu[popover]{position:fixed;inset:10px 14px auto auto;margin:0;padding:0;background:none;border:0;overflow:visible;pointer-events:none}
-#stockBar{display:flex;align-items:stretch;min-height:44px;box-sizing:border-box;padding:4px;border:2px solid #edca84;border-radius:16px;background:linear-gradient(#194c43,#0c332e);color:#fff7dc;box-shadow:0 3px 0 #582a22,0 6px 16px #092a3733;white-space:nowrap;font:600 12px/1.2 system-ui,sans-serif}
-.stock-item{position:relative;display:flex;align-items:center;justify-content:center;padding:0 12px;font-variant-numeric:tabular-nums}
-.stock-item+.stock-item{border-left:1px solid #ffe7b442}
-.stock-item strong{font-size:16px;margin:0 2px 0 6px;color:white}
-.stock-item.shards strong,.stock-item i{color:#ffda84}
-.stock-item img{width:22px;height:22px}
-.stock-item i{font:normal 20px/1 system-ui;margin-right:5px}
-.stock-item .snow-orb{display:inline-block;width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 32% 25%,#fff 18%,#dcf7ff 48%,#73acca 85%);box-shadow:0 1px 3px #062f3e}
-.stock-item .large{width:20px;height:20px}
+#stockBar{
+  display:flex;gap:12px;align-items:center;min-height:44px;
+  font:900 19px/1 Arial,sans-serif;white-space:nowrap;color:white
+}
+.stock-item{
+  position:relative;display:flex;align-items:center;gap:6px;box-sizing:border-box;
+  min-width:88px;height:39px;padding-right:13px;
+  background:linear-gradient(#ae3342,#661a2a);border:2px solid #ffd58a;border-radius:30px;
+  box-shadow:0 0 0 2px #552819,0 4px #512a19,0 6px 6px #0004,inset 0 2px #fff4
+}
+.stock-item:is(.small,.big){background:linear-gradient(#246354,#102e30)}
+.stock-item img{width:43px;height:43px;margin-left:-5px;filter:drop-shadow(0 2px 1px #14203177)}
+.stock-item strong{font-weight:inherit;text-shadow:0 2px #102335}
+.stock-item.coin strong{color:#ffdc70}
+#winterMenu #winterToggle{
+  flex:none;background:linear-gradient(#d43a43,#81152c);color:#ffedb3;border-color:#ffda89;
+  box-shadow:0 0 0 2px #592f22,0 4px 0 2px #46221d,0 9px 12px #10222655,inset 0 2px #ffffff40
+}
+#winterMenu #winterToggle:is(:hover,[aria-expanded=true]){filter:brightness(1.15)}
 #stockGain,#reserveHint{position:absolute;top:calc(100% + 12px);border-radius:9px;padding:7px 10px;background:#123e37;color:#ffdc86;box-shadow:0 3px 10px #0003;font:700 13px/1.4 system-ui;pointer-events:none}
 #reserveHint{display:none;right:0}
 #smallStock:is(:hover,:focus-visible) #reserveHint{display:block}
@@ -19,17 +29,21 @@ body.wish-active #winterMenu,#learningDialog #learning-wallet{display:none}
 body:has(#winterMenu[popover]) dialog[open]:is(#marketDialog,#learningDialog,#winterPanel,#arenaDialog,.arcade-modal){
   max-height:calc(100dvh - 74px)!important;top:66px!important;bottom:0!important;box-sizing:border-box
 }
-@media(max-width:780px){
-  #winterMenu{gap:4px;right:8px;top:8px;max-width:calc(100% - 16px)}
-  .stock-item{padding:0 7px}
-  .stock-name{display:none}
-  .stock-item i{margin-right:0}
-  .stock-item strong{font-size:14px;margin-left:3px}
+@media(max-width:850px){
+  #winterMenu{gap:8px;right:10px;top:10px;max-width:calc(100% - 20px)}
+  #stockBar{gap:8px;font-size:15px}
+  .stock-item{min-width:0;height:32px;gap:2px;padding-right:7px}
+  .stock-item img{width:34px;height:34px;margin-left:-3px}
 }
 @media(max-width:460px){
-  #stockBar{display:grid;grid-template-columns:auto auto;row-gap:3px}
-  .stock-item:nth-child(3){border:0}
-  .stock-item img,.stock-item .large{width:15px;height:15px}
-  .stock-item i{font-size:15px}
-  #reserveHint{right:auto;left:0}
+  #stockBar{font-size:13px;gap:6px}
+  .stock-item{height:27px;padding-right:4px}
+  .stock-item img{width:25px;height:25px}
+  #winterMenu #winterToggle{width:34px;height:34px;font-size:18px;border-radius:11px}
+  #reserveHint{right:-30px}
+}
+@media(max-width:360px){
+  #stockBar{font-size:12px}
+  .stock-item{gap:1px;padding-right:3px}
+  .stock-item img{width:20px;height:20px}
 }
