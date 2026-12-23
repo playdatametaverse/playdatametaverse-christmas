@@ -15,7 +15,7 @@
   retry.addEventListener('click',()=>location.reload());
   const paintReady=Promise.race([backdrop.decode().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,1800))]).then(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const assetsReady=(async()=>{
-    const response=await fetch('christmas-entry-assets.json?v=20261108-santa7');if(!response.ok)throw Error('manifest_unavailable');
+    const response=await fetch('christmas-entry-assets.json?v=hall116');if(!response.ok)throw Error('manifest_unavailable');
     const manifest=await response.json(),assets=manifest.assets,total=assets.reduce((n,a)=>n+a.bytes,0);let next=0,bytes=0,done=0;
     update(0,'크리스마스 마을을 준비하고 있어요',0,assets.length);
     await Promise.all(Array.from({length:6},async()=>{while(next<assets.length){const asset=assets[next++];try{await imageReady(asset.url);bytes+=asset.bytes;done++;update(total?bytes/total*92:92,asset.category==='character'?'친구들이 겨울옷을 챙기고 있어요':'마을에 반짝이는 장식을 걸고 있어요',done,assets.length);}catch(error){failures.push(asset.url);}}}));
