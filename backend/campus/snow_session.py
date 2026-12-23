@@ -120,6 +120,8 @@ class SnowSession:
         now = time.monotonic()
         if now > self.until:
             self.held.clear()
+        if getattr(self.socket, 'event_end', None) is not None and time.time() >= self.socket.event_end:
+            return
         if not self.held or self.rejected or now < self.next_fire or guarding or self.blocked:
             return
         c = s.controller

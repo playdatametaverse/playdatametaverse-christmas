@@ -28,7 +28,7 @@
   let managerGreetingPending=false;
   let studyPending=false;
   const editing=target=>Boolean(target?.closest?.('textarea,select,input,[contenteditable]:not([contenteditable="false"]),[role="textbox"]'));
-  const isDialogOpen=(includeClassroom=true,includeTyping=true)=>$('winterPanel').open||studyPending||window.CampusArcade.blocking||window.CampusEntry?.blocking||window.CampusFreeze?.blocking||window.CampusNotices?.blocking||logoutPending||managerGreetingPending||directMessages?.blocking||(includeClassroom&&classroom.blocking)||window.CampusLearning?.blocking||window.CampusGuide?.blocking||window.CampusSession?.ending||floorTransition.blocking||$('lunchDialog').open||arenaDialog.open||$('marketDialog').open||dialog.open||boardDialog.open||exitDialog.open||transferDialog.open||$('settingsDialog').open||(includeTyping&&(social.isTyping||editing(document.activeElement)))||boothUI.blocking;
+  const isDialogOpen=(includeClassroom=true,includeTyping=true)=>window.CampusClosing?.active||document.querySelector('.event-receipts[open]')!==null||$('winterPanel').open||studyPending||window.CampusArcade.blocking||window.CampusEntry?.blocking||window.CampusFreeze?.blocking||window.CampusNotices?.blocking||logoutPending||managerGreetingPending||directMessages?.blocking||(includeClassroom&&classroom.blocking)||window.CampusLearning?.blocking||window.CampusGuide?.blocking||window.CampusSession?.ending||floorTransition.blocking||$('lunchDialog').open||arenaDialog.open||$('marketDialog').open||dialog.open||boardDialog.open||exitDialog.open||transferDialog.open||$('settingsDialog').open||(includeTyping&&(social.isTyping||editing(document.activeElement)))||boothUI.blocking;
   const renderers=new Map();
   const displayRefresh=new Map();
   let renderer=window.CampusIsometric.create({data:D}), P=renderer.projection, scene=renderer.scene;
@@ -190,7 +190,7 @@
     if(menuBlocked!==lastMenuBlocked||tree!==lastTree){
       window.WinterMenu.setState(menuBlocked,tree);
       document.body.classList.toggle('wish-active',tree);
-      if(lastTree&&!tree){
+      if(lastTree&&!tree&&!window.CampusClosing?.active){
         window.dispatchEvent(new Event('campus:inventory'));
         presence.command('snow_inventory').catch(()=>{});
       }

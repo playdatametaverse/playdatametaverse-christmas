@@ -36,9 +36,12 @@ def find_order(user, request_uuid):
                                       request_uuid=request_uuid).first()
 
 
-def purchase(user, product_code, request_uuid):
+def purchase(user, product_code, request_uuid, *, received_at=None):
     """Return (order, created). A refusal is an order too, so a repeated request gets the same answer."""
-    received_at = timezone.now()
+    from christmas.closing import schedule
+    from christmas.models import PendingResult
+    received_at = received_at or timezone.now()
+    window = schedule(received_at)
     product = PRODUCTS.get(product_code) if isinstance(product_code, str) else None
     if product is None:
         raise PointError('판매하지 않는 상품입니다.', 'invalid_product')
@@ -53,7 +56,9 @@ def purchase(user, product_code, request_uuid):
             return order, False
         field, _, limit = ITEMS[product['item']]
         reject_reason = None
-        if wallet.balance < product['price']:
+        if window and not window['open']:
+            reject_reason = MarketOrder.RejectReason.CLOSED
+        elif wallet.balance < product['price']:
             reject_reason = MarketOrder.RejectReason.INSUFFICIENT_SHARD
         elif getattr(inventory, field) + product['unit_qty'] > limit:
             reject_reason = MarketOrder.RejectReason.LIMIT_EXCEEDED
@@ -71,4 +76,10 @@ def purchase(user, product_code, request_uuid):
                          description=f"기프트 마켓 · {product['name']} {product['unit_qty']}{product['unit']}")
             change_inventory(user, reason_code='PURCHASE', source_uuid=order.pk, request_uuid=request_uuid,
                              **{product['item']: product['unit_qty']})
+        if window and window['open'] and timezone.now() >= window['ends']:
+            PendingResult.objects.get_or_create(
+                event_id=inventory.event_id, user=user, request_kind='PURCHASE',
+                request_uuid=request_uuid, defaults=dict(order=order, wait_started_at=received_at,
+                status='FAILED' if reject_reason else 'DONE', resolved_at=timezone.now(),
+                result_code=reject_reason or 'PURCHASED'))
         return order, True

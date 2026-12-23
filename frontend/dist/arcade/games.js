@@ -135,6 +135,7 @@ function paintTiles(hit=new Set()){
 function exchange(i,j){
  if(g.first){
   if(!g.first.includes(i)||!g.first.includes(j)||i===j)return
+  if(parent.CampusClosing?.remaining()<=0)return;
   g.first=null;g.begin=now();g.end=g.begin+30000
  }
  g.lock=true;g.sel=null;g.pair=[i,j]

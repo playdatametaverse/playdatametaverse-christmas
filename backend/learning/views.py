@@ -191,7 +191,7 @@ def question_detail(request, session_id, order):
 
 @endpoint('POST')
 def answers(request, session_id, order):
-    received_at = timezone.now()
+    received_at = getattr(request, 'event_received', None) or timezone.now()
     data = body(request)
     services.parse_uuid4(data.get('submission_request_uuid'))
     result = services.submit_answer(request.user, session_id, order, data.get('answer'), data.get('submission_request_uuid'),

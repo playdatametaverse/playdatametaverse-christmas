@@ -27,3 +27,9 @@ body.wish-active :is(.map-wallet-anchor,#snowHud){display:none!important}
 #winterPanel:has([data-view=help][hidden]){width:min(390px,90vw)}
 #winterPanel [data-view=logout]:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #winterPanel #winterConfirm{background:#a52d42;color:white}
+
+#eventCountdown{position:fixed;inset:10px auto auto 12px;margin:0;max-width:calc(100vw - 660px);padding:9px 15px;border:1px solid #ffe5ac;border-radius:12px;background:#852738;color:#fff9e6;box-shadow:0 3px 14px #0003;pointer-events:none;word-break:keep-all;font:700 13px/1.5 system-ui}
+#eventSettlement,.event-receipts{margin:auto;padding:24px;width:min(400px,88vw);max-height:75dvh;overflow:auto;border:2px solid #d0a357;border-radius:18px;background:#fff9e8;color:#183c36;word-break:keep-all}
+#eventSettlement::backdrop,.event-receipts::backdrop{background:#062331ac}
+#eventSettlement button,.event-receipts button{border:none;border-radius:10px;background:#164c41;color:white;padding:10px 18px;font:inherit;cursor:pointer}
+@media(max-width:1000px){#eventCountdown{inset:100px auto auto 8px;max-width:calc(100vw - 50px);font-size:12px}}

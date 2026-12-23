@@ -230,6 +230,7 @@
         };
         current.onclose = event => {
           if (current !== socket) return;
+          if(event.code===4410&&window.CampusClosing){window.CampusClosing.closeEvent();return;}
           window.dispatchEvent(new Event('campus:study-disconnect'));
           rejectPending();ready = false; chatToken = null; notifyConnection();peers.clear(); roster.replaceChildren(); clearInterval(heartbeat);clearInterval(guardKeepalive);
           if (closed) return;
@@ -306,6 +307,7 @@
         };
         current.onclose = event => {
           if (current !== chatSocket) return;
+          if(event.code===4410&&window.CampusClosing){window.CampusClosing.closeEvent();return;}
           chatReady = false;notifyConnection();clearInterval(chatHeartbeat);
           if (closed) return;
           if (event.code === 4409) {close();setStatus('새 연결로 전환됨 · 이 창에서 계속하려면 새로고침하세요','disconnected');return;}

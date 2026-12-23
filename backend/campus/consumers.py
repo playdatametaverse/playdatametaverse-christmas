@@ -250,6 +250,8 @@ class CampusConsumer(CleanupWebsocketConsumer):
         if not self.user.is_authenticated or not self.user.is_active:
             await self.close(code=4401)
             return
+        if not await self.allow_window():
+            return
         if await socket_db.run(needs_profile_setup, self.user):
             await self.close(code=4403)
             return
@@ -391,6 +393,8 @@ class CampusConsumer(CleanupWebsocketConsumer):
             self.wake_motion()  # 반영한 뒤에 깨운다(틱 처리 중에 온 입력도 다음 틱이 바로 본다, 계획 1e)
 
     async def handle_message(self, text_data):
+        if self.event_end is not None and time.time() >= self.event_end:
+            return
         if text_data is None or len(text_data) > 4096:
             await self.leave()
             await self.close(code=1009)
@@ -614,6 +618,8 @@ class CampusConsumer(CleanupWebsocketConsumer):
                 else:
                     await asyncio.sleep(1 / 30)
                 self.wake.clear()
+                if self.event_end is not None and time.time() >= self.event_end:
+                    return
                 now = time.monotonic()
                 seconds = now - previous
                 previous = now
@@ -834,7 +840,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
             await share_effect(room, packet, near=(packet["floor"], packet["x"], packet["y"], VIEW_RANGE))
             if not room.players:
                 await room.cluster.moved([])
-        in_background(snowball.fly(shot, self.everyone, room.cluster, emit))
+        in_background(snowball.fly(shot, self.everyone, room.cluster, emit, self.event_end))
         await emit(shot)
 
     def jump_scope(self):

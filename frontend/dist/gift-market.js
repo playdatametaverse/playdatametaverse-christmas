@@ -105,7 +105,12 @@
     }else if(dialog.open)say(data.message||'상품을 불러오지 못했어요. 창을 닫았다가 다시 열어 주세요.');
     render();
   }
+  let settleOrder;
   function finish(data){
+    if(settleOrder){
+      settleOrder(data.order?.status==='SUCCEEDED'?'상품 구매가 완료됐어요.':'구매가 승인되지 않았어요.');
+      settleOrder=null;
+    }
     pending=null;sessionStorage.removeItem(KEY);version++;
     if(data.order)asked=null;
     if(data.products)applySnapshot(data);
@@ -160,6 +165,12 @@
   window.addEventListener('focus',resume);
   document.addEventListener('visibilitychange',resume);
   window.CampusMarket={
+    finishAtClose(){
+      if(!pending)return null;
+      const result=new Promise(resolve=>{settleOrder=resolve;});
+      if(!checking)check();
+      return result;
+    },
     connection(connected){
       if(!connected)reconnecting=true;
       else if(reconnecting){reconnecting=false;requestRefresh();}
