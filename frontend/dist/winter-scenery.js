@@ -56,7 +56,12 @@
       const grad=g.createLinearGradient(0,0,0,h);grad.addColorStop(0,'#086235');grad.addColorStop(.5,'#03371f');grad.addColorStop(1,'#07512b');
       g.fillStyle=grad;g.fillRect(0,0,w,h);g.strokeStyle='#dda558';g.lineWidth=2;g.strokeRect(5,5,w-10,h-10);g.strokeStyle='#ffdf9544';g.strokeRect(9,9,w-18,h-18);
       g.textAlign='center';g.fillStyle='#ffe3a3';g.shadowColor='#f4b947';g.shadowBlur=3;
-      if(isBoard){g.font='40px Georgia';g.fillText('12.25',w/2,53);g.font='14px Georgia';g.fillText('A LITTLE WONDER',w/2,83);g.fillText('THIS CHRISTMAS',w/2,104);}
+      if(isBoard){
+        // Keep lettering visible beside the crown of the wish tree.
+        const center=w*.78;
+        g.font='40px Georgia';g.fillText('12.25',center,53);
+        g.font='14px Georgia';g.fillText('A LITTLE WONDER',center,83);g.fillText('THIS CHRISTMAS',center,104);
+      }
       else{g.font=`600 ${high?36:Math.min(19,w/(o.label.length*.6))}px Georgia`;g.fillText(o.label,w/2,high?95:30);if(high){g.font='19px Georgia';g.fillText('♥    12.25    ♥',w/2,135);}}
       g.shadowBlur=0;for(const x of [21,w-21])heart(g,x,h/2,high?11:6,'#f2d084');
       for(let x=15;x<w;x+=42){g.fillStyle='#fff5bb';g.shadowColor='#ffad38';g.shadowBlur=12;g.beginPath();g.arc(x,8,2.4,0,Math.PI*2);g.fill();}g.restore();return true;
