@@ -4,3 +4,4 @@
 /aws-platform/platform/roles/monitoring/files/*.sh text eol=lf
 /aws-platform/platform/roles/mysql_recovery/files/*.js text eol=lf
 /aws-platform/platform/roles/mysql_recovery/templates/*.j2 text eol=lf
+/infra/ansible/deploy-movement.sh text eol=lf

@@ -1,0 +1,130 @@
+---
+- name: Roll out the pinned Movement backend one server at a time
+  hosts: movement
+  order: sorted
+  serial: 1
+  any_errors_fatal: true
+  gather_facts: false
+  become: true
+  vars:
+    root: /opt/christmas-movement
+    peer: "{{ (groups['movement'] | difference([inventory_hostname])) | first }}"
+  tasks:
+    - name: Require both distinct nodes and a pinned artifact
+      ansible.builtin.assert:
+        that:
+          - groups['movement'] | length == 2
+          - ansible_host != hostvars[peer].ansible_host
+          - movement_sha is match('^[a-f0-9]{40}$')
+          - movement_archive is match("^/")
+
+    - name: Confirm the peer can accept traffic from the gateway
+      ansible.builtin.wait_for:
+        host: "{{ hostvars[peer].ansible_host }}"
+        port: 14031
+        timeout: 5
+      delegate_to: "{{ groups['service'][0] }}"
+      become: false
+
+    - name: Check for an existing nginx binary
+      ansible.builtin.stat:
+        path: /usr/sbin/nginx
+      register: nginx
+
+    - name: Install nginx without starting a default listener
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+        policy_rc_d: 101
+        update_cache: true
+      when: not nginx.stat.exists
+
+    - name: Disable the unused distro unit on a fresh installation
+      ansible.builtin.systemd_service:
+        name: nginx.service
+        enabled: false
+      when: not nginx.stat.exists
+
+    - name: Create root-owned runtime directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      loop:
+        - "{{ root }}"
+        - /etc/systemd/system/christmas-movement.service.d
+
+    - name: Guard the old listener against supervisor restarts after migration
+      ansible.builtin.copy:
+        content: "[Unit]\nConditionPathExists=!{{ root }}/nginx.conf\n"
+        dest: /etc/systemd/system/christmas-movement.service.d/pool.conf
+        mode: "0644"
+
+    - name: Install the independent WebSocket gateway
+      ansible.builtin.copy:
+        src: christmas-motion-proxy.service
+        dest: /etc/systemd/system/christmas-motion-proxy.service
+        mode: "0644"
+
+    - name: Install worker template
+      ansible.builtin.template:
+        src: christmas-motion@.service.j2
+        dest: /etc/systemd/system/christmas-motion@.service
+        mode: "0644"
+
+    - name: Load units without restarting existing services
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+
+    - name: Install reviewed deployment tools
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: "{{ root }}/{{ item }}"
+        mode: "0644"
+      loop:
+        - movement_runtime.py
+        - movement_nginx.conf
+        - movement_rollout.py
+
+    - name: Transfer the CI-approved backend snapshot
+      ansible.builtin.copy:
+        src: "{{ movement_archive }}"
+        dest: "{{ root }}/{{ movement_sha }}.tar"
+        mode: "0600"
+
+    - name: Check dependencies against the provisioned environment
+      ansible.builtin.shell: |
+        set -o pipefail
+        tar -xOf {{ root }}/{{ movement_sha }}.tar requirements.txt | cmp - /srv/christmas/backend/requirements.txt
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    - name: Activate and drain before advancing
+      ansible.builtin.command:
+        argv: >-
+          {{ ['/usr/bin/python3', '-I', root + '/movement_rollout.py',
+              ansible_host, movement_sha, root + '/' + movement_sha + '.tar',
+              '--drain', (movement_drain | default(300) | string)]
+              + (['--recycle'] if movement_recycle | default(false) | bool else []) }}
+      register: switch_result
+      changed_when: "'active ' in switch_result.stdout"
+
+    - name: Verify the gateway can reach the new listener
+      ansible.builtin.wait_for:
+        host: "{{ hostvars[inventory_hostname].ansible_host }}"
+        port: 14031
+        timeout: 10
+      delegate_to: "{{ groups['service'][0] }}"
+      become: false
+
+    - name: Report active release and ports
+      ansible.builtin.debug:
+        msg: "{{ switch_result.stdout }}"
+
+    - name: Remove transferred snapshot
+      ansible.builtin.file:
+        path: "{{ root }}/{{ movement_sha }}.tar"
+        state: absent

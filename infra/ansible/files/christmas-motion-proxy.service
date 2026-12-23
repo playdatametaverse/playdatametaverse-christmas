@@ -1,0 +1,21 @@
+[Unit]
+Description=Movement WebSocket gateway
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/opt/christmas-movement/nginx.conf
+
+[Service]
+User=www-data
+LimitNOFILE=16384
+RuntimeDirectory=christmas-motion
+WorkingDirectory=/run/christmas-motion
+ExecStart=/usr/sbin/nginx -p /run/christmas-motion/ -e stderr -c /opt/christmas-movement/nginx.conf -g "daemon off;"
+ExecReload=/bin/kill -HUP $MAINPID
+KillSignal=SIGQUIT
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
