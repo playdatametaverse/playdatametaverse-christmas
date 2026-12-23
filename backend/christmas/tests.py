@@ -4,6 +4,7 @@ from uuid import uuid4
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, connection, transaction
+from django.db.models import ProtectedError
 from django.test import TestCase
 from django.utils import timezone
 
@@ -224,15 +225,19 @@ class EventTableTests(TestCase):
         self.blocked("event_heart_user_unique", m.WishHeart.objects.create, note=note, user=self.user, action_seq=2)
         self.blocked("event_report_reason_not_blank", m.WishReport.objects.create,
                      note=note, reporter_user=self.user, reason_text=" ")
-        m.WishReport.objects.create(note=note, reporter_user=self.user, reason_text="신고")
+        report = m.WishReport.objects.create(note=note, reporter_user=self.user, reason_text="신고")
         self.blocked("event_report_user_unique", m.WishReport.objects.create,
                      note=note, reporter_user=self.user, reason_text="다시")
         action = dict(note=note, from_visibility="PUBLIC", to_visibility="HIDDEN")
-        self.blocked("event_note_action_operator_valid", m.WishNoteAction.objects.create, **action, action="HIDE")
-        self.blocked("event_note_action_operator_valid", m.WishNoteAction.objects.create,
-                     **action, action="AUTO_HIDE", operator_user=self.user)
-        m.WishNoteAction.objects.create(**action, action="AUTO_HIDE")
-        m.WishNoteAction.objects.create(**action, action="HIDE", operator_user=self.user)
+        self.blocked("operator_user_uuid", m.WishNoteAction.objects.create, **action, action="HIDE")
+        unresolved = m.WishReport.objects.filter(note=note, resolved_note_action__isnull=True)
+        self.assertEqual(unresolved.get(), report)
+        keep = m.WishNoteAction.objects.create(
+            **{**action, "to_visibility": "PUBLIC"}, action="KEEP", operator_user=self.user)
+        unresolved.update(resolved_note_action=keep)
+        self.assertFalse(unresolved.exists())
+        with self.assertRaises(ProtectedError):
+            keep.delete()
 
     def test_learning(self):
         run = dict(session=self.study, event=self.event, desk_code="Python-desk-0")
