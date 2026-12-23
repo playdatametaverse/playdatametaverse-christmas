@@ -8,6 +8,7 @@ CATALOG_IDS = {
     ("class-group", "skn-36"): UUID("03fb0fa9-26a1-4865-b434-0aaebc83b5c8"),
     ("class-group", "aio-4"): UUID("c25cbb3b-c4df-4234-a0e6-f1385ea7fb94"),
     ("class-group", "aio-5"): UUID("9d4c8f7f-bdcc-4be6-9ce9-23c111554d1b"),
+    ("class-group", "test-account"): UUID("c7550595-f879-5852-9205-ab7ad73d5cdb"),
     ("class-group", "unassigned"): UUID("31a2cc4c-ddd8-4c6a-bcd0-846dbe774f32"),
     ("floor", "campus"): UUID("e389216d-067b-4716-aebd-43173921983a"),
     ("floor", "rooftop"): UUID("b4845343-2701-481f-8cb3-1ce4290fea3f"),
@@ -55,6 +56,7 @@ CLASS_GROUPS = (
     ("skn-36", "SKN 36기"),
     ("aio-4", "AIO 4기"),
     ("aio-5", "AIO 5기"),
+    ("test-account", "테스트"),  # 운영자가 프로필에서 지정한다. 가입 화면에는 없다.
     ("unassigned", "미지정"),
 )
 FLOORS = (

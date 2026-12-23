@@ -9,7 +9,9 @@ COHORT_FORM_CHOICES = (
     *((course.upper(), tuple(item for item in COHORT_CHOICES if item[0].startswith(f"{course}-")))
       for course in ("mlo", "skn", "aio")),
 )
-COURSE_AVATARS = {"mlo": ("male-1", "female-2"), "skn": ("male-2", "female-1"), "aio": ("male-2", "female-1")}
+COURSE_AVATARS = {"mlo": ("male-1", "female-2"), "skn": ("male-2", "female-1"), "aio": ("male-2", "female-1"),
+                  # 가입 화면에 없는 테스트 기수(test-account). 모든 캐릭터를 고를 수 있다.
+                  "test": ("male-1", "male-2", "female-1", "female-2")}
 
 
 def course_for_cohort(cohort):
