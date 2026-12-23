@@ -27,7 +27,7 @@
   let directMessages=null;
   let managerGreetingPending=false;
   let studyPending=false;
-  const isDialogOpen=(includeClassroom=true,includeTyping=true)=>studyPending||window.CampusArcade.blocking||window.CampusEntry?.blocking||window.CampusFreeze?.blocking||window.CampusNotices?.blocking||logoutPending||managerGreetingPending||directMessages?.blocking||(includeClassroom&&classroom.blocking)||window.CampusLearning?.blocking||window.CampusGuide?.blocking||window.CampusSession?.ending||floorTransition.blocking||$('lunchDialog').open||arenaDialog.open||$('marketDialog').open||dialog.open||boardDialog.open||exitDialog.open||transferDialog.open||$('settingsDialog').open||(includeTyping&&social.isTyping)||boothUI.blocking;
+  const isDialogOpen=(includeClassroom=true,includeTyping=true)=>$('winterPanel').open||studyPending||window.CampusArcade.blocking||window.CampusEntry?.blocking||window.CampusFreeze?.blocking||window.CampusNotices?.blocking||logoutPending||managerGreetingPending||directMessages?.blocking||(includeClassroom&&classroom.blocking)||window.CampusLearning?.blocking||window.CampusGuide?.blocking||window.CampusSession?.ending||floorTransition.blocking||$('lunchDialog').open||arenaDialog.open||$('marketDialog').open||dialog.open||boardDialog.open||exitDialog.open||transferDialog.open||$('settingsDialog').open||(includeTyping&&social.isTyping)||boothUI.blocking;
   const renderers=new Map();
   const displayRefresh=new Map();
   let renderer=window.CampusIsometric.create({data:D}), P=renderer.projection, scene=renderer.scene;

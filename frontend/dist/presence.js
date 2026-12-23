@@ -355,6 +355,7 @@
         try{
           const result=await command('prepare_logout');
           if(result?.saved!==true)throw new Error('위치 저장을 확인하지 못했어요. 다시 시도해 주세요.');
+          window.dispatchEvent(new Event('wish-tree:session-end'));
           close();logoutForm.submit();
         }catch(error){
           logoutPending=false;onLogoutPending(false);onControlError(error.message);

@@ -31,6 +31,7 @@
   <link rel="preload" href="assets/fonts/PressStart2P-Regular.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" as="image" href="assets/seasonal/christmas/entry/arrival-village-v1.webp" fetchpriority="high">
   <link rel="stylesheet" href="christmas-entry.css?v=20261108-santa7">
+  <link rel="stylesheet" href="winter-menu.css">
 </head>
 <body>
   <section id="christmasEntry" class="christmas-entry" aria-labelledby="entryTitle" aria-busy="true">
@@ -54,6 +55,14 @@
 
       <div id="viewport" class="viewport">
         <canvas id="mapCanvas" tabindex="0" role="img" aria-label="PLAYDATA 캠퍼스 지도. 복도 오른쪽은 라운지 1, 왼쪽은 라운지 2입니다. 방향키 또는 WASD로 이동하고 가까운 시설에서 E로 상호작용합니다.">방향키로 움직이는 PLAYDATA 캠퍼스 지도</canvas>
+        <div id="winterMenu">
+          <button id="winterToggle" type="button" aria-label="이벤트 메뉴" aria-expanded="false" aria-controls="winterList">☰</button>
+          <div id="winterList" hidden>
+            <button type="button" data-page="help">설명</button>
+            <button type="button" data-page="contact">문의하기</button>
+            <button type="button" data-page="logout">로그아웃</button>
+          </div>
+        </div>
         <div class="map-status-tools">
           <div id="presenceStatus" class="presence-status" role="status" aria-live="polite" hidden></div>
           <div class="map-view-tools">
@@ -253,6 +262,21 @@
       <span id="boardSelection" hidden></span>
     </div>
   </dialog>
+  <dialog id="winterPanel" aria-labelledby="winterTitle">
+    <header><h2 id="winterTitle"></h2><button type="button" data-dismiss aria-label="닫기">×</button></header>
+    <section data-view="help">
+      <div role="tablist" aria-label="이용 안내"></div>
+      <article role="tabpanel" id="winterPage" tabindex="0"></article>
+    </section>
+    <section data-view="contact" hidden>
+      <p>온라인 문의 접수는 준비 중이에요.</p>
+      <p>도움이 필요하면 담당 매니저님께 문제가 발생한 장소와 상황을 알려 주세요.</p>
+    </section>
+    <section data-view="logout" hidden>
+      <button type="button" data-dismiss>취소</button>
+      <button type="button" id="winterConfirm">로그아웃</button>
+    </section>
+  </dialog>
   <dialog id="exitDialog" class="exit-dialog" aria-labelledby="exitTitle" aria-describedby="exitDescription">
     <div class="dialog-top"><div><span class="eyebrow">캠퍼스 나가기</span><h2 id="exitTitle">나가시겠습니까?</h2></div></div>
     <div class="dialog-content"><p id="exitDescription">예를 선택하면 로그아웃하고 로그인 화면으로 돌아갑니다.</p><div class="dialog-actions"><button id="exitNo" type="button" class="btn quiet" autofocus>아니오</button><button id="exitYes" type="button" class="btn solid">예</button></div></div>
@@ -444,6 +468,7 @@
   <script src="campus-world-actions.js"></script>
   <script src="arcade.js"></script>
   <script src="gift-market.js"></script>
+  <script src="winter-menu.js"></script>
   <script src="campus.js?v=ui05-delivery"></script>
   <script src="campus-snb.js?v=20261104-snb-click-v1"></script>
   <script src="notice-notifications.js?v=20261105-notices-v1" defer></script>
