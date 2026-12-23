@@ -6,7 +6,7 @@
   const form = $('campusLogoutForm');
   const guides = [
     ['공통 조작법', [
-      ['이동', '방향키 또는 [up] [left] [down] [right] 로 이동해요. [run] 를 함께 누르면 달려요.'],
+      ['이동', '방향키 또는 [up] [left] [down] [right] 로 이동해요. [run] 를 함께 누르면 2배 속도로 달려요.'],
       ['상호작용', '대상 가까이에서 [interact] 를 눌러요. [jump] 는 점프, [guard] 는 방어예요.'],
       ['눈덩이', '[smallSnow] 로 작은 눈덩이를 던져요. 눈싸움장에서는 [bigSnow] 로 큰 눈덩이도 굴려요. 두 키는 0.5초의 발사 간격을 공유해요.'],
       ['화면과 설정', '상단에서 보유 수량을 확인하고 ☰에서 설명과 문의하기를 열어요. Esc로 키를 변경하고 Tab으로 사이드 메뉴를 여닫아요.']
@@ -81,6 +81,13 @@
     list.hidden=!open;
     toggle.setAttribute('aria-expanded',String(open));
   }
+  window.WinterMenu={
+    setState(blocked,tree){
+      toggle.disabled=blocked;
+      menu.hidden=tree;
+      if(blocked)expand(false);
+    }
+  };
   const titles={help:'이벤트 이용 안내',contact:'문의하기',logout:'로그아웃할까?'};
   function openPanel(view) {
     expand(false);

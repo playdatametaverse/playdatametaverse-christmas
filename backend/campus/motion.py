@@ -12,7 +12,7 @@ LOOK_DIRECTIONS = {(0, -1): 'up', (0, 1): 'down', (-1, 0): 'left', (1, 0): 'righ
                    (-1, -1): 'up-left', (1, -1): 'up-right',
                    (-1, 1): 'down-left', (1, 1): 'down-right'}
 SPEED = 125 * 1.25
-RUN_SPEED_MULTIPLIER = 1.45
+RUN_SPEED_MULTIPLIER = 2.0
 CLASSROOM_TRANSITION_DELAY = 2.0
 QUICK_TRAVEL_COOLDOWN = 5.0
 QUICK_TRAVEL_DESTINATIONS = {

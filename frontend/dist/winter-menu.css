@@ -4,6 +4,7 @@
 #winterMenu #winterToggle{background:#103e37;color:#fff6dc;width:44px;height:44px;font-size:22px}
 #winterMenu[hidden]{display:none}
 #winterMenu #winterToggle:disabled{opacity:.55;cursor:default}
+body.wish-active :is(.map-wallet-anchor,#snowHud){display:none!important}
 #winterMenu #winterToggle[aria-expanded=true]{background:#9f3341}
 #winterList{position:absolute;right:0;top:52px;padding:6px;background:#fffaf0;color:#15483c;width:150px}
 #winterList button{display:block;width:100%;padding:11px 14px;text-align:left;font-weight:700;border-radius:9px}
