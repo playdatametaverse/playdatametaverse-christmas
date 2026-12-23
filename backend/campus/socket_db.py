@@ -1,4 +1,4 @@
-"""소켓 DB 작업을 프로세스별 스레드 하나에서 순서대로 처리한다.
+"""소켓 DB 작업과 눈덩이 발사 차감을 서로 다른 스레드에서 순서대로 처리한다.
 
 풀을 쓰면 작업이 끝날 때 연결을 반환한다. 풀을 쓰지 않으면 기존 연결을 재사용한다.
 """
@@ -11,6 +11,7 @@ from django.db import close_old_connections
 from config.connections import keep_thread_connection
 
 _executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="campus-socket-db")
+_fire_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="campus-fire-db")
 
 
 def _call(fn, args, kwargs):
@@ -25,3 +26,8 @@ def _call(fn, args, kwargs):
 async def run(fn, *args, **kwargs):
     """`fn(*args, **kwargs)` 를 소켓 DB 스레드에서 실행한다(`database_sync_to_async(fn)(...)` 대신)."""
     return await asyncio.get_running_loop().run_in_executor(_executor, functools.partial(_call, fn, args, kwargs))
+
+
+async def run_fire(fn, *args, **kwargs):
+    # 발사 대기열이 이동 중 전체 일시정지 확인과 세션 검사를 막지 않게 한다.
+    return await asyncio.get_running_loop().run_in_executor(_fire_executor, _call, fn, args, kwargs)

@@ -466,7 +466,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
                     else:
                         self.state.pop("inArcade", None)
                     self.last_seen = time.monotonic()
-                    await self.snow.fire(aim, guarding)
+                    await self.snow.request_fire(aim, guarding)
             except ControlError as error:
                 await self.send_packet({"type": "control_error", "message": str(error)})
             return
@@ -666,7 +666,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
                         await self.touch_activity(wait=False)
                     if not pause['paused']:
                         try:
-                            await self.snow.fire(self.controller.aim, self.controller.pose["guarding"])
+                            await self.snow.request_fire(self.controller.aim, self.controller.pose["guarding"])
                         except ControlError as error:
                             await self.send_packet({"type": "control_error", "message": str(error)})
                     sent = await self.send_control_state(only_changes=True)
@@ -728,11 +728,11 @@ class CampusConsumer(CleanupWebsocketConsumer):
                 await self.session_expired({"reason": self.policy_status.get("reason", "signed_out")})
                 return
             self.last_seen = time.monotonic()
+            if action == "snow_inventory":
+                result = await self.snow.inventory()
+                await self.send_packet({"type": "control_result", "requestId": request_id, "result": result})
+                return
             async with self.control_lock:
-                if action == "snow_inventory":
-                    result = await self.snow.inventory()
-                    await self.send_packet({"type": "control_result", "requestId": request_id, "result": result})
-                    return
                 if action != "prepare_logout":
                     await self.snow.refresh(force=True)
                     if self.snow.blocked:
@@ -1092,6 +1092,11 @@ class CampusConsumer(CleanupWebsocketConsumer):
             await self.send_packet({"type": "identity", "player": self.state.copy()})
 
     async def leave(self):
+        if getattr(self, "snow", None):
+            self.snow.closing = True
+            self.snow.stop()
+            # DB 스레드는 task.cancel()로 취소되지 않는다. 확정된 한 발은 마무리한다.
+            await self.finish_task(self.snow.fire_task, cancel=False)
         player_id = getattr(self, "player_id", None)
         game = getattr(self, "tutorial_round", None)
         if game:
