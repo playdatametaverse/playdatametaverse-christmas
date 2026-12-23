@@ -97,9 +97,9 @@
   }
 
   function create({presence,player,notify,blocked,send,focus}){
-    const hud=$('snowHud'),buttons=[...hud.querySelectorAll('[data-throw]')];
+    const hud=$('snowHud'),packButton=$('snowPack'),buttons=[...hud.querySelectorAll('[data-throw]')];
     const held=new Set(),shots=new Map(),bursts=[];
-    let zone='outside',counts=null;
+    let zone='outside',counts=null,packing=false,starting=false;
     function stock(value){
       hud.hidden=!value;
       if(!value){counts=null;stop();return;}
@@ -124,6 +124,13 @@
       if($('snowStatus').textContent!==label)$('snowStatus').textContent=label;
       $('snowMeter').style.setProperty('--damage',damage*10+'%');
       hud.classList.toggle('frozen',!!combat.frozen);
+      packButton.hidden=!state.snow?.nearPile;
+      packButton.disabled=!!(combat.frozen||combat.unavailable);
+      if(packing!==!!state.snow?.packing){
+        packing=!!state.snow?.packing;
+        packButton.classList.toggle('packing',packing);
+        packButton.querySelector('span').textContent=packing?'눈 뭉치는 중 · 취소':'눈 뭉치기';
+      }
       for(const b of buttons)b.disabled=!!(combat.frozen||combat.unavailable||zone==='warm'||(zone==='outside'&&b.dataset.throw==='f'));
     }
     function update(){
@@ -139,6 +146,20 @@
     }
     function release(k){if(held.delete(k))update();}
     function stop(){if(held.size){held.clear();update();}}
+    async function pack(cancel=false){
+      if(blocked()||!presence.connected||packButton.disabled||packButton.hidden||hud.hidden)return;
+      if(!cancel&&(packing||starting))return;
+      try{
+        if(cancel)await presence.command('snow_pack_cancel');
+        else{
+          starting=true;
+          const actionId=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+          await presence.command('snow_pack_start',{actionId});
+        }
+      }catch(error){notify(error.message);}
+      finally{if(!cancel)starting=false;focus();}
+    }
+    packButton.onclick=()=>pack(packing);
     for(const b of buttons){
       const k=b.dataset.throw;
       b.onpointerdown=e=>{if(e.button===0){e.preventDefault();b.setPointerCapture(e.pointerId);press(k);}};
@@ -153,6 +174,7 @@
     function receive(event){
       if(event.inventory){
         stock(event.inventory);
+        if(event.type==='snow_pack_done'&&event.changed)notify('작은 눈덩이를 만들었어요.');
         return;
       }
       if(window.CampusFreeze?.blocking||event.reason==='paused'
@@ -222,7 +244,8 @@
     }
     function pause(){stop();shots.clear();bursts.length=0;}
     function reset(){pause();stock(null);}
-    return {press,release,stop,held,receive,sync,draw,pause,reset};
+    return {press,release,stop,held,receive,sync,draw,pause,reset,pack,
+      get nearPile(){return !hud.hidden&&!packButton.hidden;},get packing(){return packing||starting;}};
   }
   window.CampusSnow={create,actor,guard};
 })();

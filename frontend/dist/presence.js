@@ -190,7 +190,7 @@
             onControlEvent(message.event);
           } else if (ready && message.type === 'jump') {
             onJump(message);
-          } else if (ready && ['snow_approved','snow_fire','snow_end'].includes(message.type)) {
+          } else if (ready && ['snow_approved','snow_pack_done','snow_fire','snow_end'].includes(message.type)) {
             onSnow(message);
           } else if (ready && message.type === 'control_result') {
             const task=pending.get(message.requestId);

@@ -456,10 +456,11 @@
     if((e.isComposing&&!window.CampusKeyboard.isGameKey(e))||isDialogOpen())return;
     if(suppressedKeys.has(k)){e.preventDefault();return;}
     if(e.repeat&&!keys.has(k)){if(window.CampusKeyboard.isGameKey(e))e.preventDefault();return;}
-    if(k==='escape'&&!e.repeat){e.preventDefault();social.openSettings();}
+    if(k==='escape'&&!e.repeat){e.preventDefault();if(snow.packing)snow.pack(true);else social.openSettings();}
     else if(k==='enter'&&!e.repeat){if(social.focusChat())e.preventDefault();}
     else if(player.combat?.frozen)return;
     else if(movementKeys.has(k)||k==='shift'||k==='control'){e.preventDefault();keys.add(k);}
+    else if(k==='e'&&snow.nearPile&&!e.repeat){e.preventDefault();snow.pack();}
     else if(k==='e'&&nearby&&!e.repeat){e.preventDefault();showDetail(nearby,{keyboard:true});}
     else if(k===' '&&!e.repeat&&(!e.ctrlKey||e.code.startsWith('Control'))&&!e.altKey&&!e.metaKey){e.preventDefault();jump.trigger();}
     else if((k==='z'||k==='f')&&!e.repeat&&(!e.ctrlKey||e.code.startsWith('Control'))&&!e.altKey&&!e.metaKey){e.preventDefault();snow.press(k);}

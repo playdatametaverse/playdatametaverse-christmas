@@ -17,6 +17,10 @@
 #snowMeter{flex:1;height:8px;border-radius:3px;background:linear-gradient(to right,#ff8083 var(--damage),#ffffff38 var(--damage));mask:repeating-linear-gradient(90deg,black 0 calc(10% - 2px),transparent 0 10%)}
 #snowHud.frozen{background:linear-gradient(#24678b,#163d62);border-color:#d5faff}
 #snowHud.frozen #snowMeter{background:#a8edff}
+#snowHud #snowPack{position:absolute;top:calc(100% + 10px);left:50%;transform:translateX(-50%);background:#a41e36;border:2px solid #ffe2a4;box-shadow:0 3px 8px #52232955;min-width:210px;padding:9px}
+#snowPack.packing:after{content:"";position:absolute;bottom:1px;left:4%;height:4px;background:#ffdf9c;border-radius:6px;animation:pack-snow 4s linear forwards}
+@keyframes pack-snow{from{width:0}to{width:92%}}
+#snowHud:has(#snowPack:not([hidden])) ~ #toast{top:158px}
 @media(max-width:650px){
   #snowHud{top:8px;font-size:12px}
   #snowHud button{gap:5px;padding:4px 6px}
