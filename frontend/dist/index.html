@@ -78,7 +78,6 @@
           <button id="winterToggle" type="button" aria-label="이벤트 메뉴" aria-expanded="false" aria-controls="winterList">☰</button>
           <div id="winterList" hidden>
             <button type="button" data-page="help">설명</button>
-            <button type="button" data-page="contact">문의하기</button>
             <button type="button" data-page="logout">로그아웃</button>
           </div>
         </div>
@@ -311,10 +310,6 @@
       <div role="tablist" aria-label="이용 안내"></div>
       <article role="tabpanel" id="winterPage" tabindex="0"></article>
     </section>
-    <section data-view="contact" hidden>
-      <p>온라인 문의 접수는 준비 중이에요.</p>
-      <p>도움이 필요하면 담당 매니저님께 문제가 발생한 장소와 상황을 알려 주세요.</p>
-    </section>
     <section data-view="logout" hidden>
       <button type="button" data-dismiss>취소</button>
       <button type="button" id="winterConfirm">로그아웃</button>
@@ -516,7 +511,7 @@
   <script src="tutorial.js"></script>
   {% endif %}
   <script src="gift-market.js"></script>
-  <script src="winter-menu.js"></script>
+  <script src="winter-menu.js?v=help-logout143"></script>
   <script src="event-closing.js"></script>
   <script src="campus.js?v=santa143"></script>
   <script src="campus-snb.js?v=20261104-snb-click-v1"></script>
