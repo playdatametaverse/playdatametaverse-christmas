@@ -23,10 +23,16 @@ def balance(user):
     return {"small": row.snowball_count, "big": row.big_snowball_count}
 
 
+class ShotCancelled(Exception):
+    """발사 대기 중 상태가 바뀌면 재고와 이력을 함께 롤백한다."""
+
+
 @transaction.atomic
-def change(user_id, action, session_user, revision=None, reason=FIRE, event_end=None):
+def change(user_id, action, session_user, revision=None, reason=FIRE, event_end=None, *, cancelled=None):
     if reason not in (FIRE, BIG_FIRE, PACK):
         raise ControlError("눈덩이 동작을 확인해 주세요.")
+    if cancelled is not None and cancelled.is_set():
+        raise ShotCancelled
     user = session_user()
     if user is None or user.pk != user_id:
         raise ControlError("로그인을 확인해 주세요.")
@@ -57,6 +63,8 @@ def change(user_id, action, session_user, revision=None, reason=FIRE, event_end=
                 raise ControlError("잠시 후 다시 던져 주세요.")
             delta = {"big_snowball": -1} if reason == BIG_FIRE else {"snowball": -1}
         entry, created = service.change_inventory(user, reason_code=reason, source_uuid=action, **delta)
+        if cancelled is not None and (cancelled.is_set() or (event_end is not None and time.time() >= event_end)):
+            raise ShotCancelled
     except service.InventoryError as exc:
         raise ControlError(str(exc)) from exc
     return {"small": entry.snowball_after, "big": entry.big_snowball_after}, created

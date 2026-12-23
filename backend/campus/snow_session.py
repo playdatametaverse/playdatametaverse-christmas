@@ -2,6 +2,7 @@
 import asyncio
 import logging
 import time
+from threading import Event
 from uuid import UUID, uuid4
 
 from django.db import DatabaseError
@@ -30,8 +31,13 @@ class SnowSession:
         self.combat_time = None
         self.warm = self.blocked = False
         self.rejected = None
+        self.fire_task = None
+        self.cancel_shot = Event()
+        self.inventory_lock = asyncio.Lock()
+        self.closing = False
 
     def stop(self):
+        self.cancel_shot.set()
         self.pack = None
         self.held.clear()
         self.rejected = None
@@ -73,6 +79,8 @@ class SnowSession:
         s = self.socket
         visit = s.arena.visit
         warm = zone(s.controller.pose) == "warm"
+        if warm and not self.warm:
+            self.cancel_shot.set()
         if self.visit != visit:
             self.stop()
             self.blocked = False
@@ -148,15 +156,19 @@ class SnowSession:
         except ControlError as error:
             await self.socket.send_packet({"type": "control_error", "message": str(error)})
 
-    async def inventory(self, action=None, reason=stock.FIRE):
+    async def inventory(self, action=None, reason=stock.FIRE, *, cancelled=None):
+        # 조회·제작·발사 결과가 뒤바뀌어 잔량이 과거 값으로 돌아가지 않게 한다.
         s = self.socket
         try:
-            if action is None:
-                self.counts = await socket_db.run(stock.balance, s.user)
-                return self.counts
-            self.counts, changed = await socket_db.run(
-                stock.change, s.user.pk, action, s.session_user, self.revision, reason, s.event_end)
-            return changed
+            async with self.inventory_lock:
+                if action is None:
+                    self.counts = await socket_db.run(stock.balance, s.user)
+                    return self.counts
+                run = socket_db.run_fire if cancelled is not None else socket_db.run
+                self.counts, changed = await run(
+                    stock.change, s.user.pk, action, s.session_user, self.revision, reason, s.event_end,
+                    cancelled=cancelled)
+                return changed
         except DatabaseError as exc:
             self.counts = None
             self.stop()
@@ -164,7 +176,8 @@ class SnowSession:
             logging.getLogger(__name__).exception("Snow inventory unavailable for action %s", action)
             raise ControlError("눈덩이 재고를 확인하지 못했어요.") from exc
 
-    async def fire(self, aim, guarding):
+    async def request_fire(self, aim, guarding):
+        """입력과 자동 발사가 공유하는 단일 진입점. 밀린 입력을 쌓지 않는다."""
         if restricted(getattr(self.socket, "user", None)):
             self.held.clear()
             return
@@ -174,11 +187,13 @@ class SnowSession:
             self.held.clear()
         if getattr(self.socket, 'event_end', None) is not None and time.time() >= self.socket.event_end:
             return
-        if not self.held or self.rejected or now < self.next_fire or guarding or self.blocked:
+        if self.closing or not self.held or self.rejected or now < self.next_fire or guarding or self.blocked:
             return
         c = s.controller
         if c.interior or c.pending_transfer or s.state.get("inArcade") or s.state.get("studying"):
             self.stop()
+            return
+        if self.fire_task and not self.fire_task.done():
             return
         key = self.held[-1]
         big = key == "f"
@@ -186,7 +201,7 @@ class SnowSession:
             return
         if s.arena.visit:
             await self.refresh(force=True)
-            if self.blocked:
+            if self.blocked or self.closing or not self.held:
                 return
         if self.counts is None or not settings.SNOW_ARENA_EVENT_UUID:
             self.stop()
@@ -194,6 +209,25 @@ class SnowSession:
         action = uuid4()
         shot = snowball.launch(action, s.player_id, c.pose, aim, bool(s.arena.visit), big=big)
         shot["freezeRevision"] = self.revision
+        self.cancel_shot = Event()
+        self.fire_task = asyncio.create_task(self._fire(key, action, shot, self.cancel_shot))
+
+    async def _fire(self, key, action, shot, cancelled):
+        try:
+            if not cancelled.is_set():
+                await self._reserve_and_launch(key, action, shot, cancelled)
+        except stock.ShotCancelled:
+            pass
+        except ControlError as exc:
+            if not self.closing and (not cancelled.is_set() or isinstance(exc.__cause__, DatabaseError)):
+                if self.held and self.held[-1] == key:
+                    self.rejected = key
+                await self.socket.send_packet({"type": "control_error", "message": str(exc)})
+        except Exception:
+            logging.getLogger(__name__).exception("Snow shot failed: %s", action)
+
+    async def _reserve_and_launch(self, key, action, shot, cancelled):
+        s = self.socket
         gate = f"campus:snowfire:{s.user.pk}"
         try:
             async with asyncio.timeout(.5):
@@ -201,18 +235,27 @@ class SnowSession:
                 if not await redis.set(gate, action.hex, nx=True, px=5000):
                     return
         except (ValueError, TimeoutError, RedisError) as exc:
-            self.rejected = key
             raise ControlError("눈싸움 상태를 확인할 수 없어요.") from exc
         cooldown = 0
         try:
-            if await self.inventory(action, reason=stock.BIG_FIRE if big else stock.FIRE):
+            if cancelled.is_set():
+                return
+            reason = stock.BIG_FIRE if shot["big"] else stock.FIRE
+            if await self.inventory(action, reason=reason, cancelled=cancelled):
                 cooldown = 500
                 self.next_fire = time.monotonic()+.5
+                # 승인 뒤 결빙·퇴장하면 원래 발사 지점을 유지한다. 방향은 항상 입력 기준이다.
+                pose = s.controller.pose
+                if (not cancelled.is_set() and not self.blocked and not self.paused
+                        and not s.controller.interior and pose["floor"] == shot["floor"]
+                        and bool(s.arena.visit) == shot["arena"] and zone(pose) != "warm"):
+                    shot.update(x=pose["x"], y=pose["y"])
                 await s.launch_snow(shot)
+                if self.closing:
+                    return
                 await s.send_packet({"type": "snow_approved", "id": action.hex, "inventory": self.counts})
                 await s.touch_activity(wait=False)
         except ControlError as exc:
-            self.rejected = key
             if isinstance(exc.__cause__, DatabaseError):
                 # An ambiguous commit must not be followed by an immediate new shot.
                 cooldown = 5000

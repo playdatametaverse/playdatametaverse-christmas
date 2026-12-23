@@ -1,8 +1,10 @@
 import asyncio
+import json
 import math
 import os
+import time
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
+from threading import Barrier, Event
 from types import SimpleNamespace
 from unittest import skipUnless
 from unittest.mock import AsyncMock, patch
@@ -19,7 +21,7 @@ from campus_control.service import invalidate
 
 from christmas.models import EventDefinition, Inventory
 
-from . import snowball, snow_combat
+from . import snowball, snow_combat, socket_db, snowball_inventory as stock
 from .cluster import Cluster
 from .motion import ControlError, SPEED, MotionController, ground_vector, world
 from .snow_session import SnowSession
@@ -47,13 +49,13 @@ class SnowballTests(SimpleTestCase):
         s = SnowSession(SimpleNamespace(state={}, controller=c, arena=SimpleNamespace(visit=None)), None)
         s.inventory = AsyncMock()
         s.held, s.until = ["f"], float("inf")
-        await s.fire("left", False)
+        await s.request_fire("left", False)
         self.assertEqual(s.next_fire, 0)
         s.next_fire = float("inf")
         s.held = ["z"]
-        await s.fire("left", False)
+        await s.request_fire("left", False)
         s.next_fire = s.until = 0
-        await s.fire("left", False)
+        await s.request_fire("left", False)
         self.assertFalse(s.held)
         s.inventory.assert_not_awaited()
 
@@ -75,12 +77,146 @@ class SnowballTests(SimpleTestCase):
                     (1.5, "zf", 4), (1.7, "z", 4), (2, "z", 5), (2.1, "", 5)]):
                 clock.monotonic.return_value = now
                 s.input({"snowSeq": seq, "snowKeys": list(keys)}, now)
-                await s.fire("left", False)
+                await s.request_fire("left", False)
+                if s.fire_task:
+                    await s.fire_task
                 self.assertEqual(socket.launch_snow.await_count, shots)
                 self.assertEqual(s.inventory.await_count, shots)
         expected = [False, False, True, True, False]
         self.assertEqual([call.args[0]["big"] for call in socket.launch_snow.await_args_list], expected)
         self.assertEqual([call.kwargs["reason"] == BIG_FIRE for call in s.inventory.await_args_list], expected)
+
+    def firing_socket(self):
+        from .consumers import CampusConsumer
+        s = CampusConsumer()
+        s.controller = MotionController(dict(floor="campus", x=700, y=480, dir="left"))
+        s.state = {"color": "blue"}
+        s.arena = SimpleNamespace(visit=None, after_input=lambda c: None, advance=AsyncMock(return_value=None))
+        s.user = SimpleNamespace(pk=uuid4())
+        s.player_id = "shooter"
+        s.control_lock = asyncio.Lock()
+        s.wake = asyncio.Event()
+        s.server_control = True
+        s.policy_status = {"expiresAt": float("inf")}
+        s.sync_freeze = AsyncMock(return_value={"revision": 0, "paused": False})
+        s.sync_arena_visit = AsyncMock()
+        s.pose_changed = lambda: True
+        s.receive_movement = AsyncMock()
+        s.send_control_state = AsyncMock(return_value=True)
+        s.send_packet = AsyncMock()
+        s.launch_snow = AsyncMock()
+        s.touch_activity = AsyncMock()
+        redis = SimpleNamespace(set=AsyncMock(return_value=True), eval=AsyncMock())
+        s.snow = SnowSession(s, SimpleNamespace(redis_client=lambda: redis))
+        s.snow.counts = {"small": 5, "big": 2}
+        return s
+
+    @override_settings(SNOW_ARENA_EVENT_UUID=uuid4())
+    async def test_delayed_fire_does_not_stall_motion_or_queue_shots(self):
+        from .consumers import room
+        for delay in (.2, .5, 1):
+            s = self.firing_socket()
+            started = asyncio.Event()
+            loop = asyncio.get_running_loop()
+
+            def debit(*args, **kwargs):
+                loop.call_soon_threadsafe(started.set)
+                time.sleep(delay)
+                return {"small": 4, "big": 2}, True
+
+            async def send(seq, key, held):
+                await s.handle_message(json.dumps(dict(type="input", keys=[key], snowSeq=seq, snowKeys=held)))
+
+            with self.subTest(delay=delay), patch.dict(room.players, {s.player_id: s}), patch.object(
+                    stock, "change", side_effect=debit) as change_stock:
+                await send(1, "a", ["z"])
+                await asyncio.wait_for(started.wait(), 2)
+                movement = asyncio.create_task(s.motion_loop())
+                try:
+                    await send(2, "d", ["z"])
+                    await socket_db.run(lambda: None)
+                    await asyncio.sleep(.11)
+                    self.assertGreaterEqual(s.receive_movement.await_count, 2)
+                    self.assertNotEqual(s.controller.pose["x"], 700)
+                    s.launch_snow.assert_not_awaited()
+                    await send(3, "d", [])
+                    await asyncio.wait_for(s.snow.fire_task, 2)
+                    s.launch_snow.assert_awaited_once()
+                    shot = s.launch_snow.await_args.args[0]
+                    self.assertNotEqual(shot["x"], 700)
+                    self.assertLess(shot["dx"], 0)
+                    change_stock.assert_called_once()
+                finally:
+                    await s.finish_task(movement)
+                    await s.finish_task(s.snow.fire_task, cancel=False)
+
+    @override_settings(SNOW_ARENA_EVENT_UUID=uuid4())
+    async def test_approved_shot_keeps_origin_when_stopped(self):
+        for state in ("blocked", "closing"):
+            s = self.firing_socket()
+            async def approved(*args, **kwargs):
+                s.controller.pose["x"] += 30
+                setattr(s.snow, state, True)
+                s.snow.stop()
+                return True
+            s.snow.inventory = AsyncMock(side_effect=approved)
+            s.snow.input({"snowSeq": 1, "snowKeys": ["z"]}, time.monotonic())
+            await s.snow.request_fire("left", False)
+            await s.snow.fire_task
+            await s.snow.request_fire("left", False)
+            s.launch_snow.assert_awaited_once()
+            self.assertEqual(s.launch_snow.await_args.args[0]["x"], 700)
+            s.snow.inventory.assert_awaited_once()
+
+    @override_settings(SNOW_ARENA_EVENT_UUID=uuid4())
+    async def test_pending_shot_stop_and_failed_debit(self):
+        s = self.firing_socket()
+        s.snow.inventory = AsyncMock(side_effect=ControlError("no stock"))
+        for seq in (1, 2):
+            s.snow.input({"snowSeq": seq, "snowKeys": ["z"]}, time.monotonic())
+            await s.snow.request_fire("left", False)
+            if seq == 1:
+                s.snow.stop()
+            await s.snow.fire_task
+        s.snow.inventory.assert_awaited_once()
+        s.launch_snow.assert_not_awaited()
+        s.send_packet.assert_awaited_once_with({"type": "control_error", "message": "no stock"})
+
+    @override_settings(SNOW_ARENA_EVENT_UUID=uuid4())
+    async def test_arena_exit_before_debit_releases_gate(self):
+        s = self.firing_socket()
+        s.arena.visit = s.snow.visit = "visit"
+        s.snow.input({"snowSeq": 1, "snowKeys": ["f"]}, time.monotonic())
+        redis = s.snow.cluster.redis_client()
+
+        async def leave_before_debit(*args, **kwargs):
+            s.arena.visit = None
+            await s.snow.refresh()
+            return True
+
+        redis.set.side_effect = leave_before_debit
+        with patch("campus.snow_session.combat", AsyncMock(return_value=("ok", {"frozen": False}))), patch.object(
+                socket_db, "run_fire", AsyncMock()) as debit:
+            await s.snow.request_fire("left", False)
+            await s.snow.fire_task
+            debit.assert_not_awaited()
+        redis.eval.assert_awaited_once()
+        self.assertEqual(redis.eval.await_args.args[-1], 0)
+        self.assertFalse(s.snow.held)
+        s.launch_snow.assert_not_awaited()
+
+    @override_settings(SNOW_ARENA_EVENT_UUID=uuid4())
+    async def test_failed_shot_db_reports_error_and_keeps_retry_guard(self):
+        s = self.firing_socket()
+        s.snow.input({"snowSeq": 1, "snowKeys": ["z"]}, time.monotonic())
+        with patch.object(socket_db, "run_fire", AsyncMock(side_effect=DatabaseError())), self.assertLogs(
+                "campus.snow_session", level="ERROR"):
+            await s.snow.request_fire("left", False)
+            await s.snow.fire_task
+        self.assertIsNone(s.snow.counts)
+        self.assertEqual(s.send_packet.await_args.args[0]["type"], "control_error")
+        self.assertEqual(s.snow.cluster.redis_client().eval.await_args.args[-1], 5000)
+        s.launch_snow.assert_not_awaited()
 
     def test_small_shot_widens_only_across_its_path(self):
         pose = dict(x=700, y=480, floor="campus")
@@ -432,6 +568,21 @@ class InventoryTests(TestCase):
         self.settings_override.enable()
         self.addCleanup(self.settings_override.disable)
         self.stock = Inventory.objects.create(event=event, user=self.user, snowball_count=5, big_snowball_count=2)
+
+    def test_cancel_before_commit_rolls_back_debit_and_ledger(self):
+        cancelled = Event()
+        save = stock.service.change_inventory
+
+        def cancel_after_write(*args, **kwargs):
+            result = save(*args, **kwargs)
+            cancelled.set()
+            return result
+
+        with patch.object(stock.service, "change_inventory", side_effect=cancel_after_write), self.assertRaises(stock.ShotCancelled):
+            change(self.user.pk, uuid4(), lambda: self.user, cancelled=cancelled)
+        self.stock.refresh_from_db()
+        self.assertEqual(self.stock.snowball_count, 5)
+        self.assertFalse(self.stock.ledger.exists())
 
     def test_pause_and_revision_prevent_stale_writes(self):
         state, _ = FreezeState.objects.update_or_create(pk=1, defaults=dict(paused=True, revision=3))
