@@ -60,9 +60,19 @@
     ctx.restore();
   }
 
+  function headSnow(ctx,y){
+    for(let i=-2;i<=2;i++)circle(ctx,i*4,y+Math.abs(i),3.3,'#f6ffff');
+  }
   function actor(ctx,actor,t){
     const c=actor.combat;
-    if(!c)return;
+    if(!c){
+      if(t<actor._campusSnowUntil){
+        ctx.save();
+        headSnow(ctx,actor.guideNpc?-39:-34);
+        ctx.restore();
+      }
+      return;
+    }
     ctx.save();
     if(c.frozen){
       ctx.lineJoin='round';ctx.strokeStyle='#ecffff';ctx.lineWidth=1.6;
@@ -80,9 +90,7 @@
       ctx.globalAlpha=reducedMotion.matches ? .85:.62+.32*Math.sin(t/130);
       circle(ctx,0,-17,25,'#fffbd74d');ctx.strokeStyle='#fff6ad';ctx.lineWidth=2;ctx.stroke();
     }else if(c.damage){
-      if(Date.now()-c.lastHit<3000){
-        for(let i=-2;i<=2;i++)circle(ctx,i*4,-34+Math.abs(i),3.3,'#f6ffff');
-      }
+      if(Date.now()-c.lastHit<3000)headSnow(ctx,-34);
       if(c.warming&&!reducedMotion.matches){
         for(let i=0;i<3;i++){
           const p=(t/950+i/3)%1;ctx.globalAlpha=1-p;
@@ -161,7 +169,8 @@
       b.onlostpointercapture=b.onpointercancel=b.onpointerup=()=>release(k);
       b.onclick=e=>{if(e.detail===0){press(k);release(k);}focus();};
     }
-    const actorFor=id=>id===presence.selfId?player:presence.peers.get(id);
+    const guide=window.CampusWorlds?.campus?.npcs?.find(n=>n.guideNpc);
+    const actorFor=id=>id==='campus-guide-kkuwang'?guide:id===presence.selfId?player:presence.peers.get(id);
     function burst(event,t){
       const target=actorFor(event.targetId);
       bursts.push({...event,start:t,lift:window.CampusJump.height(target,t)});
@@ -182,12 +191,17 @@
         shots.set(event.id,{...event,start:now,crossed:new Set(),lift,
           offsetX:(from?.x??event.x)-event.x,offsetY:(from?.y??event.y)-event.y});
       }else if(event.type==='snow_end'){
+        if(event.floor!==player.floor)return;
         const shot=shots.get(event.id);
         if(shot){
           shot.end=event;
           shot.distance=Math.hypot(event.x-shot.x,event.y-shot.y);
         }else burst(event,now);
         const target=actorFor(event.targetId);
+        if(event.reason==='hit'&&(event.arena??shot?.arena)===false
+            &&target&&!target.combat&&(target===guide||target.floor===event.floor)){
+          target._campusSnowUntil=now+3000;
+        }
         if(event.reason==='guard'&&target)target._campusGuardPulse={started:now};
       }
     }
@@ -237,7 +251,10 @@
       }
       ctx.restore();
     }
-    function pause(){stop();shots.clear();bursts.length=0;}
+    function pause(){
+      stop();shots.clear();bursts.length=0;
+      for(const actor of [player,guide,...(presence.peers?.values()||[])])delete actor?._campusSnowUntil;
+    }
     function reset(){pause();stock(null);}
     return {press,release,stop,held,receive,sync,draw,pause,reset,pack,
       get hasStock(){return !!counts;},

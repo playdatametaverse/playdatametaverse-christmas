@@ -229,6 +229,30 @@ class SnowballTests(SimpleTestCase):
                     p["guarding"] = False
                     self.assertEqual(snowball.contacts([("p", p)], shot, 0, 100)[0][-1], 10 if big else 1)
 
+    async def test_outside_first_collision_is_visual_only(self):
+        guide = "campus-guide-kkuwang"
+        origin = dict(floor="campus", x=1020, y=430)
+        front = dict(floor="campus", x=1080, y=370, dir="left")
+        behind = dict(front, x=1200, y=250)
+        cases = [
+            (origin, "right", front, "hit", "peer"),
+            (origin, "right", dict(front, guarding=True), "guard", "peer"),
+            (origin, "right", behind, "hit", guide),
+            (dict(origin, x=940, y=510), "left", dict(front, x=878, y=572), "wall", None),
+        ]
+        with patch.object(snowball, "freeze_state", return_value=dict(paused=False, revision=0)), \
+                patch.object(snowball, "combat") as combat:
+            for pose, direction, peer, reason, target in cases:
+                with self.subTest(reason=reason, target=target):
+                    shot = snowball.launch(uuid4(), "me", pose, direction, False)
+                    shot.update(freezeRevision=0, speed=10000)
+                    emit = AsyncMock()
+                    await snowball.fly(shot, lambda: [("me", pose), ("peer", peer)], None, emit)
+                    emit.assert_awaited_once()
+                    event = emit.await_args.args[0]
+                    self.assertEqual((event["reason"], event["targetId"], event["arena"]), (reason, target, False))
+            combat.assert_not_awaited()
+
     async def test_pause_cancels_in_flight(self):
         pose = dict(x=700, y=480, floor="campus")
         for paused, revision in ((True, 1), (False, 2)):
