@@ -53,6 +53,7 @@
       limit.textContent=`최대 ${count(product.limit)}${product.unit}`;
       reason.textContent=blocked(product);
       button.disabled=!!pending||!!reason.textContent;
+      button.textContent=pending&&asked?.code===product.product_code?'구매 중…':'구매';
     }
   }
   function say(text){
