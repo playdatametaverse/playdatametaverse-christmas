@@ -136,3 +136,51 @@ test('눈더미 근처에서 한 번만 제작하고 취소와 완료를 반영�
   assert.equal(messages.length,1);
   assert.equal(ui.packing,false);
 });
+
+test('송희 매니저의 안내 3종을 새로 열고 다른 시설에서는 숨긴다',()=>{
+  const window={matchMedia:()=>({matches:false})};
+  const guides={rules:'피해가 10점이 되면 5초 동안 얼어요.',rooms:'두 방',shop:'기프트샵에서 구매'};
+  const html=fs.readFileSync(require.resolve('../dist/index.html'),'utf8');
+  const fields=Array.from(html.matchAll(/data-guide="(\w+)"/g),([,guide])=>({dataset:{guide}}));
+  const cards=Array.from(html.matchAll(/<details name="songhee">/g),()=>({open:true}));
+  assert.equal(cards.length,3);
+  const section=html.split('<section id="songheeGuides"')[1].split('</section>')[0];
+  assert.deepEqual(Array.from(section.matchAll(/<summary><img [^>]+>([^<]+)<\/summary>/g),m=>m[1]),
+    ['눈덩이 준비','눈싸움 규칙','특수 공간 이용법']);
+  const panel={querySelectorAll:selector=>selector==='details'?cards:fields};
+  const document={getElementById:id=>id==='songheeGuides'?panel:null};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../dist/snowfight.js'),'utf8'),{window,document});
+  const {setGuides}=window.CampusSnow;
+  setGuides(guides);
+  assert.equal(panel.hidden,false);
+  assert.deepEqual(fields.map(node=>node.textContent),['기프트 마켓에서 구매','피해가 10점이 되면 5초 동안 결빙돼요.']);
+  cards[1].open=true;
+  setGuides(guides);
+  assert.ok(cards.every(card=>!card.open));
+  setGuides(null);
+  assert.equal(panel.hidden,true);
+  assert.throws(()=>setGuides({...guides,shop:null}),/안내를 불러오지/);
+  assert.equal(panel.hidden,true);
+  setGuides(guides);
+  assert.equal(panel.hidden,false);
+});
+
+test('방별 안내는 한 문단씩 표시하고 큰 눈덩이 구매처와 한도를 함께 안내한다',()=>{
+  const html=fs.readFileSync(require.resolve('../dist/index.html'),'utf8');
+  const section=html.split('<section id="songheeGuides"')[1].split('</section>')[0];
+  const paragraphs=Array.from(section.matchAll(/<p>(.*?)<\/p>/gs),m=>m[1]);
+  const warm=paragraphs.find(p=>p.includes('몸 녹이는 방'));
+  const pack=paragraphs.find(p=>p.includes('data-key-action="interact"'));
+  assert.notEqual(warm,pack);
+  assert.match(warm,/0\.3초마다 1점/);
+  assert.match(pack,/눈 뭉치는 방.*작은 눈덩이.*눈더미/);
+  assert.match(paragraphs.find(p=>p.includes('data-guide="shop"')), /25개까지/);
+});
+
+test('눈싸움 규칙은 각 조작키와 해당 피해량을 함께 표시한다',()=>{
+  const html=fs.readFileSync(require.resolve('../dist/index.html'),'utf8');
+  const rows=Array.from(html.replaceAll('<br>',' ').matchAll(/<dt><kbd data-key-action="(\w+)">[^<]+<\/kbd>[^<]+<\/dt>\s*<dd>([^<]+)<\/dd>/g));
+  assert.deepEqual(rows.map(([,action,damage])=>[action,damage]),[
+    ['smallSnow','명중 시 피해 +1'],['bigSnow','직격 시 피해 +10 스치면 피해 +5'],['guard','방어 성공 시 피해 없음']
+  ]);
+});

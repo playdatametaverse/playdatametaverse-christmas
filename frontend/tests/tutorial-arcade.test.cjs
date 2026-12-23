@@ -19,7 +19,8 @@ function arcade(hash='#tutorial-01') {
   get('tiles').children=Array.from({length:49},element);
   get('lights').children=Array.from({length:3},element);
   const document={getElementById:get,querySelector:get,addEventListener(){}};
-  const ctx=vm.createContext({document,location:{hash},Date:{now:()=>now},
+  const ctx=vm.createContext({document,location:{hash},Date:{now:()=>now},performance:{now:()=>now},
+    crypto:require("node:crypto").webcrypto,addEventListener(){},
     setTimeout:fn=>timers.push(fn),setInterval(){},matchMedia:()=>({matches:true})});
   ctx.window=ctx.parent=ctx;
   const run=script=>vm.runInContext(script,ctx);
@@ -83,12 +84,20 @@ test('confirmed quit is sent once before collection and never completes the roun
   assert.equal(quits,1);
 });
 
-test('normal arcade continues to use its own game clock and result',()=>{
+test('normal arcade continues to use its own game clock and result',async()=>{
   const frame=arcade('#1');
   assert.equal(frame.ctx.CampusMatch01,undefined);
+  const calls=[];
+  frame.ctx.sendRound=async (path,data)=>{
+    calls.push(path);
+    return path==='start'?{play:'normal',seed:11}:{value:data.value,achieved:false};
+  };
   frame.run('start()');
   frame.advance(2000);
+  await flush();
   assert.equal(frame.run('phase'),'play');
   frame.advance(30000);
+  await flush();
+  assert.deepEqual(calls,['start','normal/finish']);
   assert.equal(frame.run('phase'),'result');
 });

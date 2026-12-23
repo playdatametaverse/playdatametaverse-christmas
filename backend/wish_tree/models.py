@@ -83,7 +83,7 @@ class Report(models.Model):
 class Change(models.Model):
     note_action_uuid = models.UUIDField(primary_key=True, default=uuid.uuid4)
     note = models.ForeignKey(Note, db_column="note_uuid", related_name="history", on_delete=models.PROTECT)
-    actor = models.ForeignKey(settings.AUTH_USER_MODEL, db_column="operator_user_uuid",
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, db_column="operator_user_uuid", null=True,
                               related_name="+", on_delete=models.PROTECT)
     action = models.CharField(max_length=16)
     from_visibility = models.CharField(max_length=16)

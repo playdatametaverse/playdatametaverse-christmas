@@ -55,6 +55,18 @@ class TutorialDatabaseTests(TestCase):
         self.connect()
         self.p = m.Participant.objects.get(**self.owner)
 
+    def test_participant_role_depends_only_on_staff(self):
+        self.assertEqual((self.p.participant_role, self.p.is_test), ("STUDENT", True))
+        for code, staff in (("ops-team", False), ("manager-instructor", False), ("ordinary", True)):
+            with self.subTest(code=code):
+                user = get_user_model().objects.create(username=code, is_staff=staff)
+                cohort, _ = ClassGroup.objects.get_or_create(code=code, defaults={"name": code})
+                Profile.objects.create(user=user, cohort=cohort, nickname=code[:6])
+                dispatch(user.pk, open_connection(uuid4().hex, str(uuid4())))
+                member = m.Participant.objects.get(event=self.event, user=user)
+                self.assertEqual(member.participant_role, "OPERATOR" if staff else "STUDENT")
+                self.assertFalse(member.is_test)
+
     def connect(self):
         self.conn = open_connection(uuid4().hex, str(self.session.pk))
         return dispatch(self.user.pk, self.conn)
@@ -164,14 +176,14 @@ class TutorialDatabaseTests(TestCase):
             grant_points(self.user, 100, reason_code="TUTORIAL_GAME_REWARD", request_uuid=self.play.pk)
             self.play.reward_status = "PAID"
             self.play.save()
-            m.Participant.objects.filter(pk=self.p.pk, tutorial_step="MARKET_INTRO").update(
+            m.Participant.objects.filter(pk=self.p.pk, user=self.user, tutorial_step="MARKET_INTRO").update(
                 tutorial_step="GAME01_DONE")
 
     def test_two_quits_then_first_swap_and_delayed_payment(self):
         self.intro()
         for _ in range(2):
             rid = self.start()
-            self.gateway.game.side_effect = lambda **kw: m.GamePlay.objects.filter(pk=rid).update(status="INTERRUPTED")
+            self.gateway.game.side_effect = lambda **kw: m.GamePlay.objects.filter(pk=rid, user=self.user).update(status="INTERRUPTED")
             quit_id = uuid4()
             self.request("quit", GAME, key=quit_id, roundId=rid)
             self.request("quit", GAME, key=quit_id, roundId=rid)
@@ -276,14 +288,14 @@ class TutorialDatabaseTests(TestCase):
     def purchase(self, data, received_at, **kwargs):
         self.assertEqual((data["product_code"], data["unit_qty"]), ("NOTE", 1))
         order = m.MarketOrder.objects.create(
-            inventory=self.stock, request_uuid=data["id"], product_code="NOTE", unit_qty=1, price=100,
+            user=self.user, inventory=self.stock, request_uuid=data["id"], product_code="NOTE", unit_qty=1, price=100,
             is_tutorial=True, status="SUCCEEDED", received_at=received_at, decided_at=timezone.now())
         spend_points(self.user, 100, reason_code="PURCHASE", request_uuid=order.pk)
         self.stock.note_count = 1
         self.stock.save()
-        m.InventoryLedger.objects.create(inventory=self.stock, order=order, reason_code="PURCHASE",
-            note_delta=1, note_after=1, snowball_after=980, reserve_after=0, big_snowball_after=0)
-        m.Participant.objects.filter(pk=self.p.pk, tutorial_step="GAME01_DONE").update(tutorial_step="NOTE_BOUGHT")
+        m.InventoryLedger.objects.create(user=self.user, inventory=self.stock, order=order, reason_code="PURCHASE",
+            note_delta=1, note_after=1, snowball_after=980, big_snowball_after=0)
+        m.Participant.objects.filter(pk=self.p.pk, user=self.user, tutorial_step="GAME01_DONE").update(tutorial_step="NOTE_BOUGHT")
         m.PendingResult.objects.create(**self.owner, request_kind="PURCHASE", request_uuid=data["id"],
                                        order=order, status="DONE", resolved_at=timezone.now())
 
@@ -296,9 +308,9 @@ class TutorialDatabaseTests(TestCase):
             page_no=1, slot_no=1, body=data["body"], received_at=received_at, request_uuid=data["id"])
         self.stock.note_count = 0
         self.stock.save()
-        m.InventoryLedger.objects.create(inventory=self.stock, note=self.note, reason_code="NOTE_USE",
-            note_delta=-1, note_after=0, snowball_after=980, reserve_after=0, big_snowball_after=0)
-        m.Participant.objects.filter(pk=self.p.pk, tutorial_step="NOTE_BOUGHT").update(
+        m.InventoryLedger.objects.create(user=self.user, inventory=self.stock, note=self.note, reason_code="NOTE_USE",
+            note_delta=-1, note_after=0, snowball_after=980, big_snowball_after=0)
+        m.Participant.objects.filter(pk=self.p.pk, user=self.user, tutorial_step="NOTE_BOUGHT").update(
             tutorial_step="COMPLETED", tutorial_completed_at=timezone.now(),
             first_note=self.note, first_noted_at=timezone.now())
         m.PendingResult.objects.create(**self.owner, request_kind="NOTE_REGISTER", request_uuid=data["id"],
@@ -348,9 +360,9 @@ class TutorialDatabaseTests(TestCase):
         self.assertTrue(self.request("status")["rewardPending"])
         grant_points(self.user, 100, reason_code="TUTORIAL_NOTE_REWARD", request_uuid=self.note.pk)
         self.assertTrue(self.request("status")["rewardPending"])
-        m.InventoryLedger.objects.create(inventory=self.stock, note=self.note,
-            reason_code="TUTORIAL_NOTE_REWARD", snowball_delta=20, reserve_delta=0,
-            note_after=0, snowball_after=1000, reserve_after=0, big_snowball_after=0)
+        m.InventoryLedger.objects.create(user=self.user, inventory=self.stock, note=self.note,
+            reason_code="TUTORIAL_NOTE_REWARD", snowball_delta=20,
+            note_after=0, snowball_after=1000, big_snowball_after=0)
         self.stock.snowball_count = 1000
         self.stock.save()
         self.assertEqual(self.request("settle")["rewardSnowballs"], 20)
@@ -366,14 +378,14 @@ class TutorialDatabaseTests(TestCase):
         self.assertEqual(PointLedger.objects.count(), 3)
 
     def test_throw_reads_confirmed_inventory_only_once(self):
-        stock = m.Inventory.objects.create(**self.owner, snowball_count=1000, snowball_reserve=30)
+        stock = m.Inventory.objects.create(**self.owner, snowball_count=1000)
 
         def consume(data, **kwargs):
             stock.snowball_count -= 1
             stock.save()
-            m.InventoryLedger.objects.create(inventory=stock, reason_code="SNOWBALL_FIRE",
+            m.InventoryLedger.objects.create(user=self.user, inventory=stock, reason_code="SNOWBALL_FIRE",
                 action_uuid=data["id"], snowball_delta=-1, note_after=0, snowball_after=999,
-                reserve_after=stock.snowball_reserve, big_snowball_after=0)
+                big_snowball_after=0)
 
         self.gateway.wallet.side_effect = consume
         action = uuid4()
@@ -470,7 +482,7 @@ class TutorialDatabaseTests(TestCase):
         self.assertFalse(state["rewardPending"])
         self.assertNotIn("reserve", state)
         entry = self.stock.ledger.get(reason_code="TUTORIAL_NOTE_REWARD")
-        self.assertEqual((entry.snowball_delta, entry.reserve_delta, entry.reserve_after), (awarded, 0, 0))
+        self.assertEqual((entry.user_id, entry.snowball_delta), (self.user.pk, awarded))
         self.assertEqual(PointLedger.objects.filter(reason_code="TUTORIAL_NOTE_REWARD").count(), 1)
 
     def test_full_stock_is_a_confirmed_zero_award(self):
@@ -504,8 +516,8 @@ class TutorialDatabaseTests(TestCase):
         # Stock can change during free play before the worker settles the reward.
         change_inventory(self.user, reason_code="SNOWBALL_CRAFT", source_uuid=uuid4(), snowball=20)
         pending = m.PendingResult.objects.get(**self.owner, request_kind="TUTORIAL_REWARD")
-        reconcile(pending.pk)
-        reconcile(pending.pk)
+        reconcile(pending.pk, pending.user_id)
+        reconcile(pending.pk, pending.user_id)
         settled = self.request("settle")
         self.assertFalse(settled["rewardPending"])
         self.assertEqual((settled["shards"], settled["snowballs"], settled["rewardSnowballs"]), (100, 1000, 0))

@@ -31,7 +31,7 @@ def market_state(user):
 
 
 def find_order(user, request_uuid):
-    return MarketOrder.objects.filter(inventory__event_id=settings.SNOW_ARENA_EVENT_UUID, inventory__user=user,
+    return MarketOrder.objects.filter(user=user, inventory__user=user, inventory__event_id=settings.SNOW_ARENA_EVENT_UUID,
                                       request_uuid=request_uuid).first()
 
 
@@ -49,7 +49,7 @@ def purchase(user, product_code, unit_qty, request_uuid, *, received_at=None, tu
     with transaction.atomic():
         wallet = lock_wallet(user)
         inventory = lock_inventory(user)
-        order = MarketOrder.objects.filter(inventory=inventory, request_uuid=request_uuid).first()
+        order = MarketOrder.objects.filter(user=user, inventory=inventory, request_uuid=request_uuid).first()
         if order:
             if (order.product_code, order.unit_qty) != (product_code, unit_qty):
                 raise PointError('이미 다른 상품이나 수량으로 처리한 요청 번호입니다.', 'request_conflict', 409)
@@ -73,7 +73,7 @@ def purchase(user, product_code, unit_qty, request_uuid, *, received_at=None, tu
             tutorial_step=Participant.TutorialStep.GAME01_DONE,
         ).update(tutorial_step=Participant.TutorialStep.NOTE_BOUGHT, updated_at=timezone.now()))
         order = MarketOrder.objects.create(
-            inventory=inventory, request_uuid=request_uuid, product_code=product_code,
+            user=user, inventory=inventory, request_uuid=request_uuid, product_code=product_code,
             unit_qty=unit_qty, price=price, is_tutorial=is_tutorial, reject_reason=reject_reason,
             status=MarketOrder.Status.REJECTED if reject_reason else MarketOrder.Status.SUCCEEDED,
             received_at=received_at, decided_at=timezone.now())

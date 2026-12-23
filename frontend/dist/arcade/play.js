@@ -1,5 +1,5 @@
 'use strict'
-const $=id=>document.getElementById(id), now=()=>Date.now(), pick=a=>a[Math.floor(Math.random()*a.length)]
+const $=id=>document.getElementById(id), now=()=>Math.floor(performance.now()), pick=a=>a[draw(a.length)]
 const modal=$('modal'),ask=$('ask')
 const names=['','뒤섞인 트리 장식','산타의 선물 분류','루돌프의 선물 배달','얼어붙은 선물상자']
 const tips=['','이웃한 두 칸을 클릭하거나 드래그해 가로·세로로 3개 이상 맞추세요. 장식당 100점, 긴 줄과 연쇄에는 보너스가 있어요.',
@@ -105,12 +105,13 @@ function openGame(i){
 }
 
 function closeGame(){
+  abandon(g)
   const market=phase==='result'&&g?.tutorial;
   ask.close();modal.close();phase='map';g=null;
   parent.postMessage(market?'campus:market-guide':'campus:arcade-close',location.origin);
 }
 function leave(){
- if(phase==='settle')return
+ if(['settle','saving','restarting'].includes(phase))return
  if(play()&&closing)return closeGame()
  if(play())return confirmRound('exit')
  closeGame()
@@ -123,18 +124,20 @@ function confirmRound(kind){
 
  ask.showModal()
 }
-function accept(){
+async function accept(){
  if(!live())return
  ask.close()
  let again=action==='restart'
+ if(tutorialSession){phase='ended';return tutorialSession.quit()}
+ phase='restarting'
+ await abandon(g)
  phase='ended'
- if(tutorialSession)return tutorialSession.quit()
  if(again)start();else closeGame()
 }
 
 let closing=false;
 window.finishAtClose=()=>{
-  if(!active()||g.first)return false;
+  if((!active()&&phase!=='saving')||g.first)return false;
   closing=true;
   ask.close();
   document.querySelector('.restart')?.setAttribute('disabled','');
@@ -144,17 +147,10 @@ function start(tutorial=false){
  if(closing||parent.CampusClosing?.remaining()<=0)return;
  if(!['intro','result','ended'].includes(phase))return;
  ask.close();phase='ready'
- g={tutorial:tutorial&&n===1&&(!!tutorialSession||!WinterProgress.tutorialDone),score:0,begin:now()+2000,end:0,paused:0,lock:false,heat:0,turns:0,moves:0}
+ g={inputs:[],tutorial:tutorial&&n===1&&(!!tutorialSession||!WinterProgress.tutorialDone),score:0,begin:now()+2000,end:0,paused:0,lock:false,heat:0,turns:0,moves:0}
  show(gameLayer())
  document.querySelector('.restart').disabled=true
- ;[null,setupMatch,setupSort,setupDelivery,setupHeat][n]()
- updateScore();g.begin=now()+2000
- if(g.tutorial){
-   phase='play';modal.dataset.stage='play';cover('');g.first=availablePair(g.board);g.end=Infinity
-   document.querySelector('.restart').hidden=true
-   note('반짝이는 두 칸을 서로 바꿔 보세요. 첫 수집부터 30초예요!')
-   paintTiles()
- }
+ if(g.tutorial&&!tutorialSession)beginRound()
 }
 function updateScore(){
  $('score').textContent=n===4?Math.floor(g.heat)+'%':String(g.score).padStart(6,'0')
@@ -165,16 +161,25 @@ function cover(s){
  if(s==='GO!'){pulse(2);$('game').classList.add('go')}
 }
 
-function finish(heatTime){
+async function finish(heatTime){
  if(!active())return;
  ask.close();
- phase='result';
- if(tutorialSession)return tutorialSession.finish(g.score)
+ if(tutorialSession){phase='result';return tutorialSession.finish(g.score)}
+ phase='saving';
+ cover('검증 중')
  const success=heatTime!=null;
  const status=n!==4?'게임 종료':success?'해동 성공':'시간 만료';
  const score=n!==4?val(g.score):success?val(Math.floor(heatTime/10)):Math.floor(g.heat)+'%';
  const heater=n===4?$('game'):null;
- const result=WinterProgress.finish(n,n===4?(success?Math.floor(heatTime/10):null):g.score,n===4?success:g.score>0||g.correct,g.tutorial)
+ const round=g
+ let verified
+ try{
+  verified=await sendRound(g.id+'/finish',{inputs:g.inputs,value:n===4?(success?Math.floor(heatTime/10):null):g.score})
+ }catch(error){return roundError(round,error)}
+ if(g!==round)return
+ g.done=true
+ phase='result'
+ const result=WinterProgress.finish(n,verified.value,verified.achieved,g.tutorial)
  const reward=g.tutorial?'튜토리얼 보상':`기본 ${result.base} + 보너스 ${result.bonus}`
  show(`<section class="summary"><div class="gameInfo">
    <div class="hero">${art(n===4&&!success?10:11)}</div>
@@ -205,7 +210,7 @@ function tick(){if(phase==='play'&&g.first)return;
  if(phase==='ready'){
   if(t<g.begin){if(t>=g.begin-1000&&$('cover').textContent!=='GO!')cover('GO!');return}
   if(parent.CampusClosing?.remaining()<=0)return;
-  phase='play';g.end=g.begin+limitSeconds()*1000;cover('');document.querySelector('.restart').disabled=false
+  beginRound();return
  }
  if(!live(t))return
  if(n===4)cool(t)
@@ -226,6 +231,7 @@ if(location.hash==='#tutorial-01'){
  // The campus owns the round, the clock and settlement. Never credit WinterProgress here.
  window.CampusMatch01={
   prepare(){
+   seed=crypto.getRandomValues(new Uint32Array(1))[0]
    const board=freshBoard()
    return {board:board.map(v=>ornaments.indexOf(v)).join(''),first:availablePair(board)}
   },
@@ -240,13 +246,18 @@ if(location.hash==='#tutorial-01'){
    if(!matches(swapped).size)throw Error('First swap must score')
    tutorialSession=hooks
    n=1;phase='intro';start(true)
-   g.board=board;g.first=pair;paintTiles()
+   // The campus already owns this round. Do not start another arcade session.
+   g.first=pair;g.end=Infinity
+   setupMatch(board);updateScore()
+   phase='play';modal.dataset.stage='play';cover('')
+   document.querySelector('.restart').hidden=true
+   note('반짝이는 두 칸을 서로 바꿔 보세요. 첫 수집부터 30초예요!')
    return {
     acceptFirst(ms){
      if(!g.first)return
      const cells=g.first
      g.awaitingFirst=false;g.first=null;g.begin=now();g.end=g.begin+Math.max(0,ms)
-     exchange(...cells)
+     exchange(...cells,0)
     },
     syncTime(ms){g.end=now()+Math.max(0,ms)},
     requestExit(){if(!ask.open&&!g.awaitingFirst)leave()}

@@ -1,4 +1,5 @@
-const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const {test:run}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const test=(name,check)=>run(name,{timeout:10000},check); // A purchase that never settles fails instead of hanging.
 const source=fs.readFileSync(path.join(__dirname,'../dist/gift-market.js'),'utf8');
 const market=(balance,note,big)=>({balance,products:[
   {product_code:'NOTE',name:'쪽지',unit:'장',options:[{unit_qty:1,price:100}],limit:100,held:note},
@@ -14,7 +15,7 @@ function page(answer,stored={}){
   const calls=[],handlers={},window={addEventListener(type,run){handlers[type]=run;},dispatchEvent(){},
     CampusStock:{market(data){for(const item of data.products)held[item.product_code]=item.held+item.unit;}}};
   vm.runInNewContext(source,{window,crypto,AbortController,CustomEvent:class{},clearTimeout,queueMicrotask,
-    setTimeout:(run,ms)=>ms===2000?setImmediate(run):setTimeout(run,ms).unref(),
+    setTimeout:(run,ms)=>ms===2000?setImmediate(run).unref():setTimeout(run,ms).unref(),
     document:{cookie:'campus_csrftoken=t',addEventListener(){},getElementById:id=>ids[id],createElement:node},
     sessionStorage:{getItem:key=>stored[key]??null,setItem:(key,value)=>{stored[key]=value;},removeItem:key=>{delete stored[key];}},
     fetch:async(url,options)=>{const call={path:url.replace('/api/christmas/market/',''),method:options.method,headers:options.headers,body:options.body&&JSON.parse(options.body)};
@@ -26,7 +27,7 @@ function page(answer,stored={}){
 
 test('cards explain why a product cannot be bought',async()=>{
   for(const [state,reasons] of [[market(97,0,20),['조각 3개 부족','','']],[market(500,100,21),['보유 한도 도달','','큰 눈덩이 4개 더 보유 가능']],
-    [market(100,0,24),['','','큰 눈덩이 1개 더 보유 가능']],[market(40,0,25),['조각 60개 부족','보유 한도 도달','보유 한도 도달']],
+    [market(100,0,24),['','','큰 눈덩이 1개 더 보유 가능']],[market(40,0,25),['조각 60개 부족','보유 한도 도달','보유 한도 도달']],[market(40,0,21),['조각 60개 부족','','큰 눈덩이 4개 더 보유 가능']],
     [market(11,0,0),['조각 89개 부족','조각 1개 부족','조각 39개 부족']],[market(12,0,0),['조각 88개 부족','','조각 38개 부족']],
     [market(49,0,0),['조각 51개 부족','','조각 1개 부족']],[market(50,0,0),['조각 50개 부족','','']]]){
     const view=page(async()=>[200,state]);await settle();

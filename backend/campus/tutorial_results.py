@@ -26,7 +26,7 @@ def plays(participant):
 
 
 def orders(participant):
-    return MarketOrder.objects.filter(inventory__event_id=participant.event_id,
+    return MarketOrder.objects.filter(user_id=participant.user_id, inventory__event_id=participant.event_id,
                                       inventory__user_id=participant.user_id,
                                       is_tutorial=True, product_code="NOTE")
 

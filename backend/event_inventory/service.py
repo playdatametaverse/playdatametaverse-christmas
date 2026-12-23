@@ -17,11 +17,12 @@ REASONS = {
     'SNOWBALL_FIRE': ('action_uuid', -1, {'snowball'}),
     'BIG_SNOWBALL_FIRE': ('action_uuid', -1, {'big_snowball'}),
 }
+# The most snowballs one row may add.
+GRANT_LIMITS = {'TUTORIAL_NOTE_REWARD': 50, 'SNOWBALL_CRAFT': 100}
 # Same limits as the table constraints.
 ITEMS = {
     'note': ('note_count', '쪽지', 100),
     'snowball': ('snowball_count', '눈덩이', 1000),
-    'reserve': ('snowball_reserve', '보관 눈덩이', None),
     'big_snowball': ('big_snowball_count', '큰 눈덩이', 25),
 }
 
@@ -41,9 +42,9 @@ def parse_uuid(value):
 
 
 def tutorial_reward_snowballs(event_id, user_id, note_id):
-    """TUT05: a capped award of zero is a receipt, not a missing payment."""
+    """A capped award of zero is a receipt, not a missing payment."""
     return InventoryLedger.objects.filter(
-        inventory__event_id=event_id, inventory__user_id=user_id,
+        user_id=user_id, inventory__event_id=event_id, inventory__user_id=user_id,
         note_id=note_id, reason_code='TUTORIAL_NOTE_REWARD',
     ).filter(
         Q(snowball_delta=50, snowball_after__gte=50)
@@ -64,27 +65,30 @@ def ensure_inventory(user):
 
 
 def lock_inventory(user):
-    """Call inside a transaction. If points change too, call points.service.lock_wallet first."""
-    return Inventory.objects.select_for_update().get(pk=ensure_inventory(user).pk)
+    """Call inside a transaction. If points change too, call points.service.lock_wallet first.
+
+    Every query on a per-user table names the user, or it cannot run once the tables are split by user (DB-07 3.6).
+    """
+    return Inventory.objects.select_for_update().get(pk=ensure_inventory(user).pk, user=user)
 
 
 def change_inventory(user, *, reason_code, source_uuid, request_uuid=None,
-                     note=0, snowball=0, reserve=0, big_snowball=0):
+                     note=0, snowball=0, big_snowball=0):
     """Return (ledger, created). Server code only; never expose this over HTTP.
 
     A user's request_uuid fits one ledger row, so a tutorial reward given with a registration must leave it out.
+    That reward may be 0 when the user is full: its row still marks the reward as given.
     """
     if reason_code not in REASONS:
         raise InventoryError('사유 코드를 확인해 주세요.', 'invalid_reason_code')
     source, direction, items = REASONS[reason_code]
     source_uuid = parse_uuid(source_uuid)
     request_uuid = None if request_uuid is None else parse_uuid(request_uuid)
-    deltas = {'note': note, 'snowball': snowball, 'reserve': reserve, 'big_snowball': big_snowball}
-    reward = reason_code == 'TUTORIAL_NOTE_REWARD'
-    if (any(type(delta) is not int for delta in deltas.values()) or sum(deltas.values()) * direction <= 0
-            or (reward and snowball != 50)
-            or (reason_code == 'SNOWBALL_FIRE' and snowball != -1)
-            or (reason_code == 'SNOWBALL_CRAFT' and snowball > 100)
+    deltas = {'note': note, 'snowball': snowball, 'big_snowball': big_snowball}
+    is_reward = reason_code == 'TUTORIAL_NOTE_REWARD'
+    if (any(type(delta) is not int for delta in deltas.values())
+            or sum(deltas.values()) * direction < (0 if is_reward else 1)
+            or snowball > GRANT_LIMITS.get(reason_code, snowball)
             or not {item for item, delta in deltas.items() if delta} <= items):
         raise InventoryError('변경할 수량을 확인해 주세요.', 'invalid_change')
     # Joins the caller's transaction, so a failed purchase or registration also undoes this change.
@@ -96,27 +100,23 @@ def change_inventory(user, *, reason_code, source_uuid, request_uuid=None,
             same &= Q(reason_code=reason_code)
         if request_uuid is not None:
             same |= Q(request_uuid=request_uuid)
-        previous = InventoryLedger.objects.filter(same, inventory=inventory).first()
+        previous = InventoryLedger.objects.filter(same, user=user, inventory=inventory).first()
         if previous:
+            # The reward depends on the room left at that moment, so a retry may ask for a different amount.
             if (previous.reason_code != reason_code or getattr(previous, source) != source_uuid
-                    or (not reward and any(getattr(previous, item + '_delta') != value
-                                           for item, value in deltas.items()))):
+                    or not is_reward and any(getattr(previous, item + '_delta') != delta for item, delta in deltas.items())):
                 raise InventoryError('이미 다른 내용으로 처리한 요청입니다.', 'request_conflict', 409)
             return previous, False
-        if reward:
-            # Cap only the first request, under the stock lock. A replay after firing
-            # must return the original ledger row, even if it credited zero.
-            deltas['snowball'] = min(50, ITEMS['snowball'][2] - inventory.snowball_count)
         after = {}
         for item, (field, label, limit) in ITEMS.items():
             after[item] = getattr(inventory, field) + deltas[item]
             if after[item] < 0:
                 raise InventoryError(f'{label} 수량이 부족합니다.', 'insufficient_inventory', 409)
-            if limit is not None and after[item] > limit:
+            if after[item] > limit:
                 raise InventoryError(f'{label} 보유 한도({limit:,})를 넘습니다.', 'limit_exceeded', 409)
-        Inventory.objects.filter(pk=inventory.pk).update(
+        Inventory.objects.filter(pk=inventory.pk, user=user).update(
             updated_at=timezone.now(), **{ITEMS[item][0]: count for item, count in after.items()})
         return InventoryLedger.objects.create(
-            inventory=inventory, reason_code=reason_code, request_uuid=request_uuid, **{source: source_uuid},
+            user=user, inventory=inventory, reason_code=reason_code, request_uuid=request_uuid, **{source: source_uuid},
             **{item + '_delta': delta for item, delta in deltas.items()},
             **{item + '_after': count for item, count in after.items()}), True

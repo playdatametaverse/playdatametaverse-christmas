@@ -35,7 +35,7 @@
       const frame = document.createElement('iframe');
       frame.title = item.name;
       frame.style.cssText = 'display:block;border:0;width:100%;height:100%';
-      frame.src = 'arcade/index.html?v=ui04#' + (item.index + 1);
+      frame.src = 'arcade/index.html?v=round1#' + (item.index + 1);
       frame.onload = () => frame.focus();
       dialog.addEventListener('cancel', e => { e.preventDefault(); close(); });
       dialog.append(frame);

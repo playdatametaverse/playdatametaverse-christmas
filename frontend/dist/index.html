@@ -57,10 +57,23 @@
         <canvas id="mapCanvas" tabindex="0" role="img" aria-label="PLAYDATA 캠퍼스 지도. 복도 오른쪽은 라운지 1, 왼쪽은 라운지 2입니다. 방향키 또는 WASD로 이동하고 가까운 시설에서 E로 상호작용합니다.">방향키로 움직이는 PLAYDATA 캠퍼스 지도</canvas>
         <div id="winterMenu">
           <div id="stockBar" role="group" aria-label="보유 수량">
-            <span class="stock-item shards" title="반짝임의 조각"><img src="assets/point-coin.svg" alt=""><strong id="mapWalletBalance">—</strong>조각<em id="stockGain" role="status" hidden></em></span>
-            <span class="stock-item" title="소원 쪽지"><i aria-hidden="true">✉</i><span class="stock-name">쪽지</span><strong id="stockNote">—</strong>장</span>
-            <span class="stock-item"><i class="snow-orb" aria-hidden="true"></i><span class="stock-name">작은 눈덩이</span><strong id="snowSmall">—</strong>개</span>
-            <span class="stock-item" title="큰 눈덩이"><i class="snow-orb large" aria-hidden="true"></i><span class="stock-name">큰 눈덩이</span><strong id="snowBig">—</strong>개</span>
+            <span class="stock-item coin" title="반짝임의 조각">
+              <img src="assets/stock-coin.svg" alt="반짝임의 조각">
+              <strong id="mapWalletBalance">—</strong>
+              <em id="stockGain" role="status" hidden></em>
+            </span>
+            <span class="stock-item note" title="소원 쪽지">
+              <img src="assets/stock-note.svg" alt="소원 쪽지">
+              <strong id="stockNote">—</strong>
+            </span>
+            <span class="stock-item small" title="작은 눈덩이">
+              <img src="assets/stock-small.svg" alt="작은 눈덩이">
+              <strong id="snowSmall">—</strong>
+            </span>
+            <span class="stock-item big" title="큰 눈덩이">
+              <img src="assets/stock-big.svg" alt="큰 눈덩이">
+              <strong id="snowBig">—</strong>
+            </span>
           </div>
           <button id="winterToggle" type="button" aria-label="이벤트 메뉴" aria-expanded="false" aria-controls="winterList">☰</button>
           <div id="winterList" hidden>
@@ -173,7 +186,48 @@
     <footer class="campus-guide-footer"><div class="campus-guide-progress"><span id="campusGuideCounter" class="campus-guide-counter" aria-live="polite" aria-atomic="true"></span><nav id="campusGuideSteps" class="campus-guide-steps" aria-label="이용 안내 단계"></nav></div><div class="campus-guide-actions"><button id="campusGuideBack" class="campus-guide-back" type="button">이전</button><button id="campusGuideNext" class="campus-guide-next" type="button">다음</button></div></footer>
   </dialog>
   <dialog id="campusGuideImageDialog" class="campus-guide-image-dialog" aria-labelledby="campusGuideLargeTitle"><header class="campus-guide-image-heading"><h2 id="campusGuideLargeTitle">화면 예시</h2><button id="campusGuideImageClose" type="button" aria-label="화면 예시 닫기">닫기</button></header><div class="campus-guide-large-wrap"><img id="campusGuideLargeImage" alt=""></div></dialog>
-  <dialog id="detailDialog" aria-labelledby="detailTitle"><div class="dialog-top"><div><span id="detailEyebrow" class="eyebrow">SPACE GUIDE</span><h2 id="detailTitle"></h2></div><button id="closeDialog" class="close-button" aria-label="안내 닫기">×</button></div><img id="detailImage" alt="" hidden><div class="dialog-content"><p id="detailText"></p><div id="detailTags" class="detail-tags"></div><div class="dialog-actions"><button id="detailClose" class="btn quiet">닫기</button></div></div></dialog>
+  <dialog id="detailDialog" aria-labelledby="detailTitle">
+    <div class="dialog-top">
+      <div><span id="detailEyebrow" class="eyebrow">SPACE GUIDE</span><h2 id="detailTitle"></h2></div>
+      <button id="closeDialog" class="close-button" aria-label="안내 닫기">×</button>
+    </div>
+    <img id="detailImage" alt="" hidden>
+    <div class="dialog-content">
+      <p id="detailText"></p>
+      <section id="songheeGuides" aria-label="눈싸움장 이용 안내" hidden>
+        <details name="songhee">
+          <summary><img alt="" src="assets/seasonal/christmas/gifts-1.svg">눈덩이 준비</summary>
+          <p>작은 눈덩이는 눈 뭉치는 방에서 무료로 만들어요. 4초에 최대 100개씩, 총 1,000개까지 모을 수 있어요.</p>
+          <p><span data-guide="shop"></span> 총 25개까지 모을 수 있어요.</p>
+        </details>
+        <details name="songhee">
+          <summary><img class="guide-snowman" alt="" src="assets/seasonal/christmas/snowman-1.svg">눈싸움 규칙</summary>
+          <dl class="guide-keys" aria-label="눈싸움장 조작과 피해량">
+            <div>
+              <dt><kbd data-key-action="smallSnow">Z</kbd> 작은 눈덩이 던지기</dt>
+              <dd>명중 시 피해 +1</dd>
+            </div>
+            <div>
+              <dt><kbd data-key-action="bigSnow">F</kbd> 큰 눈덩이 굴리기</dt>
+              <dd>직격 시 피해 +10<br>스치면 피해 +5</dd>
+            </div>
+            <div>
+              <dt><kbd data-key-action="guard">Ctrl</kbd> 정면 방어</dt>
+              <dd>방어 성공 시 피해 없음</dd>
+            </div>
+          </dl>
+          <p><span data-guide="rules"></span> 결빙이 해제되면 2초 동안 무적 상태가 돼요.</p>
+        </details>
+        <details name="songhee">
+          <summary><img alt="" src="assets/seasonal/christmas/firebasket-1.svg">특수 공간 이용법</summary>
+          <p><strong>몸 녹이는 방</strong>에서는 피해가 0.3초마다 1점씩 줄어요.</p>
+          <p><strong>눈 뭉치는 방</strong>에서는 작은 눈덩이를 만들 수 있어요. 눈더미 앞에서 <kbd data-key-action="interact">E</kbd> 키를 한 번 눌러 주세요.</p>
+        </details>
+      </section>
+      <div id="detailTags" class="detail-tags"></div>
+      <div class="dialog-actions"><button id="detailClose" class="btn quiet">닫기</button></div>
+    </div>
+  </dialog>
 
   <dialog id="minigameDialog" aria-labelledby="minigameTitle">
     <div class="dialog-top"><h2 id="minigameTitle">게임</h2><button id="minigameClose" type="button" class="close-button" aria-label="게임 종료">×</button></div>

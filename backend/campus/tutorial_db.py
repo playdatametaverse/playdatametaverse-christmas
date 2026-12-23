@@ -59,11 +59,10 @@ def _participant(user_id, create=False):
     require(profile and profile.cohort.code != "unassigned", "참여 전 프로필과 기수를 확인해 주세요.")
     code = profile.cohort.code
     staff = profile.user.is_staff
-    role = {"ops-team": "OPERATOR", "manager-instructor": "MANAGER"}.get(code, "STUDENT")
     # DB-05 §3.1. Reuse the shared row if another login created it first.
     return locked.get_or_create(event_id=event, user_id=user_id, defaults={
-        "class_group_id": profile.cohort_id, "participant_role": "OPERATOR" if staff else role,
-        "role_source": "STAFF" if staff else "COHORT", "is_test": code == "test-account",
+        "class_group_id": profile.cohort_id, "participant_role": "OPERATOR" if staff else "STUDENT",
+        "is_test": code == "test-account",
     })[0]
 
 
@@ -97,8 +96,8 @@ def enter(user_id, connection):
         if end and p.tutorial_step != "COMPLETED":
             token = UUID(str(connection.player_id))
             if not p.tutorial_started_at:
-                p.tutorial_started_at = now
-                p.save(update_fields=["tutorial_started_at", "updated_at"])
+                Participant.objects.filter(pk=p.pk, user_id=p.user_id).update(
+                    tutorial_started_at=now, updated_at=now)
                 record(p, 1, token, now)
             elif not TutorialStepLog.objects.filter(event_id=p.event_id, user_id=user_id,
                                                      step_code="U01", action_uuid=token).exists():
@@ -120,7 +119,7 @@ def _local(p, conn, pose, data, now, end):
     validate_action(p.tutorial_step, op, pose, conn.panel)
     require(not conn.current)
     if op in ("manager", "guide", "intro"):
-        changed = Participant.objects.filter(pk=p.pk, tutorial_step=STEPS[index]).update(
+        changed = Participant.objects.filter(pk=p.pk, user_id=p.user_id, tutorial_step=STEPS[index]).update(
             tutorial_step=STEPS[index + 1], updated_at=now)
         require(changed == 1)
         p.tutorial_step = STEPS[index + 1]
@@ -201,7 +200,7 @@ def _accept_round(p, conn, data, response):
 
 
 def _fired(p, request_id):
-    return InventoryLedger.objects.filter(inventory__event_id=p.event_id, inventory__user_id=p.user_id,
+    return InventoryLedger.objects.filter(user_id=p.user_id, inventory__event_id=p.event_id, inventory__user_id=p.user_id,
                                           reason_code="SNOWBALL_FIRE", action_uuid=request_id).exists()
 
 
@@ -224,7 +223,7 @@ def _execute(domain, user_id, conn, pose, data):
             return state
         if op == "send" and data["id"] == state.get("registrationRequestId"):
             _validate_request(op, data, conn)
-            note = WishNote.objects.only("body", "nickname").get(pk=p.first_note_id)
+            note = WishNote.objects.only("body", "nickname").get(pk=p.first_note_id, author_user_id=p.user_id)
             require(note.body == data["body"].strip() and (note.nickname or "") == data.get("nickname", "").strip(),
                     "이미 다른 내용으로 처리한 요청 번호입니다.")
             return state

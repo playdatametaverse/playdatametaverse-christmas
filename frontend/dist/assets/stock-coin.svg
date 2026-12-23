@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<defs>
+<linearGradient id="gold" x2=".3" y2="1"><stop stop-color="#fffca6"/><stop offset=".42" stop-color="#ffcf3d"/><stop offset="1" stop-color="#ed780c"/></linearGradient>
+
+<path id="shine" d="M0 -7Q1 -1 6 0Q1 1 0 7Q-1 1 -6 0Q-1 -1 0 -7" fill="#fff"/>
+</defs>
+<g transform="rotate(12 24 24)">
+<circle cx="24" cy="26" r="20" fill="#bd540b" stroke="#79330f" stroke-width="2"/>
+<circle cx="24" cy="23" r="20" fill="url(#gold)" stroke="#fff3a1" stroke-width="1.6"/>
+<circle cx="24" cy="23" r="15" fill="#e6820a" stroke="#bd5608" stroke-width="1.5"/>
+<path d="M24 8L28 18L39 19L31 26L33 37L24 31L15 37L17 26L9 19L20 18Z" fill="url(#gold)" stroke="#fff6ad" stroke-linejoin="round" stroke-width="1.7"/>
+</g>
+<use href="#shine" x="9" y="10"/>
+</svg>

@@ -30,8 +30,8 @@
   function blocked(product,{unit_qty,price}){
     const room=product.limit-product.held;
     if(room<=0)return '보유 한도 도달';
-    if(state.balance<price)return `조각 ${count(price-state.balance)}개 부족`;
-    return room<unit_qty?`${product.name} ${room}${product.unit} 더 보유 가능`:'';
+    if(room<unit_qty)return `${product.name} ${room}${product.unit} 더 보유 가능`;
+    return state.balance<price?`조각 ${count(price-state.balance)}개 부족`:'';
   }
   function card(product){
     const root=document.createElement('li'),icon=document.createElement('span'),name=document.createElement('strong');

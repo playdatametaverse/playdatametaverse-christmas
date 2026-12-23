@@ -28,7 +28,7 @@ class GatewayTests(TreeTestCase):
         self.user = get_user_model().objects.create_user(username=uuid4().hex)
         self.member = Participant.objects.create(
             event_id=self.event, user=self.user, class_group=ClassGroup.objects.get(code="mlo-1"),
-            participant_role="STUDENT", role_source="COHORT", tutorial_step="NOTE_BOUGHT")
+            participant_role="STUDENT", tutorial_step="NOTE_BOUGHT")
         self.stock = Inventory.objects.create(event_id=self.event, user=self.user, note_count=1, snowball_count=980)
         self.window = OpenWindow.objects.create(event_id=self.event, phase="MAIN", window_no=1,
                                                 starts_at=self.at, ends_at=self.at + timedelta(hours=1))
@@ -58,7 +58,7 @@ class GatewayTests(TreeTestCase):
 
     def test_event_role_does_not_grant_moderation_privileges(self):
         self.member.participant_role = "OPERATOR"
-        self.member.save()
+        self.member.save(update_fields=["participant_role"])
         context = self.gateway.context(self.request, self.at)
         self.assertTrue(context.eligible)
         self.assertFalse(context.operator)
@@ -89,7 +89,7 @@ class GatewayTests(TreeTestCase):
         with self.assertRaisesRegex(Problem, "WINDOW_CLOSED"):
             Tree(closed, self.gateway, end).require_open()
         self.member.is_test = True
-        self.member.save()
+        self.member.save(update_fields=["is_test"])
         data = self.gateway.participation_inputs(self.ctx, "MAIN")
         self.assertEqual(data["roles"], {self.user.pk: "STUDENT"})
         self.assertEqual(data["student_total"], 86)
@@ -122,7 +122,7 @@ class GatewayTests(TreeTestCase):
     def test_purchase_step_required_even_with_stock(self):
         inventory = self._services()
         self.member.tutorial_step = "GAME01_DONE"
-        self.member.save()
+        self.member.save(update_fields=["tutorial_step"])
         result = self.tree_service.register(self.entry)
         self.assertEqual(result["result_code"], "TUTORIAL_STEP_INVALID")
         inventory.change_inventory.assert_not_called()
@@ -142,6 +142,12 @@ class GatewayTests(TreeTestCase):
         self.assertIsNone(self.member.first_note_id)
         self.assertEqual(self.member.tutorial_step, "NOTE_BOUGHT")
         self.assertEqual(wallet_balance(self.user), 20)
+
+    def test_first_reward_stops_at_the_snowball_limit(self):
+        self.assertEqual(self.tree_service.register(self.entry)["reward_status"], "DONE")
+        self.stock.refresh_from_db()
+        self.assertEqual(self.stock.snowball_count, 1000)
+        self.assertEqual(self.stock.ledger.get(reason_code="TUTORIAL_NOTE_REWARD").snowball_delta, 20)
 
     def test_delayed_reward_rolls_back_only_reward_and_replay_is_safe(self):
         from christmas.models import PendingResult
@@ -164,4 +170,4 @@ class GatewayTests(TreeTestCase):
                                                   source_uuid=result["note_uuid"],
                                                   request_uuid=result["request_uuid"], note=-1)
         inventory.change_inventory.assert_any_call(self.user, reason_code="TUTORIAL_NOTE_REWARD",
-                                                  source_uuid=result["note_uuid"], snowball=50)
+                                                  source_uuid=result["note_uuid"], snowball=20)

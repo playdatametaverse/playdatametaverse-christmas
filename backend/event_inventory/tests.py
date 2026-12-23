@@ -6,7 +6,8 @@ from django.db import connection, transaction
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
-from christmas.models import EventDefinition, Inventory, InventoryLedger, MarketOrder
+from christmas.models import EventDefinition, Inventory, InventoryLedger, MarketOrder, WishNote, WishTree
+from eventing.models import MapFloor, MapZone
 from points.service import grant_points, lock_wallet, spend_points, wallet_balance
 
 from . import service
@@ -22,7 +23,7 @@ class InventoryTests(TestCase):
 
     def order(self):
         now = timezone.now()
-        return MarketOrder.objects.create(inventory=service.ensure_inventory(self.user), request_uuid=uuid.uuid4(),
+        return MarketOrder.objects.create(user=self.user, inventory=service.ensure_inventory(self.user), request_uuid=uuid.uuid4(),
                                           product_code='NOTE', unit_qty=1, price=100, status='SUCCEEDED',
                                           received_at=now, decided_at=now).pk
 
@@ -81,11 +82,11 @@ class InventoryTests(TestCase):
         for bad in ({'source_uuid': 'abc'}, {'request_uuid': 'abc'}):
             self.assertCode('invalid_source', note=1, **bad)
         for reason_code, changes in (('SNOWBALL_FIRE', {'snowball': 1}), ('SNOWBALL_FIRE', {'note': -1}),
-                                     ('NOTE_USE', {'note': 1}), ('PURCHASE', {'note': -1}), ('PURCHASE', {'reserve': 1})):
+                                     ('NOTE_USE', {'note': 1}), ('PURCHASE', {'note': -1}), ('PURCHASE', {'snowball': -1})):
             self.assertCode('invalid_change', reason_code=reason_code, source_uuid=uuid.uuid4(), **changes)
 
     def test_craft_records_only_small_snowballs_once_per_action(self):
-        self.hold(snowball_count=850, snowball_reserve=10, big_snowball_count=5)
+        self.hold(snowball_count=850, big_snowball_count=5)
         action = uuid.uuid4()
         craft = dict(reason_code='SNOWBALL_CRAFT', source_uuid=action)
         entry, created = self.change(**craft, snowball=100)
@@ -97,28 +98,46 @@ class InventoryTests(TestCase):
         self.change(reason_code='SNOWBALL_CRAFT', source_uuid=uuid.uuid4(), snowball=50)
         self.assertCode('limit_exceeded', reason_code='SNOWBALL_CRAFT', source_uuid=uuid.uuid4(), snowball=1)
         row = service.ensure_inventory(self.user)
-        self.assertEqual((row.snowball_count, row.snowball_reserve, row.big_snowball_count), (1000, 10, 5))
+        self.assertEqual((row.snowball_count, row.big_snowball_count), (1000, 5))
         self.assertEqual(row.ledger.count(), 2)
 
     def test_craft_rejects_invalid_amounts_and_other_items(self):
-        for changes in (dict(snowball=-1), dict(snowball=0), dict(snowball=101), dict(reserve=1),
-                        dict(snowball=100, reserve=-1), dict(big_snowball=1), dict(note=1)):
+        for changes in (dict(snowball=-1), dict(snowball=0), dict(snowball=101),
+                        dict(big_snowball=1), dict(note=1)):
             self.assertCode('invalid_change', reason_code='SNOWBALL_CRAFT', source_uuid=uuid.uuid4(), **changes)
         self.assertFalse(InventoryLedger.objects.exists())
 
-    def test_snowball_limit_and_no_refill(self):
+    def test_snowball_limit_and_fire(self):
         self.hold(snowball_count=990)
         self.change(snowball=10)
         self.assertCode('limit_exceeded', snowball=1)
-        self.hold(snowball_reserve=1)
         shot = uuid.uuid4()
         fire = dict(reason_code='SNOWBALL_FIRE', source_uuid=shot)
-        self.assertCode('invalid_change', **fire, snowball=0, reserve=-1)
         first, _ = self.change(**fire, snowball=-1)
-        self.assertEqual((first.action_uuid, first.snowball_after, first.reserve_after), (shot, 999, 1))
+        self.assertEqual((first.action_uuid, first.snowball_after), (shot, 999))
         self.assertEqual(self.change(**fire, snowball=-1), (first, False))
         self.assertEqual(self.change(reason_code='SNOWBALL_FIRE', source_uuid=str(shot).upper(), snowball=-1), (first, False))
-        self.assertCode('invalid_change', reason_code='SNOWBALL_FIRE', source_uuid=uuid.uuid4(), reserve=-1)
+        self.hold(snowball_count=0)
+        self.assertCode('insufficient_inventory', reason_code='SNOWBALL_FIRE', source_uuid=uuid.uuid4(), snowball=-1)
+
+    def test_tutorial_reward_fills_only_the_room_left_and_counts_once(self):
+        zone = MapZone.objects.create(floor=MapFloor.objects.first(), code='reward-test', zone_type='CONTENT', name='홀')
+        tree = WishTree.objects.create(tree_uuid=uuid.uuid4(), event_id=EVENT, zone=zone, tree_code='t', tree_name='트리')
+        reward = lambda note, amount: self.change('TUTORIAL_NOTE_REWARD', note, snowball=amount)
+        for held, granted in ((0, 50), (980, 20), (1000, 0)):
+            with self.subTest(held=held):
+                self.user = get_user_model().objects.create_user(username=f'reward_{held}')
+                service.ensure_inventory(self.user)
+                Inventory.objects.filter(user=self.user).update(snowball_count=held)
+                note = WishNote.objects.create(tree=tree, topic_code='WISH', author_user=self.user, body='소원', page_no=1,
+                                               slot_no=1 + held // 50, request_uuid=uuid.uuid4(), received_at=timezone.now()).pk
+                entry, created = reward(note, granted)
+                self.assertEqual((created, entry.snowball_delta, entry.snowball_after), (True, granted, held + granted))
+                # There is less room on a retry, so the caller asks for less; the first reward stands.
+                self.assertEqual(reward(note, 0), (entry, False))
+                self.assertEqual(service.ensure_inventory(self.user).snowball_count, held + granted)
+        for amount in (-1, 51):
+            self.assertCode('invalid_change', reason_code='TUTORIAL_NOTE_REWARD', source_uuid=uuid.uuid4(), snowball=amount)
 
     def test_failed_change_also_restores_points(self):
         grant_points(self.user, 100, reason_code='TEST_GRANT', request_uuid=uuid.uuid4())

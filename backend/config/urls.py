@@ -3,9 +3,13 @@ from learning.views import learning_page
 
 from campus_control.views import freeze
 
-from christmas import closing
+from christmas import arcade, closing
 
 urlpatterns = [
+    path('api/christmas/arcade/start/', arcade.start),
+    path('api/christmas/arcade/<uuid:pk>/measure/', arcade.measure),
+    path('api/christmas/arcade/<uuid:pk>/finish/', arcade.finish),
+    path('api/christmas/arcade/<uuid:pk>/abort/', arcade.abort),
     path('accounts/event-exit/', closing.exit_page, name='event-exit'),
     path('api/christmas/results/', closing.results),
     path('api/christmas/results/<uuid:pk>/ack/', closing.acknowledge),
