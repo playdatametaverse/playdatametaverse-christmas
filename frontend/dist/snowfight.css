@@ -24,3 +24,51 @@
 }
 #snowHud:not([hidden]) ~ #toast{top:calc(var(--snow-top,16px) + 58px);z-index:7;background:#153e37;color:#fff9e6;border:1px solid #f7dca6;border-radius:13px;box-shadow:0 4px 12px #122e3940;pointer-events:none}
 #snowHud button:focus-visible{outline:2px solid #fff4bf;outline-offset:1px}
+
+/* 송희 매니저의 안내만 기존 시설 대화창 안에서 펼친다. */
+#detailDialog.songhee{
+  width:min(460px,calc(100vw - 24px));background:#fff8e9;border:3px solid #edcb89;
+  border-radius:24px;color:#153e37;word-break:keep-all;box-shadow:0 6px #672d27,0 20px 60px #102e2c55;
+}
+#detailDialog.songhee .dialog-top{
+  padding:22px 20px 22px 112px;
+  color:#fff9e9;border-bottom:3px solid #edcb89;
+  background:url("assets/seasonal/christmas/painted/manager-songhee-santa-v1.webp") 12px 5px / 94px auto no-repeat,
+    url("assets/seasonal/christmas/painted/wall-garland-v1.webp") right top / 90px auto no-repeat,
+    radial-gradient(circle at 14% 90%,#317165,transparent 46%),#103e37;
+}
+#detailDialog.songhee .eyebrow{color:#ffde99;font-size:10px;letter-spacing:1.5px}
+#detailDialog.songhee .close-button{flex:none;background:#fff9e9;color:#103e37}
+#detailDialog.songhee .dialog-content{padding:0 18px 18px}
+#detailDialog.songhee #detailText{margin:16px 0;color:#215249;text-align:center;font-size:17px;font-weight:750}
+#detailDialog.songhee .detail-tags{display:none}
+#detailDialog.songhee #detailClose{
+  margin-top:18px;width:100%;background:#a81f37;color:#fff8e8;border:1px solid #92162d;
+  border-radius:12px;box-shadow:0 3px #6a1425;font-weight:800;
+}
+#songheeGuides details{background:#fffefa;border:1px solid #dfcca2;border-radius:15px;box-shadow:0 2px #eaddbf}
+#songheeGuides details+details{margin-top:10px}
+#songheeGuides summary{display:flex;align-items:center;gap:12px;cursor:pointer;overflow:hidden;padding:5px 20px 5px 12px;font-weight:800;font-size:17px;border-radius:14px}
+#songheeGuides summary::-webkit-details-marker{display:none}
+#songheeGuides summary img{width:44px;height:54px;object-fit:contain;transform:translateY(-24px) scale(1.9)}
+#songheeGuides summary .guide-snowman{transform:translateY(-9px) scale(1.4)}
+#songheeGuides .guide-keys{margin:8px 18px 0;font-size:15px}
+#songheeGuides .guide-keys div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;padding:8px 0;border-bottom:1px solid #eee4cf}
+#songheeGuides .guide-keys dt{display:flex;align-items:center;gap:8px;font-weight:700}
+#songheeGuides .guide-keys dd{margin:0;text-align:right;line-height:1.5;font-weight:700;color:#98263a}
+#songheeGuides .guide-keys kbd{min-width:40px;text-align:center}
+#songheeGuides summary:after{content:"";width:8px;height:8px;border:solid #9f2439;border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 0 0 auto}
+#songheeGuides details[open] summary:after{transform:rotate(225deg);margin-top:4px}
+#songheeGuides summary:hover,#songheeGuides details[open] summary{background:#f9efd6}
+#songheeGuides summary:focus-visible{outline:3px solid #197465;outline-offset:1px}
+#songheeGuides p{color:#314f47;line-height:1.65;font-size:15px;margin:10px 18px}
+#songheeGuides p:last-child{margin-bottom:16px}
+#songheeGuides kbd{display:inline-block;background:#15493e;color:#fff9e9;font:700 13px system-ui;padding:2px 7px;border-radius:5px}
+@media(max-width:400px){
+  #detailDialog.songhee .dialog-top{padding:18px 12px 18px 96px}
+  #detailDialog.songhee .dialog-top h2{font-size:19px}
+  #detailDialog.songhee .eyebrow{letter-spacing:.6px}
+  #songheeGuides p,#songheeGuides .guide-keys{font-size:14px;margin-inline:12px}
+  #songheeGuides .guide-keys div{flex-direction:column;align-items:flex-start}
+  #songheeGuides .guide-keys dd{margin-left:48px;text-align:left}
+}

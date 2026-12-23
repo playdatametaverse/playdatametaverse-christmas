@@ -338,7 +338,7 @@
       window.CampusLearning?.stop?.();
     });
   }
-  function showDetail(item,{keyboard=false}={}){
+  function showDetail(item,{keyboard=false,guides}={}){
     if(player.combat?.frozen||isDialogOpen())return;
     if(item.id==='christmas-signature-tree'){
       if(nearby!==item||isDialogOpen()||!window.CampusWishTree?.near(D,player))return;
@@ -386,8 +386,10 @@
     if(item.toFloor&&(keyboard||item.confirmTransfer)){useStairs(item);return;}
     if(item.type==='noticeboard'){showBoard();communityUI.open();return;}
     if(item.type==='plaza-display'&&item.source==='menu'){showBoard();showMenuPhoto();return;}
+    dialog.classList.toggle('songhee',Boolean(guides));
+    window.CampusSnow.setGuides(guides);
     const r=D.rooms.find(r=>r.id===(item.roomId||item.id));
-    $('detailTitle').textContent=item.name;$('detailEyebrow').textContent=item.type==='manager'?'MANAGER':item.type?'FACILITY GUIDE':'SPACE GUIDE';
+    $('detailTitle').textContent=item.name;$('detailEyebrow').textContent=guides?'SNOWBALL ARENA':item.type==='manager'?'MANAGER':item.type?'FACILITY GUIDE':'SPACE GUIDE';
     $('detailText').textContent=item.description||r?.description||'캠퍼스 안에 배치된 '+item.name+'입니다. 캐릭터로 가까이 이동해 공간을 둘러보세요.';
     const photo=item.photo??item.imageUrl??r?.photo;$('detailImage').hidden=!photo;if(photo){$('detailImage').src=photo;$('detailImage').alt=item.name+' 참고 사진';}else $('detailImage').removeAttribute('src');
     $('detailTags').replaceChildren();for(const label of item.tags||r?.tags||[]){const e=document.createElement('span');e.textContent=label;$('detailTags').append(e);}
@@ -401,7 +403,8 @@
       if(typeof result?.dialogue!=='string'||typeof result.managerName!=='string')throw new Error('인사 내용을 불러오지 못했어요.');
       if(silent)return result;
       managerGreetingPending=false;
-      showDetail({...item,action:undefined,name:result.managerName,description:result.dialogue});
+      const guides=item.id==='manager-songhee' ? (result.guides ?? {}) : null;
+      showDetail({...item,action:undefined,name:result.managerName,description:result.dialogue},{guides});
     }catch(error){if(silent)throw error;toast(error.message);}finally{managerGreetingPending=false;}
   }
   function showBoard(){
@@ -521,7 +524,7 @@
   });
   $('exitNo').onclick=cancelExit;$('exitYes').onclick=confirmExit;
   exitDialog.addEventListener('cancel',e=>{e.preventDefault();cancelExit();});
-  dialog.addEventListener('click',e=>{const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();});
+  dialog.addEventListener('click',e=>{if(e.target!==dialog)return;const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();});
   dialog.addEventListener('close',()=>{keys.clear();presence.setInput([]);canvas.focus({preventScroll:true});});
   $('interactionPrompt').querySelector('button').onclick=()=>nearby&&showDetail(nearby);
   // 이미지 주소·이름이 같으면 다시 넣지 않는다(계획 5단계)
