@@ -26,6 +26,7 @@ from campus_control.service import async_state as freeze_state
 from .interest import InterestView, SpatialIndex
 from .motion import CLASSROOM_TRANSITION_DELAY, MotionController, ControlError, World, geometry, world
 from . import tutorial_runtime
+from christmas.access import MESSAGE, restricted
 from .positions import DIRECTIONS, FLOOR_BOUNDS, position_snapshot, save_position, validate_position
 from .chat_tokens import issue_actor_token
 from .socket_lifecycle import CleanupWebsocketConsumer
@@ -267,7 +268,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
         self.platform_session_uuid = await socket_db.run(ensure_platform_session, self.user, fresh_session)
         self.session_group = session_registry.session_group(self.session_key)
         self.player_id = uuid4().hex
-        self.arena = snow_arena.Arena(self.user.pk, self.session_user)
+        self.arena = snow_arena.Arena(self.user.pk, self.session_user, event_user=self.user)
         self.last_seen = time.monotonic()
         self.last_move = 0
         self.last_jump = -math.inf
@@ -281,7 +282,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
             position = recent
             self.position_dirty, self.position_changed_at = True, live[1]
         tutorial_locked = False
-        if self.server_control and tutorial_runtime.enabled():
+        if self.server_control and tutorial_runtime.enabled() and not restricted(self.user):
             backend = tutorial_runtime.backend()
             self.tutorial_connection = backend.open_connection(self.player_id, self.platform_session_uuid)
             try:
@@ -713,6 +714,9 @@ class CampusConsumer(CleanupWebsocketConsumer):
         arguments = data.get("data", {})
         if not isinstance(arguments, dict):
             return
+        if action in {"tutorial", "arena_ack", "snow_inventory", "snow_pack_start", "snow_pack_cancel", "study_enter"} and restricted(self.user):
+            await self.send_packet({"type": "control_result", "requestId": request_id, "error": MESSAGE})
+            return
         if self.logout_prepared and action != "prepare_logout":
             await self.send_packet({"type": "control_result", "requestId": request_id,
                                     "error": "로그아웃 처리 중입니다."})
@@ -763,6 +767,8 @@ class CampusConsumer(CleanupWebsocketConsumer):
                     await self.touch_activity(wait=False)
                     return
                 if action == "tutorial" and tutorial_runtime.enabled():
+                    if not getattr(self, "tutorial_connection", None):
+                        raise ControlError("새로고침 후 참여해 주세요.")
                     result = await socket_db.run(tutorial_runtime.backend().dispatch, self.user.pk, self.tutorial_connection,
                                                  self.controller.pose.copy(), arguments)
                     self.controller.tutorial_locked = result["step"] != "COMPLETED"

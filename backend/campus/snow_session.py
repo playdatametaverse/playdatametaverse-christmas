@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 from django.db import DatabaseError
 from django.conf import settings
+from christmas.access import restricted
 from redis.exceptions import RedisError
 
 from . import snowball, snowball_inventory as stock, socket_db
@@ -55,6 +56,8 @@ class SnowSession:
         return True
 
     async def recover_inventory(self):
+        if restricted(getattr(self.socket, "user", None)):
+            return
         if (self.paused or self.counts is not None or not settings.SNOW_ARENA_EVENT_UUID
                 or time.monotonic() < self.retry_at):
             return
@@ -162,6 +165,9 @@ class SnowSession:
             raise ControlError("눈덩이 재고를 확인하지 못했어요.") from exc
 
     async def fire(self, aim, guarding):
+        if restricted(getattr(self.socket, "user", None)):
+            self.held.clear()
+            return
         s = self.socket
         now = time.monotonic()
         if now > self.until:
