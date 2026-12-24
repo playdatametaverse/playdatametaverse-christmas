@@ -72,3 +72,28 @@
   #songheeGuides .guide-keys div{flex-direction:column;align-items:flex-start}
   #songheeGuides .guide-keys dd{margin-left:48px;text-align:left}
 }
+
+#snowRank{
+  position:absolute;right:16px;top:calc(var(--snow-top,16px) + 60px);z-index:6;
+  color:#fff9e6;background:linear-gradient(#184f45f7,#082f2cf7);
+  border:2px solid #ffdfa1;border-radius:16px;box-shadow:0 3px #58312d,0 5px 14px #12333333;
+  font:700 13px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;
+}
+#snowHud[hidden]+#snowRank,body.wish-active #snowRank{display:none}
+#snowRank summary{cursor:pointer;padding:9px 13px;user-select:none;touch-action:manipulation}
+#snowRank summary:focus-visible{outline:2px solid white;border-radius:14px}
+#snowMine{color:#ffdf94;margin-left:10px}
+#snowRank ol{margin:0 12px 6px;padding:0;width:174px;border-top:1px solid #ffdfa155}
+#snowRank ol:empty:after{content:'첫 연속 킬에 도전하세요!';display:block;padding:10px 0;text-align:center;color:#c8e3dd;font-size:12px}
+#snowRank li{display:grid;grid-template-columns:30px 1fr auto;gap:6px;padding:5px 0}
+#snowRank li span:nth-child(2){overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#snowRank li span:last-child,#snowRank li:first-child{color:#ffdf94}
+@media(max-width:900px),(max-height:500px){
+  #snowRank{right:8px;top:calc(var(--snow-top,16px) + 52px);font-size:12px}
+  #snowRank summary{padding:7px 10px}
+  #snowRank ol{max-height:30vh;overflow:auto;width:150px}
+}
+.touch-campus #snowRank ol{
+  max-height:clamp(28px,calc(100dvh - var(--snow-top,16px) - 104px - 2.8 * var(--pad) - var(--edge)),138px);
+  overflow:auto;overscroll-behavior:contain;
+}

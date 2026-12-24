@@ -21,7 +21,27 @@
     const column = actor.moving ? (Number.isInteger(actor.stairFrame) ? actor.stairFrame : Math.floor(elapsed / cadence) % 4) : (row === 1 || row === 2 ? 4 : 1);
     return {row, column};
   }
-  function draw(ctx, actor, t) {
+  // Cache the outlined pose, not a canvas per player or animation tick.
+  const outlines=new Map();
+  function outlined(image,key,sx,sy,w,h,color){
+    let sprite=outlines.get(key);
+    if(sprite)return sprite;
+    sprite=document.createElement('canvas');
+    sprite.width=sprite.height=144;
+    const g=sprite.getContext('2d');
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4;
+      g.drawImage(image,sx,sy,w,h,8+Math.round(4*Math.cos(a)),8+Math.round(4*Math.sin(a)),128,128);
+    }
+    g.globalCompositeOperation='source-in';
+    g.fillStyle=color;g.fillRect(0,0,144,144);
+    g.globalCompositeOperation='source-over';
+    g.drawImage(image,sx,sy,w,h,8,8,128,128);
+    if(outlines.size>=128)outlines.delete(outlines.keys().next().value);
+    outlines.set(key,sprite);
+    return sprite;
+  }
+  function draw(ctx, actor, t, outline) {
     if(window.CampusSwing?.drawBody(ctx,actor,t))return true;
     const id=resolve(actor.avatar),guarding=actor.guarding===true;
     const idleImage=idleImages.get(id);
@@ -32,7 +52,11 @@
     const sourceWidth=guarding?image.naturalWidth/5:frameSize,sourceHeight=guarding?image.naturalHeight/4:frameSize;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(image, column * sourceWidth, row * sourceHeight, sourceWidth, sourceHeight,
+    if(outline){
+      const key=[id,guarding?'guard':idle?'idle':'walk',row,column,outline].join('/');
+      const sprite=outlined(image,key,column*sourceWidth,row*sourceHeight,sourceWidth,sourceHeight,outline);
+      ctx.drawImage(sprite,-22.5,-41.25,45,45);
+    }else ctx.drawImage(image, column * sourceWidth, row * sourceHeight, sourceWidth, sourceHeight,
       -size / 2, -124 / frameSize * size, size, size);
     ctx.restore();
     return true;

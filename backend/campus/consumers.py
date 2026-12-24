@@ -22,6 +22,7 @@ from accounts.session_policy import check_session
 from eventing.events import ensure_platform_session, record_floor_transfer, touch_platform_session
 from . import cluster, session_registry, snowball, socket_db, snow_arena
 from .snow_session import SnowSession
+from .snow_combat import StreakBoard
 from campus_control.service import async_state as freeze_state
 from .interest import InterestView, SpatialIndex
 from .motion import CLASSROOM_TRANSITION_DELAY, MotionController, ControlError, World, geometry, world
@@ -37,6 +38,7 @@ class CampusRoom:
 
     def __init__(self):
         self.players = {}
+        self.streak_board = StreakBoard()
         self.channels = {}
         self.interiors = set()
         self.sessions = {}
@@ -566,13 +568,19 @@ class CampusConsumer(CleanupWebsocketConsumer):
 
     async def send_control_state(self, only_changes=False):
         controller, interior = self.controller, self.controller.interior
-        key = (self.snow.counts, self.snow.pack, tuple(self.state.items()), tuple(controller.pose.items()), self.arena.notice, self.arena.wait_release,
+        board = None
+        if self.arena.visit:
+            board = room.streak_board.snapshot(self.everyone, self.player_id, time.monotonic())
+        key = (board, self.snow.counts, self.snow.pack, tuple(self.state.items()), tuple(controller.pose.items()), self.arena.notice, self.arena.wait_release,
                interior and (interior["subject"], tuple(interior["actor"].items())))  # 화면에 실리는 것의 바탕: 내 상태·서버 판정 위치·교실
         cooling = bool(interior) and time.monotonic() - controller.last_classroom_transition < CLASSROOM_TRANSITION_DELAY
         if only_changes and key == getattr(self, "control_key", None) and not cooling:
             return False  # 화면에 보일 것이 그대로다(가만히 있는 사람, 계획 1b). 교실 출입 대기 시간은 줄어드는 동안 계속 보낸다
+        rank_changed = not self.control_key or self.control_key[0] != board
         self.control_key = key
         packet = self.controller.snapshot()
+        if board and rank_changed:
+            packet["snowRank"] = board
         packet["snow"] = {"inventory": self.snow.counts, "packing": bool(self.snow.pack),
                           "nearPile": self.snow.near_pile()}
         packet["arena"] = {"zone": snow_arena.zone(controller.pose), "status": self.arena.notice,
@@ -896,7 +904,7 @@ class CampusConsumer(CleanupWebsocketConsumer):
             if not room.players:
                 await room.cluster.moved([])
         in_background(snowball.fly(shot, self.everyone, room.cluster, emit, self.event_end))
-        await emit(shot)
+        await emit({k: v for k, v in shot.items() if k != "_shooter"})
 
     def jump_scope(self):
         interior = self.controller.interior
