@@ -1,3 +1,5 @@
+/* Avoid automatic zoom when iOS focuses the editable chat field. */
+.touch-campus .chat-rich-input,.touch-campus .chat-compose input{font-size:16px}
 html:not(.touch-campus) #touchDisplay,#touchDisplay [hidden]{display:none}
 /* Leave map taps available everywhere except on the actual controls. */
 html.touch-campus .map-shell>.map-footer:not(.classroom-footer),
@@ -5,7 +7,7 @@ html.touch-campus .map-shell>.map-footer:not(.classroom-footer),
 .touch-campus .map-shell[data-chat-editing=false] .chat-panel:has(#chatEmpty:not([hidden])),
 .touch-campus #interactionPrompt,.touch-campus #snowHud #snowPack,
 #touchControls[hidden],#touchControls [hidden]{display:none!important}
-.touch-campus .map-shell>.viewport{height:100%;bottom:0}
+.touch-campus .map-shell>.viewport{height:100%;bottom:0;touch-action:manipulation}
 .touch-campus .map-shell[data-chat-editing=false] .chat-panel{
   pointer-events:none;bottom:calc(2.25 * var(--pad) + var(--edge) + 14px);overflow:hidden
 }

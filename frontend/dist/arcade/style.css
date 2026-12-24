@@ -4,7 +4,13 @@ html,body{background:transparent;overflow:hidden;margin:0;font:700 16px/1.4 -app
 button{font:inherit;letter-spacing:-.025em;color:inherit;cursor:pointer;border:0;touch-action:manipulation}
 button:focus-visible{outline:3px solid #ffcd44;outline-offset:2px}
 button:disabled{cursor:default}
-#modal{width:min(96vw,145dvh,1280px);max-width:none;max-height:none;aspect-ratio:3/2;container-type:inline-size;overflow:visible;background:transparent;color:white;isolation:isolate;--x:0%;--y:0%;--accent:#ffd474;--ink:#51210b}
+/* WebKit can collapse a dialog whose children are all absolutely positioned. */
+#modal{
+  --game-width:min(96vw,145vh,1280px);
+  width:var(--game-width);height:calc(var(--game-width) * 2 / 3);
+  max-width:none;max-height:none;
+  container-type:inline-size;overflow:visible;background:transparent;color:white;isolation:isolate;--x:0%;--y:0%;--accent:#ffd474;--ink:#51210b}
+@supports(height:100dvh){#modal{--game-width:min(96vw,145dvh,1280px)}}
 #modal[data-n="2"]{--x:100%;--accent:#a1ffcb;--ink:#084732}
 #modal[data-n="3"]{--y:100%;--accent:#c5dfff;--ink:#172562}
 #modal[data-n="4"]{--x:100%;--y:100%;--accent:#a4faff;--ink:#034352}
