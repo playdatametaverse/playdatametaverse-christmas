@@ -1,5 +1,6 @@
 import threading
 import uuid
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.db import connection, transaction
@@ -59,6 +60,18 @@ class InventoryTests(TestCase):
         self.hold(big_snowball_count=96)
         self.assertCode('limit_exceeded', big_snowball=5)
         self.assertEqual(self.counts(), (100, 96))
+
+    def test_lower_limit_only_blocks_increases_to_that_item(self):
+        self.hold(snowball_count=2, big_snowball_count=75)
+        # Simulate a movement server still using the previous 25-item limit.
+        with patch.dict(service.ITEMS, big_snowball=('big_snowball_count', '큰 눈덩이', 25)):
+            small, _ = self.change('SNOWBALL_FIRE', uuid.uuid4(), snowball=-1)
+            big, _ = self.change('BIG_SNOWBALL_FIRE', uuid.uuid4(), big_snowball=-1)
+            self.assertEqual((small.snowball_after, small.big_snowball_after), (1, 75))
+            self.assertEqual((big.snowball_after, big.big_snowball_after), (1, 74))
+            self.change(note=1)
+            self.assertCode('limit_exceeded', big_snowball=1)
+            self.assertEqual(self.counts(), (1, 74))
 
     def test_cannot_use_more_than_held(self):
         self.assertCode('insufficient_inventory', reason_code='NOTE_USE', note=-1)
