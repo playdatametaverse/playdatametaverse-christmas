@@ -140,7 +140,7 @@ def _write(user, inventory, reason_code, source, source_uuid, request_uuid, delt
         after[item] = getattr(inventory, field) + deltas[item]
         if after[item] < 0:
             raise InventoryError(f'{label} 수량이 부족합니다.', 'insufficient_inventory', 409)
-        if after[item] > limit:
+        if deltas[item] > 0 and after[item] > limit:
             raise InventoryError(f'{label} 보유 한도({limit:,})를 넘습니다.', 'limit_exceeded', 409)
     Inventory.objects.filter(pk=inventory.pk, user=user).update(
         updated_at=timezone.now(), **{ITEMS[item][0]: count for item, count in after.items()})
