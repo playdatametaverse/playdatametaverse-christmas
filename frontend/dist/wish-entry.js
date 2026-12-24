@@ -116,7 +116,8 @@
     frame = document.createElement('iframe');
     frame.title = '소원 트리';
     frame.style.cssText = 'display:block;width:100%;height:100%;border:0';
-    frame.src = new URL('wish-tree.html?v=quest-1', root);
+    // 맵을 열어 둔 채 배포돼도 재진입 시 HTML만 새로 받고, 하위 파일은 각 버전의 캐시를 사용한다.
+    frame.src = new URL('wish-tree.html?v=' + Date.now(), root);
     modal.replaceChildren(frame);
     modal.addEventListener('close', onHostClose);
     modal.addEventListener('cancel', cancel);
