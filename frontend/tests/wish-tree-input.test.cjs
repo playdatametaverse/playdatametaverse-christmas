@@ -28,6 +28,31 @@ function writer() {
   return {text, nick, input, draft, context, get, rewardAmount:context.rewardAmount, len: get('len'), send: get('send')};
 }
 
+test('이전 HTML에 진행 표시나 숫자 요소가 없어도 소원트리 갱신을 막지 않는다', () => {
+  const {context, get} = writer();
+  for (const missing of [['questProgress', 'questRatio'], ['questProgress'], ['questRatio']]) {
+    context.document.getElementById = id => missing.includes(id) ? null : get(id);
+    for (const count of [null, 1, 5]) {
+      assert.doesNotThrow(() => context.updateQuestProgress(count));
+      if (!missing.includes('questProgress')) assert.equal(get('questProgress').hidden, true);
+    }
+  }
+});
+
+test('메인퀘스트는 서버에서 확인한 0~4장만 표시하고 5장 이상 또는 집계 누락 시 숨긴다', () => {
+  const {context, get} = writer();
+  for (const n of [0, 1, 2, 3, 4, 4]) {
+    context.updateQuestProgress(n);
+    assert.equal(get('questProgress').hidden, false);
+    assert.equal(get('questRatio').textContent, '('+n+'/5)');
+  }
+  for (const n of [5, 6, undefined, null, -1, 1.5, '2']) {
+    context.updateQuestProgress(n);
+    assert.equal(get('questProgress').hidden, true);
+    assert.equal(get('questRatio').textContent, '');
+  }
+});
+
 test('등록 결과 복구 시 잔량은 맵으로 전달하고 트리에는 결과와 지급량만 표시한다', async () => {
   const {context, get} = writer();
   const wallet = {note_count:3, shard_balance:90};

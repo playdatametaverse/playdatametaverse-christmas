@@ -494,6 +494,53 @@ class RegistrationTests(TreeTestCase):
     def record_first(self, ctx, note_id):
         self.gateway.first_note_id.return_value = note_id
 
+    def test_my_note_count_tracks_saved_notes_not_attempts_or_inventory(self):
+        self.assertEqual(self.service.overview()["my_note_count"], 0)
+        saved = self.service.register(self.entry)
+        self.assertEqual(saved["my_note_count"], 1)
+        self.assertEqual(self.service.register(self.entry)["my_note_count"], 1)
+        self.gateway.wallet.return_value["note_count"] = 0
+        refused = self.service.register(dict(self.entry, request_uuid=str(uuid4())))
+        self.assertEqual((refused["result_code"], refused["my_note_count"]), ("NO_PAPER", 1))
+        self.assertEqual(self.service.result(saved["request_uuid"])["my_note_count"], 1)
+
+    def test_quest_count_failure_does_not_block_reading_or_registration(self):
+        def unavailable(**kwargs):
+            transaction.set_rollback(True)
+            raise IntegrityError("count failed")
+
+        with self.assertLogs("wish_tree.services", level="WARNING"), patch.object(
+                Note.objects, "filter", side_effect=unavailable):
+            self.assertIsNone(self.service.overview()["my_note_count"])
+            result = self.service.register(self.entry)
+            self.assertIsNone(result["my_note_count"])
+            self.assertEqual(result["status"], "DONE")
+        self.assertEqual(self.service.page("WISH", 1)["items"][0]["note_uuid"], result["note_uuid"])
+        self.assertEqual(self.service.result(result["request_uuid"])["my_note_count"], 1)
+        self.gateway.consume_note.assert_called_once()
+
+    def test_my_note_count_spans_topics_pages_and_visibility_for_this_account(self):
+        self.service.register(self.entry)  # 익명
+
+        def add(slot, author_id=self.ctx.user, **fields):
+            Note.objects.create(tree_id=self.tree, author_id=author_id,
+                                topic_code="CHEER", page_no=2, slot_no=slot, received_at=now(),
+                                request_uuid=uuid4(), body="힘내세요", nickname="눈꽃", **fields)
+
+        add(1)
+        add(2, visibility="HIDDEN")
+        add(3, visibility="DELETED")
+        add(4, author_id=self.new_user())
+        add(5, is_sample=True)
+        add(6, abnormal_confirmed_at=now())
+        other_event = create_season("test:other-quest")
+        call_command("setup_wish_tree", event_uuid=other_event, stdout=Mock())
+        Note.objects.create(tree=WishTree.objects.get(event_id=other_event), author_id=self.ctx.user,
+                            topic_code="WISH", page_no=1, slot_no=1, received_at=now(),
+                            request_uuid=uuid4(), body="지난 행사 쪽지")
+        response = self.call_api(urls.overview)
+        self.assertEqual(json.loads(response.content)["my_note_count"], 4)
+
     def test_first_topic_only_and_no_read_until_first_registration(self):
         rejected = self.service.register(dict(self.entry, topic_code="CHEER"))
         self.assertEqual(rejected["result_code"], "FIRST_TOPIC_ONLY")
