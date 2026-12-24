@@ -51,14 +51,14 @@ class InventoryTests(TestCase):
         self.assertEqual(self.counts(), (0, 5))
 
     def test_limits_block_the_whole_change(self):
-        self.hold(note_count=99, big_snowball_count=20)
+        self.hold(note_count=99, big_snowball_count=95)
         self.change(note=1)
         self.change(big_snowball=5)
-        self.assertEqual(self.counts(), (100, 25))
+        self.assertEqual(self.counts(), (100, 100))
         self.assertCode('limit_exceeded', note=1)
-        self.hold(big_snowball_count=21)
+        self.hold(big_snowball_count=96)
         self.assertCode('limit_exceeded', big_snowball=5)
-        self.assertEqual(self.counts(), (100, 21))
+        self.assertEqual(self.counts(), (100, 96))
 
     def test_cannot_use_more_than_held(self):
         self.assertCode('insufficient_inventory', reason_code='NOTE_USE', note=-1)
