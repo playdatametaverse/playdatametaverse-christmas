@@ -1,0 +1,71 @@
+html:not(.touch-campus) #touchDisplay,#touchDisplay [hidden]{display:none}
+/* Leave map taps available everywhere except on the actual controls. */
+html.touch-campus .map-shell>.map-footer:not(.classroom-footer),
+.touch-campus .campus-snb-toggle kbd,
+.touch-campus .map-shell[data-chat-editing=false] .chat-panel:has(#chatEmpty:not([hidden])),
+.touch-campus #interactionPrompt,.touch-campus #snowHud #snowPack,
+#touchControls[hidden],#touchControls [hidden]{display:none!important}
+.touch-campus .map-shell>.viewport{height:100%;bottom:0}
+.touch-campus .map-shell[data-chat-editing=false] .chat-panel{
+  pointer-events:none;bottom:calc(2.25 * var(--pad) + var(--edge) + 14px);overflow:hidden
+}
+.touch-campus .map-shell .board-shortcut{bottom:calc(155px + env(safe-area-inset-bottom))}
+.touch-campus{
+  --pad:clamp(48px,min(14vw,15dvh),66px);
+  --edge:max(14px,env(safe-area-inset-bottom));
+}
+.touch-campus .map-shell[data-chat-editing=false] .chat-history{height:clamp(46px,12dvh,105px)}
+.touch-campus #noticeNotificationsOpen{
+  left:calc(50% + 32px);right:auto;bottom:var(--edge);width:44px;height:44px;border-radius:50%;
+  background:linear-gradient(#236251,#093a35);color:#ffdf9a;border:2px solid #ffda95;box-shadow:0 3px #502a2a
+}
+.touch-campus #noticeNotificationsOpen svg{width:22px;height:22px}
+#touchControls{
+  position:absolute;inset:0;z-index:7;pointer-events:none;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none
+}
+#touchControls button{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  width:var(--pad);height:var(--pad);padding:0;pointer-events:auto;touch-action:none;
+  color:#fff9e7;background:linear-gradient(#236251ed,#093a35f2);border:2px solid #ffda95;
+  box-shadow:inset 0 0 0 2px #09342f99,0 3px #502a2a,0 5px 12px #092e3845;
+  font:800 clamp(11px,1.6vw,13px)/1.15 system-ui,sans-serif;border-radius:50%;white-space:nowrap;
+  -webkit-tap-highlight-color:transparent
+}
+#touchControls button>*{pointer-events:none}
+#touchControls button.pressed:not(.touch-stick){filter:brightness(1.25);transform:translateY(2px)}
+#touchControls button:disabled{opacity:.55}
+#touchControls svg{width:21px;height:21px;fill:none;stroke:#ffdf9a;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+#touchControls .touch-stick{
+  position:absolute;left:max(21px,env(safe-area-inset-left));bottom:calc(var(--edge) + 6px);
+  width:calc(2.25 * var(--pad));height:calc(2.25 * var(--pad));
+  background:radial-gradient(circle,#173d3877 48%,#0c3c36a6 49%);
+  border-color:#ffe7a9cb;box-shadow:inset 0 0 0 4px #143d3659,0 3px 10px #092e3833
+}
+.touch-stick::before{content:"";position:absolute;inset:6%;border-radius:50%;background:repeating-conic-gradient(from -3deg,#fff4c9 0deg 6deg,transparent 6deg 45deg);mask:radial-gradient(circle,transparent 59%,black 60%)}
+.touch-stick i{width:40%;height:40%;border-radius:50%;background:linear-gradient(#fff9de,#f0c277);box-shadow:0 3px 5px #002e3499,inset 0 0 0 3px #fff2cb}
+.touch-actions{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:var(--edge)}
+.touch-actions button{position:absolute;bottom:0;right:0}
+#touchControls [data-pad=z]{width:calc(1.55 * var(--pad));height:calc(1.55 * var(--pad));background:linear-gradient(#c73147,#841932);box-shadow:inset 0 0 0 3px #75132a,0 4px #512327,0 6px 12px #092e3855}
+.touch-actions img{width:48%;height:48%}
+#touchControls [data-pad=f]{right:calc(1.78 * var(--pad))}
+#touchControls [data-pad=guard]{right:calc(1.36 * var(--pad));bottom:calc(1.23 * var(--pad))}
+#touchControls [data-pad=jump]{right:calc(.12 * var(--pad));bottom:calc(1.78 * var(--pad))}
+#touchControls .touch-use{
+  bottom:calc(3 * var(--pad));width:auto;height:44px;padding:0 14px 0 8px;border-radius:24px;
+  flex-direction:row;gap:7px;background:#103f37;font-size:14px
+}
+.touch-use b{background:#a71d36;border:1px solid #ffd28b;padding:4px 7px;border-radius:8px}
+.touch-tools{position:absolute;bottom:var(--edge);left:calc(50% - 76px);display:flex;gap:10px}
+#touchControls .touch-tools button{width:44px;height:44px}
+@media(max-width:520px){
+  .touch-tools,.touch-campus #noticeNotificationsOpen{left:max(16px,env(safe-area-inset-left));bottom:calc(var(--edge) + 3 * var(--pad))}
+  .touch-campus #noticeNotificationsOpen{margin-left:108px}
+  .touch-campus .map-shell[data-chat-editing=false] .chat-panel{bottom:calc(var(--edge) + 3 * var(--pad) + 54px)}
+  .touch-campus .map-shell[data-chat-editing=false] .chat-history{height:50px}
+}
+@media(max-height:440px){
+  .touch-campus .campus-snb-toggle{top:30%}
+  .touch-campus .map-shell[data-chat-editing=false] .chat-heading{display:none}
+  .touch-campus .map-shell[data-chat-editing=false] .chat-panel{left:42px;width:200px}
+}

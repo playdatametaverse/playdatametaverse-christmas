@@ -50,10 +50,11 @@
   const tabHint=document.createElement('kbd');tabHint.textContent='Tab';toggle.append(tabHint);shell.prepend(panel,toggle);
   let open=true;
   try{const saved=localStorage.getItem('campus.snb.open');if(saved!==null)open=saved==='true';else open=innerWidth>700;}catch(_){open=innerWidth>700;}
+  if(window.CampusTouch.enabled())open=false;
   function setOpen(next){
     open=next;shell.dataset.snbOpen=String(open);toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'사이드 메뉴 왼쪽으로 접기':'사이드 메뉴 오른쪽으로 펼치기');toggle.title=open?'Tab · 사이드 메뉴 접기':'Tab · 사이드 메뉴 펼치기';
     panel.inert=!open;panel.setAttribute('aria-hidden',String(!open));if(!open)window.CampusApp?.quickTravelMenu?.close();
-    try{localStorage.setItem('campus.snb.open',String(open));}catch(_){}
+    if(!window.CampusTouch.enabled())try{localStorage.setItem('campus.snb.open',String(open));}catch(_){}
   }
   toggle.addEventListener('click',()=>{setOpen(!open);document.getElementById('mapCanvas')?.focus({preventScroll:true});});
   toggle.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' ')event.stopPropagation();});
