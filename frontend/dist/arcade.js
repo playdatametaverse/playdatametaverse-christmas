@@ -35,11 +35,11 @@
       const dialog = document.createElement('dialog');
       dialog.classList.add('arcade-modal');
       dialog.setAttribute('aria-label', item.name);
-      dialog.style.cssText = 'width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#06172cab;overflow:hidden';
+      dialog.style.cssText = 'width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#06172cab;overflow:hidden';
       const frame = document.createElement('iframe');
       frame.title = item.name;
       frame.style.cssText = 'display:block;border:0;width:100%;height:100%';
-      frame.src = 'arcade/index.html?v=live2#' + (item.index + 1);
+      frame.src = 'arcade/index.html?v=fit3#' + (item.index + 1);
       frame.onload = () => frame.focus();
       dialog.addEventListener('cancel', e => { e.preventDefault(); close(); });
       dialog.append(frame);
