@@ -96,11 +96,11 @@ class EventTableTests(TestCase):
     def test_inventory_limits(self):
         def change(**values):
             m.Inventory.objects.filter(pk=self.inventory.pk).update(**values)
-        change(note_count=100, snowball_count=1000, big_snowball_count=25)
+        change(note_count=100, snowball_count=1000, big_snowball_count=100)
         for field, value, name in (("note_count", 101, "note_range"), ("note_count", -1, "note_range"),
                                    ("snowball_count", 1001, "snowball_range"),
                                    ("snowball_count", -1, "snowball_range"),
-                                   ("big_snowball_count", 26, "big_range"),
+                                   ("big_snowball_count", 101, "big_range"),
                                    ("big_snowball_count", -1, "big_range")):
             self.blocked("event_inventory_" + name, change, **{field: value})
         self.blocked("event_inventory_user_unique", m.Inventory.objects.create, event=self.event, user=self.user)
@@ -175,7 +175,7 @@ class EventTableTests(TestCase):
         self.blocked("event_ledger_adjust_reason", self.ledger, reason_code="ADJUSTMENT", adjust_reason=" ")
         self.blocked("event_ledger_adjust_reason", self.ledger, reason_code="NOTE_USE", note=note, adjust_reason="x")
         self.blocked("event_ledger_after_range", self.ledger, reason_code="NOTE_USE", note=note, note_after=101)
-        self.blocked("event_ledger_after_range", self.ledger, reason_code="NOTE_USE", note=note, big_snowball_after=26)
+        self.blocked("event_ledger_after_range", self.ledger, reason_code="NOTE_USE", note=note, big_snowball_after=101)
 
     def test_game_play(self):
         play = self.play()

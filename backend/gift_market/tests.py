@@ -54,16 +54,16 @@ class MarketTests(TestCase):
 
     def test_limits_never_sell_part_of_a_unit(self):
         self.fund(1000)
-        self.hold(note_count=99, big_snowball_count=20)
+        self.hold(note_count=99, big_snowball_count=95)
         self.assertEqual((self.buy().status_code, self.buy('BIG_SNOWBALL', unit_qty=5).status_code), (201, 201))
-        self.assertEqual(self.state(), (850, 100, 25))
+        self.assertEqual(self.state(), (850, 100, 100))
         self.assertEqual(self.buy().json()['error'], 'limit_exceeded')
-        for held in (25, 21):
+        for held in (100, 96):
             self.hold(big_snowball_count=held)
             refused = self.buy('BIG_SNOWBALL', unit_qty=5)
             self.assertEqual((refused.status_code, refused.json()['error']), (409, 'limit_exceeded'))
             self.assertEqual(refused.json()['order']['status'], 'REJECTED')
-        self.assertEqual(self.state(), (850, 100, 21))
+        self.assertEqual(self.state(), (850, 100, 96))
 
     def test_big_snowballs_sell_singly_or_in_fives(self):
         self.assertEqual(self.client.get(URL).json()['products'][1]['options'],
@@ -72,14 +72,14 @@ class MarketTests(TestCase):
         self.assertEqual(self.buy('BIG_SNOWBALL').json()['error'], 'insufficient_points')
         self.fund(38)
         self.assertEqual(self.buy('BIG_SNOWBALL', unit_qty=5).json()['error'], 'insufficient_points')
-        self.hold(big_snowball_count=24)
+        self.hold(big_snowball_count=99)
         key = uuid.uuid4()
         self.assertEqual(self.buy('BIG_SNOWBALL', key).status_code, 201)
         self.assertEqual(self.buy('BIG_SNOWBALL', key).status_code, 200)
         changed = self.buy('BIG_SNOWBALL', key, unit_qty=5)
         self.assertEqual((changed.status_code, changed.json()['error']), (409, 'request_conflict'))
         self.assertEqual(self.buy('BIG_SNOWBALL').json()['error'], 'limit_exceeded')
-        self.assertEqual(self.state(), (37, 0, 25))
+        self.assertEqual(self.state(), (37, 0, 100))
         order = MarketOrder.objects.get(status='SUCCEEDED')
         self.assertEqual((order.unit_qty, order.price), (1, 12))
 
