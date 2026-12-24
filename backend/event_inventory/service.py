@@ -23,7 +23,7 @@ GRANT_LIMITS = {'TUTORIAL_NOTE_REWARD': 50, 'SNOWBALL_CRAFT': 100}
 ITEMS = {
     'note': ('note_count', '쪽지', 100),
     'snowball': ('snowball_count', '눈덩이', 1000),
-    'big_snowball': ('big_snowball_count', '큰 눈덩이', 25),
+    'big_snowball': ('big_snowball_count', '큰 눈덩이', 100),
 }
 
 

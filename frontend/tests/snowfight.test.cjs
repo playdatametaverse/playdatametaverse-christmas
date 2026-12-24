@@ -305,7 +305,7 @@ test('방별 안내는 한 문단씩 표시하고 큰 눈덩이 구매처와 한
   assert.notEqual(warm,pack);
   assert.match(warm,/0\.3초마다 1점/);
   assert.match(pack,/눈 뭉치는 방.*작은 눈덩이.*눈더미/);
-  assert.match(paragraphs.find(p=>p.includes('data-guide="shop"')), /25개까지/);
+  assert.match(paragraphs.find(p=>p.includes('data-guide="shop"')), /100개까지/);
 });
 
 test('눈싸움 규칙은 각 조작키와 해당 피해량을 함께 표시한다',()=>{
