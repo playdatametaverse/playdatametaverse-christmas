@@ -128,3 +128,32 @@ test('개방 후 첫 입력으로 진입하고 조회 중 중복 입력과 정�
     assert.equal(opened, mode === 'open' || mode === 'repeat' ? 1 : 0, mode);
   }
 });
+
+test('소원트리 재진입 시 HTML 주소만 갱신하고 맵에 보관한 초안은 유지한다', async () => {
+  const window = new EventTarget();
+  window.fetch = async () => ({ok:true, json:async () => ({enabled:true})});
+  const document = {
+    cookie:'', currentScript:{src:'https://example.test/static/campus/wish-entry.js?v=build', dataset:{}},
+    createElement:() => ({style:{}, focus(){}})
+  };
+  const dialog = Object.assign(new EventTarget(), {
+    childNodes:[], getAttribute(){return null;}, removeAttribute(){}, setAttribute(){},
+    replaceChildren(frame){this.frame=frame;}, showModal(){this.open=true;}, close(){this.open=false;}
+  });
+  let now = 1000;
+  vm.runInNewContext(fs.readFileSync(require.resolve('../dist/wish-entry.js'), 'utf8'),
+    {window, document, URL, AbortSignal, clearInterval, setInterval(){}, Date:{now:()=>now}});
+  await new Promise(resolve => setImmediate(resolve));
+  const tree = window.CampusWishTree;
+  await tree.open(dialog);
+  const first = new URL(dialog.frame.src);
+  tree.draft.body = '새해 소원';
+  tree.close();
+  now += 1000;
+  await tree.open(dialog);
+  const second = new URL(dialog.frame.src);
+  assert.equal(second.origin + second.pathname, 'https://example.test/static/campus/wish-tree.html');
+  assert.notEqual(second.search, first.search);
+  assert.equal(tree.draft.body, '새해 소원');
+  tree.close();
+});
