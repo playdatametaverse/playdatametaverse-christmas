@@ -26,6 +26,14 @@ main{position:relative;overflow:hidden;height:92dvh;margin:4dvh 0;isolation:isol
 #tabs button[aria-pressed=true]:after{content:"";position:absolute;bottom:0;left:0;width:100%;height:2px;background:currentColor;border-radius:80% 40% 45% 20%;transform:rotate(-.6deg)}
 #subject{margin:.45dvh auto 0;color:#fff9ee;font:normal min(6dvh,8.2vw)/1.1 Letter,serif}
 #subject.santa{width:min(67.1dvh,96vw);aspect-ratio:853/72;background:url("wish-assets/wish-title.png") center/contain no-repeat;color:transparent;overflow:hidden}
+#questProgress{
+ position:absolute;top:0;left:2.45vw;height:max(36px,4.6dvh);
+ display:flex;align-items:center;gap:9px;padding:0 16px 0 13px;
+ background:url("wish-assets/quest/progress-bg.svg") center/100% 100% no-repeat;
+ color:#fff7df;font:600 15px/1.2 "Apple SD Gothic Neo",sans-serif;
+ letter-spacing:-.25px;white-space:nowrap;pointer-events:none
+}
+#questRatio{color:#ffe377;font-weight:800;font-variant-numeric:tabular-nums}
 #reset{position:absolute;right:2.45vw;top:0;height:max(36px,4.6dvh);color:#afb5c0}
 #reset:hover,#pages button:hover:enabled{color:white}
 h1,#count{position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%)}
@@ -153,6 +161,32 @@ main>.reloadList{position:absolute;left:50%;transform:translateX(-50%);top:16%;z
  #subject.santa{width:min(51dvh,88vw)}
  #tabs{gap:1.5vw}
  #tabs button{letter-spacing:0}
+}
+/* 05-2: 신고 버튼은 원래 자리에 두고 진행 표시가 사라져도 같은 공간을 유지한다. */
+@media(max-width:1050px){
+ #app{--quest-row:max(40px,5dvh);--topic-top:0px}
+ #app:has(#deskEntry:not([hidden])){--topic-top:calc(2 * var(--quest-row))}
+ #app:has(#deskEntry:not([hidden])) #questProgress{top:var(--quest-row)}
+ main#app:has(#deskEntry:not([hidden])) #topics{top:var(--topic-top)}
+}
+@media(max-width:960px){
+ #app{--topic-top:var(--quest-row)}
+ #topics{top:var(--topic-top)}
+}
+@media(max-width:420px),(max-width:820px) and (max-height:550px){
+ #app{--quest-row:max(32px,4.6dvh)}
+ #questProgress{padding:0 9px;gap:5px;font-size:12px;height:28px}
+}
+@media(max-width:1050px) and (min-aspect-ratio:3/4){
+ /* 추가된 행만큼 트리 상단에 여백을 두되, 아래쪽 작성 버튼은 가리지 않는다. */
+ #scene{
+  --extra:max(0px,var(--topic-top) - var(--previous-gap,0px));
+  margin-top:calc(var(--extra) * .46);
+  max-width:calc(179.5dvh - var(--extra) * 2.6)
+ }
+}
+@media(max-width:740px),(max-aspect-ratio:1/1){
+ #scene{--previous-gap:max(30px,4.6dvh)}
 }
 .reading #card{padding-inline:0}
 .reading #tools #siren[aria-expanded=true]{color:#b21337}

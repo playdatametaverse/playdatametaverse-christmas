@@ -3,13 +3,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>소원 트리</title>
-<link rel="stylesheet" href="wish-tree.css">
+<link rel="stylesheet" href="wish-tree.css?v=quest-1">
 <link rel="stylesheet" href="wish-ops.css">
 </head>
 <body>
 <main id="app">
 <div id="scene"><div id="notes"></div></div>
 <section id="topics"><nav id="tabs" aria-label="쪽지 주제"></nav><h2 id="subject" aria-live="polite"></h2></section><header><h1>소원 트리</h1><div id="count" aria-live="polite"></div><nav id="pages" hidden aria-label="트리 페이지"><button id="prev" aria-label="이전 페이지">‹</button><span id="pageNo"></span><button id="next" aria-label="다음 페이지">›</button></nav></header>
+<div id="questProgress" role="status" aria-atomic="true" hidden>
+  <img src="wish-assets/quest/envelope.svg" alt="" width="19" height="19">
+  <span>메인퀘스트 진행 현황 <strong id="questRatio"></strong></span>
+</div>
 <button id="deskEntry" aria-haspopup="dialog" hidden>신고 내역 <span id="deskBadge" hidden></span></button>
 <button id="reset">맵으로 돌아가기</button>
 <p id="hint" aria-live="polite"></p>
@@ -87,5 +91,5 @@
 </dialog>
 <script src="wish-ops.js"></script>
 <script src="wish-art.js"></script>
-<script src="wish-tree.js"></script>
+<script src="wish-tree.js?v=quest-1"></script>
 </body></html>

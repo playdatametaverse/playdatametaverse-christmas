@@ -142,7 +142,21 @@ function explainFullPage() {
   $('next').focus({preventScroll:true});
   alertUser('이 페이지가 가득 찼어요. 초안은 그대로예요. 다음 페이지에서 다시 보내 주세요.');
 }
+function updateQuestProgress(count) {
+  // 이전 HTML이 캐시되어 있어도 진행 표시만 생략하고 트리 로딩은 계속한다.
+  const badge = $('questProgress');
+  if (!badge) return;
+  const ratio = $('questRatio');
+  if (!ratio) {
+    badge.hidden = true;
+    return;
+  }
+  const visible = Number.isInteger(count) && count >= 0 && count < 5;
+  ratio.textContent = visible ? `(${count}/5)` : '';
+  badge.hidden = !visible;
+}
 function render() {
+  updateQuestProgress(state.my_note_count);
   $('subject').classList.toggle('santa',topic==='WISH');
   $('tabs').replaceChildren();
   for (const t of state.topics) {
@@ -180,6 +194,7 @@ function render() {
     page.items.length ? '' : '이 페이지에 첫 쪽지를 걸어 보세요.';
 }
 async function load(next=topic, number=seen.get(next), refreshTotal=false) {
+  updateQuestProgress(null);
   if (!layout) await loadArt();
   const tree = await api();
   deadline = Date.now()+Date.parse(tree.closes_at)-Date.parse(tree.server_time);
@@ -364,8 +379,8 @@ async function finish(result, entry) {
   else syncCounts=true;
   localRequest=null;
   if (entry) forget();
-  const {can_read,tutorial_completed,wallet}=result;
-  Object.assign(state,{can_read,tutorial_completed,wallet});
+  const {can_read,tutorial_completed,wallet,my_note_count}=result;
+  Object.assign(state,{can_read,tutorial_completed,wallet,my_note_count});
   for (const t of state.topics) t.enabled=can_read || t.topic_code==='WISH';
   host?.wallet(wallet, result.reward_status, true);
   const onPage=local && entry.topic_code===topic && entry.page_no===page.page_no;

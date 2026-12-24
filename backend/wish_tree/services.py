@@ -1,10 +1,11 @@
 import hashlib
 import json
+import logging
 from decimal import Decimal, ROUND_HALF_UP
 from uuid import UUID
 
 from django.core import signing
-from django.db import IntegrityError, transaction
+from django.db import DatabaseError, IntegrityError, transaction
 from django.db.models import Case, Count, Exists, F, Max, OuterRef, Q, Value, When
 from django.db.models.functions import Coalesce, Substr
 from django.utils import timezone
@@ -15,6 +16,8 @@ from .domain import TOPICS, TRANSITIONS, Problem, register_input, require, topic
 from . import live
 from .models import Change, Heart, Note, Receipt, Report, WishTree
 from .ports import Context, EventGateway, RewardDelayed
+
+logger = logging.getLogger(__name__)
 
 
 class Tree:
@@ -41,12 +44,23 @@ class Tree:
                     wallet={k: wallet[k] for k in ("shard_balance", "note_count", "snowball_count",
                                                   "updated_at")})
 
+    def my_note_count(self):
+        # 05-2. 집계 쿼리 실패가 진행 중인 등록 트랜잭션까지 취소하지 않도록 격리한다.
+        try:
+            with transaction.atomic():
+                return Note.objects.filter(tree__event_id=self.tree.event_id, author_id=self.ctx.user,
+                                           is_sample=False, abnormal_confirmed_at__isnull=True).count()
+        except (DatabaseError, TimeoutError, ConnectionError):
+            logger.warning("소원트리 메인퀘스트 진행 수량을 조회하지 못했습니다.", exc_info=True)
+            return None
+
     def overview(self):
         state = self.state()
         totals = dict(self.public.values_list("topic_code").annotate(total=Count("pk")))
         topics = [dict(topic_code=k, label=label, title=title, public_count=totals.get(k, 0),
                        enabled=state["can_read"] or k == "WISH") for k, (label, title) in TOPICS.items()]
-        return dict(**state, can_moderate=self.ctx.operator, topics=topics, tree_code=self.tree.tree_code,
+        return dict(**state, my_note_count=self.my_note_count(), can_moderate=self.ctx.operator,
+                    topics=topics, tree_code=self.tree.tree_code,
                     server_time=self.received, closes_at=self.ctx.closes_at)
 
     def positions(self, topic, page):
@@ -70,7 +84,7 @@ class Tree:
         row = self.registration_rows().filter(request_uuid=rid).first()
         require(row, "REQUEST_NOT_FOUND")
         first_id = self.gateway.first_note_id(self.ctx) if row.note_id else None
-        return dict(**self.state(), **self.registration_status(row, first_id))
+        return dict(**self.state(), my_note_count=self.my_note_count(), **self.registration_status(row, first_id))
 
     def registration_rows(self):
         # 결과 복구에는 본문이나 서명이 필요하지 않다.

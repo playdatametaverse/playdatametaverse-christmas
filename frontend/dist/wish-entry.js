@@ -116,7 +116,7 @@
     frame = document.createElement('iframe');
     frame.title = '소원 트리';
     frame.style.cssText = 'display:block;width:100%;height:100%;border:0';
-    frame.src = new URL('wish-tree.html', root);
+    frame.src = new URL('wish-tree.html?v=quest-1', root);
     modal.replaceChildren(frame);
     modal.addEventListener('close', onHostClose);
     modal.addEventListener('cancel', cancel);
