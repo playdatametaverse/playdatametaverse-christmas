@@ -32,6 +32,7 @@
   <link rel="stylesheet" href="christmas-entry.css?v=20261108-santa7">
   <link rel="stylesheet" href="winter-menu.css">
   <link rel="stylesheet" href="point-wallet.css">
+  <link rel="stylesheet" href="touch-controls.css">
 </head>
 <body>
   <section id="christmasEntry" class="christmas-entry" aria-labelledby="entryTitle" aria-busy="true">
@@ -111,6 +112,20 @@
           <div id="snowHealth"><span id="snowStatus" role="status"></span><div id="snowMeter"></div></div>
         </section>
         <div id="interactionPrompt" class="interaction-prompt" hidden><kbd data-key-action="interact">E</kbd><span></span><button aria-label="가까운 시설 안내 보기">보기</button></div>
+        <div id="touchControls" role="group" aria-label="터치 조작" hidden>
+          <button type="button" class="touch-stick" data-pad="stick" aria-label="이동 및 달리기"><i></i></button>
+          <div class="touch-actions">
+            <button type="button" data-pad="z" aria-label="작은 눈덩이 던지기"><img src="assets/stock-small.svg" alt="">던지기</button>
+            <button type="button" data-pad="f" aria-label="큰 눈덩이 굴리기" hidden><img src="assets/stock-big.svg" alt="">굴리기</button>
+            <button type="button" data-pad="guard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z M12 6v11"/></svg>방어</button>
+            <button type="button" data-pad="jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 10 7-7 7 7M12 3v14M5 21h14"/></svg>점프</button>
+            <button type="button" class="touch-use" data-pad="use" hidden><b>E</b><span>상호작용</span></button>
+          </div>
+          <div class="touch-tools">
+            <button type="button" data-pad="chat" aria-label="채팅" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13h-9l-6 4v-4H4Z M8 9h8m-8 4h5"/></svg></button>
+            <button type="button" data-pad="settings" aria-label="설정"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg></button>
+          </div>
+        </div>
         <div id="toast" class="toast" role="status" hidden></div>
       </div>
       <dialog id="privateMessagesDialog" aria-labelledby="dmTitle">
@@ -133,6 +148,10 @@
         <div class="settings-content">
           <p class="settings-hint">내 화면에 표시할 항목을 선택하세요.</p>
           <h3>화면 표시</h3>
+          <div id="touchDisplay">
+            <button id="touchFullscreen" type="button" class="campus-guide-open" hidden>전체 화면 켜기</button>
+            <p id="touchScreenHint" class="settings-hint" role="status" hidden></p>
+          </div>
           <label class="setting-row"><span class="setting-copy"><strong>다른 사람 닉네임</strong><small>캐릭터 머리 위 이름 표시</small></span><span class="setting-control"><span class="setting-state" aria-hidden="true">켬</span><input id="settingNicknames" type="checkbox" role="switch" checked></span></label>
           <label class="setting-row"><span class="setting-copy"><strong>채팅창</strong><small>Enter로 입력 · 새 메시지 후 30초 표시</small></span><span class="setting-control"><span class="setting-state" aria-hidden="true">켬</span><input id="settingChat" type="checkbox" role="switch" checked></span></label>
           <label class="setting-row"><span class="setting-copy"><strong>말풍선</strong><small>캐릭터 위에 10초 동안 표시</small></span><span class="setting-control"><span class="setting-state" aria-hidden="true">켬</span><input id="settingBubbles" type="checkbox" role="switch" checked></span></label>
@@ -513,6 +532,7 @@
   <script src="gift-market.js"></script>
   <script src="winter-menu.js?v=help-logout143"></script>
   <script src="event-closing.js"></script>
+  <script src="touch-controls.js"></script>
   <script src="campus.js?v=santa143"></script>
   <script src="campus-snb.js?v=20261104-snb-click-v1"></script>
   <script src="notice-notifications.js?v=20261105-notices-v1" defer></script>

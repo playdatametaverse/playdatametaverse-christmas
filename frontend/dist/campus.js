@@ -2,7 +2,7 @@
   'use strict';
   try{await window.CampusEntry?.prepare();}catch(error){window.CampusEntry?.fail(error);return;}
   const worlds=window.CampusWorlds, $=id=>document.getElementById(id);
-  const DEFAULT_ZOOM=1.5;
+  const DEFAULT_ZOOM=window.CampusTouch.enabled()?1:1.5;
   const accountConfig=JSON.parse($('campusPresenceConfig')?.textContent||'{}');
   const avatar=window.CampusAvatars.resolve(accountConfig.avatar);
   // The existing server flag grants the administrator's wider camera controls.
@@ -49,8 +49,11 @@
   // 1ms 여유: 60Hz 화면의 시각 흔들림으로 프레임을 놓치지 않는다. 120·144Hz 에서는 평균 60번이 된다
   const frameDue=t=>{if(t<nextFrameAt-1)return false;nextFrameAt=Math.max(nextFrameAt+FRAME_MS,t);return true;};
   const keys=new Set();
+  let touch,arenaZone='outside';
+  const inputKeys=()=>touch?.keys.size?[...keys,...touch.keys]:[...keys];
   let lastMenuBlocked,lastTree,notice=window.CampusKeyboard.migrationNotice;
   function releaseControls(){
+    touch?.reset();
     for(const key of keys)suppressedKeys.add(key);
     keys.clear();player.moving=false;player.guarding=false;player.running=false;
     press=null;snow.stop();presence.setInput([]);
@@ -84,7 +87,7 @@
   })||{blocking:false,applyState(){},tick(){}};
   const presence=window.CampusPresence.create({player,width:D.width,height:D.height,floors:worlds,onRestore:position=>restorePosition(position),onState:state=>applyControlState(state),onControlEvent:event=>applyControlEvent(event),onSnow:event=>snow.receive(event),onJump:event=>jump.receive(event),onAuthExpired(){snow.reset();keys.clear();player.moving=false;},onChat:message=>social.receive(message),onChatError:message=>social.reportError(message),onConnectionChange(value){social.setConnected(value);window.CampusMarket?.connection(value);},onControlError:message=>toast(message),onLogoutPending(pending){logoutPending=pending;$('exitYes').disabled=$('exitNo').disabled=pending;keys.clear();player.moving=false;}});
   const snow=window.CampusSnow.create({presence,player,notify:toast,blocked:()=>isDialogOpen()||player.combat?.frozen,
-    send:held=>presence.setInput([...keys],held),focus:()=>canvas.focus({preventScroll:true})});
+    send:held=>presence.setInput(inputKeys(),held),focus:()=>canvas.focus({preventScroll:true})});
   const jump=window.CampusJump.create({getPlayer:()=>player,getPresence:()=>presence,getClassroom:()=>classroom,isBlocked:()=>isDialogOpen(false),notify:toast});
   window.addEventListener('campus:notices-open',()=>{keys.clear();player.moving=false;presence.setInput([]);snow.stop();});
   window.addEventListener('campus:notices-close',()=>{keys.clear();presence.setInput([]);canvas.focus({preventScroll:true});});
@@ -92,10 +95,20 @@
     onOpen(){keys.clear();player.moving=false;presence.setInput([]);},
     onClose(){keys.clear();canvas.focus({preventScroll:true});},notify:toast});
 
+  function interact(cancelPack=false){
+    if(snow.nearPile)snow.pack(cancelPack);
+    else if(nearby)showDetail(nearby,{keyboard:true});
+  }
+  const touchBlocked=()=>!presence.connected||isDialogOpen()||tutorial?.entering||player.combat?.frozen||
+    window.CampusWishTree?.blocking||viewport.parentElement.dataset.snbOpen==='true';
+  touch=window.CampusTouch.create({root:$('touchControls'),snow,jump,social,interact:()=>interact(snow.packing),blocked:touchBlocked,
+    send:()=>{if(!classroom.blocking)presence.setInput(touchBlocked()?[]:inputKeys(),snow.held);}});
+
   restorePosition(initialPosition,false);
   function applyControlState(state){
     if(state.main.floor!==D.id)restorePosition(state.main);
-    if(state.main.combat?.frozen){keys.clear();snow.stop();presence.setInput([]);}
+    if(state.main.combat?.frozen){touch.reset();keys.clear();snow.stop();presence.setInput([]);}
+    arenaZone=state.arena?.zone||'outside';
     snow.sync(state);
     serverHints=state.hints||{};classroom.applyState(state.interior);
   }
@@ -161,7 +174,7 @@
   }
   function updateZoom(){
     $('zoomLabel').textContent=Math.round(camera.zoom*100)+'%';
-    $('zoomLabel').title=isAdmin?'관리자 · 마우스 휠 또는 + / −로 확대·축소':'150% 고정';
+    $('zoomLabel').title=isAdmin?'관리자 · 마우스 휠 또는 + / −로 확대·축소':$('zoomLabel').textContent+' 고정';
     $('zoomIn').closest('.map-controls').hidden=!isAdmin;
     $('zoomIn').disabled=!isAdmin||camera.zoom>=MAX_ZOOM-1e-9;$('zoomOut').disabled=!isAdmin||camera.zoom<=MIN_ZOOM+1e-9;
     $('followBtn').hidden=!isAdmin;$('followBtn').setAttribute('aria-pressed',String(camera.follow));$('followBtn').textContent='화면 고정: '+(camera.follow?'켬':'끔');
@@ -208,10 +221,10 @@
     if(paused&&keys.size&&!classroom.blocking)releaseControls();
     if(notice&&!paused){toast(notice);notice='';}
     if(!presence.connected&&snow.hasStock)snow.reset();else if(paused)snow.stop();
-    if(!classroom.blocking)presence.setInput(paused||tutorial?.entering?[]:[...keys],snow.held);
+    if(!classroom.blocking)presence.setInput(paused||tutorial?.entering?[]:inputKeys(),snow.held);
     // Keep the local visual immediate and continuous while Ctrl is physically
     // down; the server remains authoritative for everyone else.
-    if(!paused&&keys.has('control'))player.guarding=true;
+    if(!paused&&(keys.has('control')||touch.keys.has('control')))player.guarding=true;
     jump.tick(t);classroom.tick(t,dt);checkExit();
     presence.tick(t,dt);
     for(const actor of visibleActors()){
@@ -224,6 +237,8 @@
     if(tutorial)nearby=tutorial.update(nearby,D.id,vw,vh,isDialogOpen());
     const prompt=$('interactionPrompt');
     prompt.hidden=!nearby||nearby.tutorialHint||paused||(nearby.type==='winter-arcade'&&nearby.index>=4);
+    touch.sync(!!(paused||tutorial?.entering||mapShell.dataset.snbOpen==='true'),
+      !prompt.hidden||nearby?.tutorialHint?nearby:null,arenaZone);
     if(!prompt.hidden){
       const desk=nearby.action==='study_desk';
       prompt.querySelector('span').textContent=desk?nearby.name+' '+(Number(nearby.id.slice(-1))+1)+'번':nearby.name;
@@ -237,7 +252,7 @@
   function visibleActors(){return [player,...[...presence.peers.values()].filter(peer=>peer.inView!==false&&(peer.floor||'campus')===D.id&&peer.inClassroom!==true)];}
   function restorePosition(position,refresh=true){
     if(!validPosition(position))return;
-    jump.reset();snow.pause();keys.clear();hover=nearby=null;lastRoom='';
+    touch.reset();jump.reset();snow.pause();keys.clear();hover=nearby=null;lastRoom='';
     if(D.id!==position.floor){
       D=worlds[position.floor];window.CampusData=D;
       renderer=renderers.get(D.id)||window.CampusIsometric.create({data:D});renderers.set(D.id,renderer);P=renderer.projection;scene=renderer.scene;
@@ -474,8 +489,7 @@
     else if(k==='enter'&&!e.repeat){if(social.focusChat())e.preventDefault();}
     else if(player.combat?.frozen)return;
     else if(movementKeys.has(k)||k==='shift'||k==='control'){e.preventDefault();keys.add(k);}
-    else if(k==='e'&&snow.nearPile&&!e.repeat){e.preventDefault();snow.pack();}
-    else if(k==='e'&&nearby&&!e.repeat){e.preventDefault();showDetail(nearby,{keyboard:true});}
+    else if(k==='e'&&(snow.nearPile||nearby)&&!e.repeat){e.preventDefault();interact();}
     else if(k===' '&&!e.repeat&&(!e.ctrlKey||e.code.startsWith('Control'))&&!e.altKey&&!e.metaKey){e.preventDefault();jump.trigger();}
     else if((k==='z'||k==='f')&&!e.repeat&&(!e.ctrlKey||e.code.startsWith('Control'))&&!e.altKey&&!e.metaKey){e.preventDefault();snow.press(k);}
     else if(k==='+'||k==='='){e.preventDefault();zoomBy(1.2);}
@@ -485,7 +499,7 @@
   window.addEventListener('blur',()=>{keys.clear();snow.stop();suppressedKeys.clear();});
   window.addEventListener('campus:freeze',()=>{
     for(const key of keys)suppressedKeys.add(key);
-    keys.clear();press=null;hover=nearby=null;player.moving=false;player.running=false;player.guarding=false;
+    touch.reset();keys.clear();press=null;hover=nearby=null;player.moving=false;player.running=false;player.guarding=false;
     jump.reset();snow.pause();presence.setInput([]);classroom.freeze?.();
     for(const actor of [player,...presence.peers.values()]){
       actor.moving=false;actor.running=false;actor.guarding=false;
