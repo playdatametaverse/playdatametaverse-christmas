@@ -311,7 +311,7 @@ async function reconnectTree() {
   }
   const waiting = items.find(item=>item.status==='PENDING');
   if (waiting) store(waiting.request_uuid);
-  $('recoveryInfo').textContent = '현재 보유 쪽지 '+wallet.note_count+'장 · '+wallet.shard_balance+'조각';
+  $('recoveryInfo').textContent = '';
   const preview = $('preview');
   preview.hidden = false;
   preview.replaceChildren();
