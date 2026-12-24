@@ -164,7 +164,7 @@ class Inventory(models.Model):
             unique("event_inventory_user_unique", "event", "user"),
             check("event_inventory_note_range", Q(note_count__gte=0, note_count__lte=100)),
             check("event_inventory_snowball_range", Q(snowball_count__gte=0, snowball_count__lte=1000)),
-            check("event_inventory_big_range", Q(big_snowball_count__gte=0, big_snowball_count__lte=100)),
+            check("event_inventory_big_range", Q(big_snowball_count__gte=0, big_snowball_count__lte=25)),
         ]
 
 
@@ -261,7 +261,7 @@ class InventoryLedger(models.Model):
             check("event_ledger_after_range",
                   Q(note_after__gte=0, note_after__lte=100, snowball_after__gte=0,
                     snowball_after__lte=1000,
-                    big_snowball_after__gte=0, big_snowball_after__lte=100)),
+                    big_snowball_after__gte=0, big_snowball_after__lte=25)),
         ]
 
 
