@@ -24,8 +24,14 @@
     write('mapWalletBalance',next);
     balance=next;
   }
-  function snow(stock){
+  let unlimited=false;
+  function snow(stock,fromMarket=false){
     if(!stock)return;
+    if(!fromMarket)unlimited=stock.unlimited===true;
+    if(unlimited){
+      $('snowSmall').textContent=$('snowBig').textContent='∞';
+      return;
+    }
     write('snowSmall',stock.small);
     write('snowBig',stock.big);
   }
@@ -33,7 +39,7 @@
     wallet(snapshot.balance);
     const note=snapshot.products.find(p=>p.product_code==='NOTE');
     write('stockNote',note?.held);
-    snow(snapshot.snow);
+    snow(snapshot.snow,true);
   }
   window.CampusStock={market,snow};
   window.addEventListener('campus:wallet',event=>wallet(event.detail?.balance));

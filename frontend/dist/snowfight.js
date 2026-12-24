@@ -238,13 +238,13 @@
     function stock(value){
       hud.hidden=!value||zone==='outside';
       if(!value){counts=null;stop();return;}
-      if(!counts||counts.small!==value.small||counts.big!==value.big){
+      if(!counts||counts.small!==value.small||counts.big!==value.big||counts.unlimited!==value.unlimited){
         window.CampusStock?.snow(value);
         window.dispatchEvent(new CustomEvent('campus:snow-stock',{detail:value}));
       }
       counts=value;
-      buttons[1].title=zone==='outside'?'큰 눈덩이는 눈싸움장에서만 던질 수 있습니다.':'큰 눈덩이 '+value.big+' / 25';
-      buttons[0].title='작은 눈덩이 '+value.small+' / 1,000';
+      buttons[1].title=zone==='outside'?'큰 눈덩이는 눈싸움장에서만 던질 수 있습니다.':value.unlimited?'큰 눈덩이 무제한':'큰 눈덩이 '+value.big+' / 25';
+      buttons[0].title=value.unlimited?'작은 눈덩이 무제한':'작은 눈덩이 '+value.small+' / 1,000';
     }
     function sync(state){
       zone=state.arena?.zone||'outside';

@@ -734,6 +734,29 @@ class InventoryTests(TestCase):
         self.assertEqual(self.stock.snowball_count, 3)
         self.assertEqual(self.stock.ledger.count(), 2)
 
+    def test_santa_both_shots_without_stock_or_debits(self):
+        self.stock.snowball_count = self.stock.big_snowball_count = 0
+        self.stock.save()
+        for role in ("is_staff", "is_superuser"):
+            setattr(self.user, role, True)
+            for reason in (stock.FIRE, BIG_FIRE):
+                self.assertEqual(change(self.user.pk, uuid4(), lambda: self.user, reason=reason),
+                                 ({"small": 0, "big": 0, "unlimited": True}, True))
+            setattr(self.user, role, False)
+        self.assertEqual(balance(self.user), {"small": 0, "big": 0})
+        self.assertFalse(self.stock.ledger.exists())
+        with self.assertRaises(ControlError):
+            change(self.user.pk, uuid4(), lambda: self.user)
+
+    def test_santa_respects_pause_and_keeps_existing_stock(self):
+        self.user.is_staff = True
+        for reason in (stock.FIRE, BIG_FIRE):
+            change(self.user.pk, uuid4(), lambda: self.user, reason=reason)
+        self.assertEqual(balance(self.user), {"small": 5, "big": 2, "unlimited": True})
+        with patch("campus.snowball_inventory.read_state", return_value={"paused": True}):
+            with self.assertRaises(ControlError):
+                change(self.user.pk, uuid4(), lambda: self.user)
+
     def test_normal_shot_does_not_read_ledger(self):
         FreezeState.objects.update_or_create(pk=1, defaults={"paused": False})
         for reason in (stock.FIRE, BIG_FIRE):

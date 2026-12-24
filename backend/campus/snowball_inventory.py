@@ -4,6 +4,7 @@ import time
 from django.db import transaction
 from campus_control.service import read_state
 
+from accounts.models import is_santa_gm
 from christmas.models import InventoryLedger
 from event_inventory import service
 from .motion import ControlError
@@ -13,12 +14,19 @@ FIRE = InventoryLedger.Reason.SNOWBALL_FIRE
 BIG_FIRE = InventoryLedger.Reason.BIG_SNOWBALL_FIRE
 
 
+def counts(user, small, big):
+    result = {"small": small, "big": big}
+    if is_santa_gm(user):
+        result["unlimited"] = True
+    return result
+
+
 def balance(user):
     try:
         row = service.ensure_inventory(user)
     except service.InventoryError as exc:
         raise ControlError(str(exc)) from exc
-    return {"small": row.snowball_count, "big": row.big_snowball_count}
+    return counts(user, row.snowball_count, row.big_snowball_count)
 
 
 class ShotCancelled(Exception):
@@ -39,6 +47,17 @@ def change(user_id, action, session_user, revision=None, reason=FIRE, event_end=
     user = session_user()
     if user is None or user.pk != user_id:
         raise ControlError("로그인을 확인해 주세요.")
+    def check_state():
+        state = read_state(force=True)
+        if state["paused"] or (revision is not None and revision != state["revision"]):
+            raise ControlError("이용 상태가 바뀌었어요. 키를 놓고 다시 시도해 주세요.")
+        check_shot()
+
+    if reason in (FIRE, BIG_FIRE) and is_santa_gm(user):
+        current = balance(user)
+        check_state()
+        return current, True
+
     try:
         if reason == PACK:
             row = service.lock_inventory(user)
@@ -46,12 +65,12 @@ def change(user_id, action, session_user, revision=None, reason=FIRE, event_end=
             if previous:
                 if previous.reason_code != reason:
                     raise ControlError("이미 다른 동작에서 사용한 번호예요.")
-                return {"small": row.snowball_count, "big": row.big_snowball_count}, False
+                return counts(user, row.snowball_count, row.big_snowball_count), False
             if event_end is not None and time.time() >= event_end:
                 raise ControlError("행사가 종료됐어요.")
             grant = min(100, 1000 - row.snowball_count)
             if not grant:
-                return {"small": row.snowball_count, "big": row.big_snowball_count}, False
+                return counts(user, row.snowball_count, row.big_snowball_count), False
             delta = {"snowball": grant}
         else:
             delta = {"big_snowball": -1} if reason == BIG_FIRE else {"snowball": -1}
@@ -59,10 +78,7 @@ def change(user_id, action, session_user, revision=None, reason=FIRE, event_end=
         if not created:
             return balance(user), False
         # Check the pause after the row lock, still inside the outer transaction.
-        state = read_state(force=True)
-        if state["paused"] or (revision is not None and revision != state["revision"]):
-            raise ControlError("이용 상태가 바뀌었어요. 키를 놓고 다시 시도해 주세요.")
-        check_shot()
+        check_state()
     except service.InventoryError as exc:
         raise ControlError(str(exc)) from exc
-    return {"small": entry.snowball_after, "big": entry.big_snowball_after}, created
+    return counts(user, entry.snowball_after, entry.big_snowball_after), created
