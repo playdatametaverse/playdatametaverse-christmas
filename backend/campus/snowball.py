@@ -104,7 +104,8 @@ async def fly(shot, players, cluster, emit, event_end=None):
                 result = "hit" if damage else "guard"
                 if visit:
                     try:
-                        result, _ = await combat(cluster, visit, "hit", damage, shot["id"])
+                        result, _ = await combat(cluster, visit, "hit", damage, shot["id"],
+                                                 shooter=shot.get("_shooter"))
                     except ControlError:
                         result = "unavailable"
                     if result in ("pass", "missing"):

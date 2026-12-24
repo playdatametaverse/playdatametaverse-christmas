@@ -228,6 +228,8 @@ class SnowSession:
             return
         action = uuid4()
         shot = snowball.launch(action, s.player_id, c.pose, aim, bool(s.arena.visit), big=big)
+        if s.arena.visit and self.combat_time is not None:
+            shot["_shooter"] = (s.arena.visit, self.combat_time)
         shot["freezeRevision"] = self.revision
         self.cancel_shot = Event()
         self.fire_task = asyncio.create_task(self._fire(key, action, shot, self.cancel_shot))

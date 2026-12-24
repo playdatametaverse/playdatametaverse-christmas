@@ -315,3 +315,69 @@ test('눈싸움 규칙은 각 조작키와 해당 피해량을 함께 표시한�
     ['smallSnow','명중 시 피해 +1'],['bigSnow','직격 시 피해 +10 스치면 피해 +5'],['guard','방어 성공 시 피해 없음']
   ]);
 });
+
+test('연속 킬 효과와 자세를 재사용하고 결빙 시 즉시 제거한다',()=>{
+  const motion={matches:false},window={matchMedia:()=>motion};
+  let canvases=0;
+  const document={createElement(){
+    canvases++;
+    const ctx=new Proxy({},{get:(o,k)=>o[k]??(()=>{})});
+    return {getContext:()=>ctx};
+  }};
+  class Image{complete=true;naturalWidth=512;naturalHeight=512;}
+  for(const file of ['avatars','snowfight']){
+    vm.runInNewContext(fs.readFileSync(require.resolve('../dist/'+file+'.js'),'utf8'),{window,document,Image});
+  }
+  const draws=[],ctx={save(){},restore(){},drawImage(...args){draws.push(args);}};
+  const actor={avatar:'male-1',dir:'right',combat:{}};
+  function draw(streak,t){
+    actor.combat.streak=streak;
+    const color=window.CampusSnow.streakEffect(ctx,actor,t);
+    window.CampusAvatars.draw(ctx,actor,t,color);
+    return color;
+  }
+  assert.equal(draw(2,0),undefined);
+  assert.equal(canvases,0);
+  assert.equal(draw(3,0),'#62eaff');
+  assert.equal(draw(4,130),'#62eaff');
+  assert.equal(canvases,2);
+  assert.equal(draws.length,5);
+  assert.equal(draws[1][0],draws[3][0]);
+  assert.notEqual(draws[1][1],draws[3][1]);
+  assert.equal(draws[2][0],draws[4][0]);
+  assert.equal(draw(5,0),'#ff5723');
+  assert.equal(draw(9,80),'#ff5723');
+  motion.matches=true;
+  assert.equal(draw(10,0),'#ffc226');
+  assert.equal(draw(11,130),'#ffc226');
+  assert.equal(draws.at(-2)[1],0);
+  assert.equal(canvases,6);
+  actor.combat.frozen=true;
+  draws.length=0;
+  assert.equal(window.CampusSnow.streakEffect(ctx,actor,0),undefined);
+  assert.equal(draws.length,0);
+});
+
+test('연속 킬 순위는 변경분이 없으면 유지하고 퇴장 시 숨긴다',()=>{
+  const window={matchMedia:()=>({matches:true}),dispatchEvent(){}};
+  const node=()=>({children:[],append(item){this.children.push(item);},replaceChildren(){this.children=[];},
+    classList:{toggle(){}},style:{setProperty(){}},querySelector:()=>({})});
+  const nodes={snowRank:{hidden:true},snowMine:node(),snowLeaders:node()};
+  const document={getElementById:id=>nodes[id]??node(),createElement:node,
+    querySelectorAll:()=>['z','f'].map(key=>({...node(),dataset:{throw:key}}))};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../dist/snowfight.js'),'utf8'),{window,document,CustomEvent});
+  const ui=window.CampusSnow.create({presence:{peers:new Map()},player:{}});
+  const sync=(zone,streak,snowRank)=>ui.sync({arena:{zone},main:{combat:{streak}},snowRank,snow:{inventory:{small:1,big:2}}});
+  sync('arena',3,{top:[[1,'<test>',3]],rank:1});
+  assert.equal(nodes.snowRank.open,false);
+  assert.equal(nodes.snowMine.textContent,'1위 · 3킬');
+  const row=nodes.snowLeaders.children[0];
+  assert.equal(row.children[1].textContent,'<test>');
+  sync('warm',3);
+  assert.equal(nodes.snowLeaders.children[0],row);
+  sync('arena',0,{top:[],rank:null});
+  assert.equal(nodes.snowMine.textContent,'0킬');
+  assert.equal(nodes.snowLeaders.children.length,0);
+  sync('outside',0);
+  assert.equal(nodes.snowRank.hidden,true);
+});

@@ -231,8 +231,92 @@
     ctx.restore();
   }
 
+  // Shared by all players. Only the frame index changes during play.
+  const streakArt=new Map();
+  function makeStreakArt(tier){
+    const strip=document.createElement('canvas');
+    strip.width=8*96;strip.height=120;
+    const g=strip.getContext('2d');
+    for(let frame=0;frame<8;frame++){
+      g.setTransform(2,0,0,2,frame*96+48,104);
+      const phase=frame/8;
+      if(tier===10){
+        g.save();g.scale(1,.3);g.rotate(phase*TAU/4);
+        g.strokeStyle='#ffdc64';g.lineWidth=1.6;
+        g.beginPath();g.arc(0,0,16,0,TAU);g.stroke();
+        g.fillStyle='#fff5ad';
+        for(let i=0;i<4;i++){
+          g.rotate(TAU/4);g.fillRect(13,-2,6,4);
+        }
+        g.restore();
+        g.translate(0,-46+Math.sin(phase*TAU)*.8);
+        const crown=['100010001','110111011','111121111','011111110','033333330','011111110'];
+        for(let y=0;y<crown.length;y++)for(let x=0;x<9;x++){
+          const pixel=crown[y][x];
+          if(pixel==='0')continue;
+          g.fillStyle=['','#ffda46','#ef4942','#b96413'][pixel];
+          g.fillRect(x*1.5-6.75,y*1.5,1.5,1.5);
+        }
+      }else{
+        for(let i=0;i<4;i++){
+          const f=(phase+i*.25)%1,side=i%2?1:-1;
+          const x=side*(11+3*Math.sin(f*Math.PI+i)),y=-4-28*f;
+          g.globalAlpha=Math.sin(f*Math.PI);
+          if(tier===3){
+            g.fillStyle='#bffaff';g.fillRect(x-2.5,y-.6,5,1.2);g.fillRect(x-.6,y-2.5,1.2,5);
+          }else{
+            g.fillStyle='#ff5723';g.fillRect(x-2,y,4,4);g.fillRect(x-1,y-2,2,7);
+            g.fillStyle='#ffe389';g.fillRect(x-1,y+1,2,3);
+          }
+        }
+      }
+    }
+    return strip;
+  }
+
+  function streakEffect(ctx,actor,t){
+    const count=actor.combat?.streak;
+    if(!(count>=3)||actor.combat.frozen)return;
+    const tier=count>=10?10:count>=5?5:3;
+    if(!streakArt.has(tier))streakArt.set(tier,makeStreakArt(tier));
+    const frame=reducedMotion.matches?0:Math.floor(t/(tier===5?80:130))%8;
+    const trail=tier===5&&actor.moving&&!reducedMotion.matches;
+    const dx=trail?(actor.dir==='left'?4:actor.dir==='right'?-4:0):0;
+    const dy=trail?(actor.dir==='up'?3:actor.dir==='down'?-3:0):0;
+    ctx.drawImage(streakArt.get(tier),frame*96,0,96,120,dx-24,dy-52,48,60);
+    return tier===10?'#ffc226':tier===5?'#ff5723':'#62eaff';
+  }
+
   function create({presence,player,notify,blocked,send,focus}){
     const hud=$('snowHud'),packButton=$('snowPack'),buttons=[...document.querySelectorAll('[data-throw]')];
+    const board=$('snowRank');
+    let rank=null;
+    function updateBoard(snapshot,score){
+      if(!board)return;
+      if(zone==='outside'){
+        rank=null;board.hidden=true;
+        return;
+      }
+      if(snapshot){
+        if(board.hidden)board.open=!window.matchMedia('(max-width: 900px), (pointer: coarse)').matches;
+        rank=snapshot.rank;
+        const list=$('snowLeaders');
+        list.replaceChildren();
+        for(const [place,name,kills] of snapshot.top){
+          const row=document.createElement('li');
+          for(const value of [place+'위',name,kills+'킬']){
+            const item=document.createElement('span');
+            item.textContent=value;row.append(item);
+          }
+          list.append(row);
+        }
+        board.hidden=false;
+      }
+      if(!board.hidden){
+        const mine=$('snowMine'),label=(score&&rank?rank+'위 · ':'')+score+'킬';
+        if(mine.textContent!==label)mine.textContent=label;
+      }
+    }
     const held=new Set(),shots=new Map(),bursts=[];
     let zone='outside',counts=null,packing=false,starting=false;
     function stock(value){
@@ -251,6 +335,7 @@
       const combat=state.main.combat||{};
       stock(state.snow?.inventory);
       hud.hidden=hud.hidden||!!state.interior;
+      updateBoard(state.snowRank,combat.streak||0);
       const damage=combat.damage||0;
       const status=combat.unavailable?'연결 확인 중':combat.frozen?'결빙 중':combat.protectedUntil?'보호 중':
         zone==='warm'?'몸 녹이는 방':zone==='packing'?'눈 뭉치는 방':'눈싸움장';
@@ -383,7 +468,7 @@
       stop();shots.clear();bursts.length=0;
       for(const actor of [player,guide,...(presence.peers?.values()||[])])delete actor?._campusSnowUntil;
     }
-    function reset(){pause();stock(null);}
+    function reset(){pause();zone='outside';updateBoard();stock(null);}
     return {press,release,stop,held,receive,sync,draw,pause,reset,pack,
       get hasStock(){return !!counts;},
       get nearPile(){return !hud.hidden&&!packButton.hidden;},get packing(){return packing||starting;}};
@@ -400,5 +485,5 @@
     for(const card of panel.querySelectorAll('details'))card.open=false;
     panel.hidden=false;
   }
-  window.CampusSnow={create,actor,guard,setGuides,drawFrozen,drawProtection};
+  window.CampusSnow={create,actor,streakEffect,guard,setGuides,drawFrozen,drawProtection};
 })();

@@ -837,3 +837,47 @@ class ConcurrentShotTests(TransactionTestCase):
         stock.refresh_from_db()
         self.assertEqual(stock.big_snowball_count, 0)
         self.assertEqual(stock.ledger.get().big_snowball_delta, -1)
+
+
+class StreakTests(SimpleTestCase):
+    def test_shared_ranks_and_exit(self):
+        board = snow_combat.StreakBoard()
+        players = {str(i): dict(nickname=str(i), arenaVisit=str(i), combat={"streak": k})
+                   for i, k in enumerate([10, 10, 5, 4, 3, 1, 0])}
+        players["outside"] = dict(combat={"streak": 11})
+        snapshot = board.snapshot(players.items, "5", 0)
+        self.assertEqual(snapshot["rank"], 6)
+        self.assertEqual([r for r, _, _ in snapshot["top"]], [1, 1, 3, 4, 5])
+        self.assertIsNone(board.snapshot(players.items, "6", .1)["rank"])
+        del players["0"]
+        self.assertEqual(board.snapshot(players.items, "5", .5)["rank"], 5)
+        self.assertEqual(len(snapshot["top"]), 5)
+
+    @skipUnless(os.environ.get("SNOW_TEST_REDIS_URL"), "requires a test Redis")
+    async def test_one_winner_reset_and_late_shots(self):
+        url = os.environ["SNOW_TEST_REDIS_URL"]
+        async with Redis.from_url(url) as a, Redis.from_url(url) as b:
+            first, second = Cluster(), Cluster()
+            first.async_redis, second.async_redis = a, b
+            hit = snow_combat.combat
+            left, right, target, other, late = [uuid4().hex for _ in range(5)]
+            for visit in (left, right, target, other, late):
+                _, state = await hit(first, visit, "enter", include_time=True)
+            fired = state["serverTime"]
+            await hit(first, target, "hit", 9, uuid4().hex, shooter=(left, fired))
+            self.assertNotIn("streak", (await hit(first, left))[1])
+            results = await asyncio.gather(*(hit(c, target, "hit", 1, uuid4().hex, shooter=(v, fired))
+                                             for c, v in ((first, left), (second, right))))
+            self.assertCountEqual([r[0] for r in results], ["hit", "frozen"])
+            winner, loser = (left, right) if results[0][0] == "hit" else (right, left)
+            self.assertEqual((await hit(second, winner, "warm"))[1]["streak"], 1)
+            self.assertNotIn("streak", (await hit(first, loser))[1])
+            await hit(first, winner, "leaveWarm")
+            await hit(second, winner, "hit", 10, uuid4().hex, shooter=(loser, fired))
+            await hit(first, other, "hit", 10, uuid4().hex, shooter=(winner, fired))
+            self.assertNotIn("streak", (await hit(first, winner))[1])
+            self.assertEqual((await hit(first, loser))[1]["streak"], 1)
+            with self.settings(CAMPUS_MOVEMENT_REDIS_URL=url):
+                await first.clear_arena_visit(loser)
+                await hit(second, late, "hit", 10, uuid4().hex, shooter=(loser, fired))
+                self.assertEqual((await hit(first, loser))[0], "missing")

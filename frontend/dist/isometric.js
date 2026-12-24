@@ -1160,7 +1160,8 @@
       if(actor.seated){ctx.beginPath();ctx.rect(-22,-45,44,34);ctx.clip();}
       const snowBody=actor.combat?.frozen ? window.CampusSnow?.drawFrozen?.(ctx,body,t)
         : actor.combat?.protectedUntil&&window.CampusSnow?.drawProtection?.(ctx,body,t);
-      if(!snowBody&&!D.drawActor?.(ctx,body,t)&&!window.CampusAvatars?.draw(ctx,body,t)){
+      const outline=!snowBody&&actor.combat?.streak>=3&&window.CampusSnow.streakEffect(ctx,body,t);
+      if(!snowBody&&!D.drawActor?.(ctx,body,t)&&!window.CampusAvatars?.draw(ctx,body,t,outline)){
         ctx.fillStyle=actor.color||'#4e9b91';ctx.fillRect(-5,-21,10,18);
         ctx.fillStyle='#e9bc98';ctx.fillRect(-5,-30,10,9);
       }
@@ -1247,6 +1248,7 @@
       const w=Math.min(155,ctx.measureText(labelText).width+16);
       let x=q.x, y=q.y-(window.CampusJump?.height(actor,t)||0)-(window.CampusAvatars?.size||40)-12*scale;
       if(actor.combat?.frozen)y-=6;
+      else if(actor.combat?.streak>=10)y-=10;
       const pose=portraits.get(actor);
       if(pose){
         const slot=pose.offset;
